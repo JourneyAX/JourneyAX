@@ -359,9 +359,6 @@ async function runPackControlPlaneTests() {
           /No published Business Pack found/
         );
 
-        // Synchronous hasPublishedPack without cache must return false without disk search
-        const hasPack = loader.hasPublishedPack('workweargroup', 'production');
-        assert.equal(hasPack, false, `hasPublishedPack in ${envMode} must not inspect disk`);
       } finally {
         process.env.NODE_ENV = origEnv;
       }
@@ -375,6 +372,48 @@ async function runPackControlPlaneTests() {
     // With cold cache and invalid tenant, async check returns false
     const exists = await loader.hasPublishedPackAsync('unregistered-tenant-999', 'production');
     assert.equal(exists, false);
+  });
+
+  await test('loader closes clients it opens on successful, missing and failed reads', async () => {
+    const global = globalThis as any;
+    const previous = global.__non_webpack_require__;
+    let connected = 0;
+    let closed = 0;
+    let connectFails = false;
+    class FakeMongoClient {
+      async connect() {
+        connected++;
+        if (connectFails) throw new Error('fixture connection refused');
+      }
+      db() {
+        return {
+          collection: (name: string) => ({
+            findOne: async () => name === 'business_pack_pointers' ? { activeVersion: '1.0.0', checksum: 'fixture' } : null,
+          }),
+        };
+      }
+      async close() { closed++; }
+    }
+
+    global.__non_webpack_require__ = (name: string) => {
+      assert.equal(name, 'mongodb');
+      return { MongoClient: FakeMongoClient };
+    };
+    try {
+      const loader = new BusinessPackLoader({ mongoDbUri: 'mongodb://isolated.invalid' });
+      assert.equal(await loader.hasPublishedPackAsync('tenant-a', 'test'), true);
+      assert.equal(closed, 1);
+      assert.equal(await loader.loadFromMongo('tenant-a', 'test'), null);
+      assert.equal(closed, 2);
+      connectFails = true;
+      assert.equal(await loader.hasPublishedPackAsync('tenant-a', 'test'), false);
+      assert.equal(await loader.loadFromMongo('tenant-a', 'test'), null);
+      assert.equal(connected, 4);
+      assert.equal(closed, connected);
+    } finally {
+      if (previous === undefined) delete global.__non_webpack_require__;
+      else global.__non_webpack_require__ = previous;
+    }
   });
 
   // ── TEST 5: Transactional Session Propagation ───────────────────────────

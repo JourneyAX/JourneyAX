@@ -144,6 +144,23 @@ export class BusinessPackLoader {
     return pack;
   }
 
+  /** Borrow injected storage. Close any Mongo client created for this read. */
+  private async readDatabase<T>(read: (db: any) => Promise<T>): Promise<T | null> {
+    if (this.options.db) return read(this.options.db);
+
+    const { mongodb } = getNodeModules();
+    const uri = this.options.mongoDbUri || process.env.MONGODB_URI;
+    if (!mongodb || !uri) return null;
+
+    const client = new mongodb.MongoClient(uri);
+    try {
+      await client.connect();
+      return await read(client.db(process.env.MONGODB_DB_NAME || 'journeyx'));
+    } finally {
+      await client.close().catch(() => {});
+    }
+  }
+
   /**
    * Loads the pack directly from MongoDB collections.
    */
@@ -153,99 +170,80 @@ export class BusinessPackLoader {
     version?: string,
     expectedChecksum?: string
   ): Promise<BusinessPackRelease | null> {
-    let db: any;
-
-    if (this.options.db) {
-      db = this.options.db;
-    } else {
-      const { mongodb } = getNodeModules();
-      if (!mongodb) return null;
-
-      const uri = this.options.mongoDbUri || process.env.MONGODB_URI;
-      if (!uri) return null;
-
-      try {
-        const client = new mongodb.MongoClient(uri);
-        await client.connect();
-        db = client.db(process.env.MONGODB_DB_NAME || 'journeyx');
-      } catch (err: any) {
-        console.warn(`[BusinessPackLoader] Mongo connection error for '${tenantId}':`, err.message);
-        return null;
-      }
-    }
-
     try {
-      let targetVersion = version;
-      let pointerChecksum: string | undefined = expectedChecksum?.trim();
+      return await this.readDatabase(async db => {
+        let targetVersion = version;
+        let pointerChecksum: string | undefined = expectedChecksum?.trim();
 
-      if (expectedChecksum !== undefined && !pointerChecksum) {
-        console.error(
-          `[BusinessPackLoader] Pinned checksum for '${tenantId}' (${environmentId}) v${version || '<missing>'} is blank`
-        );
-        return null;
-      }
+        if (expectedChecksum !== undefined && !pointerChecksum) {
+          console.error(
+            `[BusinessPackLoader] Pinned checksum for '${tenantId}' (${environmentId}) v${version || '<missing>'} is blank`
+          );
+          return null;
+        }
 
-      if (!targetVersion) {
-        // Resolve active pointer from business_pack_pointers
-        const pointerCol = db.collection(COLLECTION_BUSINESS_PACK_POINTERS);
-        const pointer = await pointerCol.findOne({ tenantId, environmentId });
-        const activeVersion = pointer?.activeVersionId || pointer?.activeVersion;
-        if (activeVersion) {
-          targetVersion = String(activeVersion);
-          pointerChecksum = typeof pointer?.checksum === 'string' ? pointer.checksum.trim() : '';
-          if (!pointerChecksum) {
-            console.error(
-              `[BusinessPackLoader] Active pointer for '${tenantId}' (${environmentId}) lacks a mandatory checksum`
-            );
-            return null;
+        if (!targetVersion) {
+          // Resolve active pointer from business_pack_pointers
+          const pointerCol = db.collection(COLLECTION_BUSINESS_PACK_POINTERS);
+          const pointer = await pointerCol.findOne({ tenantId, environmentId });
+          const activeVersion = pointer?.activeVersionId || pointer?.activeVersion;
+          if (activeVersion) {
+            targetVersion = String(activeVersion);
+            pointerChecksum = typeof pointer?.checksum === 'string' ? pointer.checksum.trim() : '';
+            if (!pointerChecksum) {
+              console.error(
+                `[BusinessPackLoader] Active pointer for '${tenantId}' (${environmentId}) lacks a mandatory checksum`
+              );
+              return null;
+            }
           }
         }
-      }
 
-      if (!targetVersion) return null;
+        if (!targetVersion) return null;
 
-      const releasesCol = db.collection(COLLECTION_BUSINESS_PACK_RELEASES);
-      const releaseDoc = await releasesCol.findOne(
-        { tenantId, environmentId, version: targetVersion },
-        { projection: { _id: 0 } }
-      );
-
-      if (!releaseDoc) return null;
-
-      // Authoritative verifier: envelope, legacy normalization, schema, semantics, checksum,
-      // pointer agreement and tenant/environment/version identity. Fail closed (null) on any error.
-      const verification = tryVerifyPersistedBusinessPackRelease(releaseDoc, {
-        tenantId,
-        environmentId,
-        version: targetVersion,
-        pointerChecksum,
-      });
-      if (verification.ok === false) {
-        console.error(
-          `[BusinessPackLoader] Release rejected (${verification.error.reason}) for '${tenantId}' (${environmentId}) v${targetVersion}: ${verification.error.message}`
+        const releasesCol = db.collection(COLLECTION_BUSINESS_PACK_RELEASES);
+        const releaseDoc = await releasesCol.findOne(
+          { tenantId, environmentId, version: targetVersion },
+          { projection: { _id: 0 } }
         );
-        return null;
-      }
-      const parsed = {
-        data: attachVerifiedMetadata(verification.release.content, {
+
+        if (!releaseDoc) return null;
+
+        // Authoritative verifier: envelope, legacy normalization, schema, semantics, checksum,
+        // pointer agreement and tenant/environment/version identity. Fail closed (null) on any error.
+        const verification = tryVerifyPersistedBusinessPackRelease(releaseDoc, {
           tenantId,
           environmentId,
           version: targetVersion,
-          checksum: verification.release.checksum,
-        }),
-      };
-      const rawChecksum = verification.release.checksum;
+          pointerChecksum,
+        });
+        if (verification.ok === false) {
+          console.error(
+            `[BusinessPackLoader] Release rejected (${verification.error.reason}) for '${tenantId}' (${environmentId}) v${targetVersion}: ${verification.error.message}`
+          );
+          return null;
+        }
+        const parsed = {
+          data: attachVerifiedMetadata(verification.release.content, {
+            tenantId,
+            environmentId,
+            version: targetVersion,
+            checksum: verification.release.checksum,
+          }),
+        };
+        const rawChecksum = verification.release.checksum;
 
-      // Sanitized audit logging (never logs secrets)
-      const modelPolicyId =
-        (parsed.data.modelPolicy as any)?.id ||
-        parsed.data.modelPolicy?.defaultPolicy ||
-        'unspecified';
-      console.log(
-        `[BusinessPackLoader] Loaded active release: source=database tenant='${tenantId}' env='${environmentId}' version='${targetVersion}' checksum='${rawChecksum.slice(0, 16)}...' modelPolicyId='${modelPolicyId}'`
-      );
+        // Sanitized audit logging (never logs secrets)
+        const modelPolicyId =
+          (parsed.data.modelPolicy as any)?.id ||
+          parsed.data.modelPolicy?.defaultPolicy ||
+          'unspecified';
+        console.log(
+          `[BusinessPackLoader] Loaded active release: source=database tenant='${tenantId}' env='${environmentId}' version='${targetVersion}' checksum='${rawChecksum.slice(0, 16)}...' modelPolicyId='${modelPolicyId}'`
+        );
 
-      return parsed.data;
+        return parsed.data;
+      });
     } catch (err: any) {
       console.warn(`[BusinessPackLoader] Mongo load error for '${tenantId}':`, err.message);
       return null;
@@ -278,52 +276,19 @@ export class BusinessPackLoader {
     const cacheKey = `${tenantId}:${environmentId}:latest`;
     if (this.cache.has(cacheKey)) return true;
 
-    if (this.options.db) {
-      try {
-        const pointerCol = this.options.db.collection(COLLECTION_BUSINESS_PACK_POINTERS);
+    try {
+      return (await this.readDatabase(async db => {
+        const pointerCol = db.collection(COLLECTION_BUSINESS_PACK_POINTERS);
         const pointer = await pointerCol.findOne({ tenantId, environmentId });
         return Boolean(
           (pointer?.activeVersionId || pointer?.activeVersion) &&
           typeof pointer?.checksum === 'string' &&
           pointer.checksum.trim()
         );
-      } catch (err: any) {
-        console.warn(`[BusinessPackLoader] MongoDB pointer check warning for '${tenantId}':`, err.message);
-        return false;
-      }
-    } else {
-      const { mongodb } = getNodeModules();
-      const uri = this.options.mongoDbUri || process.env.MONGODB_URI;
-      if (mongodb && uri) {
-        try {
-          const client = new mongodb.MongoClient(uri);
-          await client.connect();
-          const db = client.db(process.env.MONGODB_DB_NAME || 'journeyx');
-          const pointerCol = db.collection(COLLECTION_BUSINESS_PACK_POINTERS);
-          const pointer = await pointerCol.findOne({ tenantId, environmentId });
-          return Boolean(
-            (pointer?.activeVersionId || pointer?.activeVersion) &&
-            typeof pointer?.checksum === 'string' &&
-            pointer.checksum.trim()
-          );
-        } catch (err: any) {
-          console.warn(`[BusinessPackLoader] MongoDB pointer check warning for '${tenantId}':`, err.message);
-          return false;
-        }
-      }
+      })) ?? false;
+    } catch (err: any) {
+      console.warn(`[BusinessPackLoader] MongoDB pointer check warning for '${tenantId}':`, err.message);
+      return false;
     }
-
-    return false;
-  }
-
-  /**
-   * Synchronously checks whether a published pack is present in memory cache.
-   */
-  hasPublishedPack(
-    tenantId: string,
-    environmentId: 'dev' | 'test' | 'staging' | 'production' = 'production'
-  ): boolean {
-    const cacheKey = `${tenantId}:${environmentId}:latest`;
-    return this.cache.has(cacheKey);
   }
 }
