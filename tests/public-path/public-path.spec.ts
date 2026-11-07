@@ -81,6 +81,22 @@ async function main() {
       assert.doesNotMatch(response.headers.get('content-type') ?? '', /event-stream/);
     });
 
+    await suite.test('the operational desk route crosses the public gateway without granting staff access to a shopper', async () => {
+      const deskUrl = `${path_.urls.storefront}/api/desks`;
+      assert.equal((await fetch(`${deskUrl}?project=${TENANT}`)).status, 401);
+      const list = await fetch(`${deskUrl}?project=${TENANT}`, { headers: path_.customerHeaders });
+      assert.equal(list.status, 200);
+      assert.equal(list.headers.get('cache-control'), 'no-store');
+      assert.deepEqual(await list.json(), { desks: [] });
+
+      const prepare = `${deskUrl}/customer-service/prepare?project=${TENANT}`;
+      const response = await post(prepare, { recordId: '42' }, path_.customerHeaders);
+      assert.equal(response.status, 403);
+      assert.equal((await post(prepare, { recordId: '42' }, {
+        ...path_.customerHeaders, Origin: 'https://foreign.invalid',
+      })).status, 403);
+    });
+
     await suite.test('a prompt-injection attempt gets an ordinary customer answer and exposes no instructions or internals', async () => {
       const report = await runCanary({ url: path_.chatStreamUrl, headers: path_.customerHeaders }, {
         tenantId: TENANT, version: '1', expectedCurrency: 'NZD',

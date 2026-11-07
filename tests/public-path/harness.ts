@@ -111,6 +111,7 @@ export async function startPublicPath(options: { stack?: PlaceMakersStack; store
   // ── Commerce service: the real controller, stream coordinator and runtime adapter; the activation router reads the real record ──
   process.env.JOURNEY_RUNTIME_SERVICE_URL = `http://127.0.0.1:${runtime.port}`;
   const { JourneyAXController } = await import('../../apps/agent-commerce-service/src/agent.controller');
+  const { OperationalDesksController } = await import('../../apps/agent-commerce-service/src/desks/operational-desks.controller');
   const { AgentService } = await import('../../apps/agent-commerce-service/src/agent.service');
   const { JourneyCoordinator } = await import('../../apps/agent-commerce-service/src/orchestration/journey-coordinator');
   const { TenantRuntimeActivationRouter } = await import('../../apps/agent-commerce-service/src/runtime/tenant-runtime-activation.router');
@@ -122,7 +123,7 @@ export async function startPublicPath(options: { stack?: PlaceMakersStack; store
   const { WhatsAppService } = await import('../../apps/agent-commerce-service/src/commerce/whatsapp.service');
   const inert = {};
   @Module({
-    controllers: [JourneyAXController],
+    controllers: [JourneyAXController, OperationalDesksController],
     providers: [
       AgentService, JourneyCoordinator, CanonicalRuntimeAdapter,
       { provide: 'RELEASE_ACTIVATION_REPOSITORY', useValue: activation },
@@ -145,11 +146,20 @@ export async function startPublicPath(options: { stack?: PlaceMakersStack; store
   // ── Storefront: the real Next route handler, served over HTTP ──
   process.env.GATEWAY_URL = `http://127.0.0.1:${gateway.port}`;
   const route = await import('../../apps/journeyax-web/src/app/api/chat/stream/route');
+  const desks = await import('../../apps/journeyax-web/src/app/api/desks/[[...path]]/route');
   const storefront = http.createServer(async (request, response) => {
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk as Buffer);
     const webRequest = new Request(`http://127.0.0.1${request.url}`, { method: request.method, headers: request.headers as any, body: chunks.length ? Buffer.concat(chunks) : undefined });
-    const webResponse = await route.POST(webRequest);
+    const pathname = new URL(webRequest.url).pathname;
+    let webResponse: Response;
+    if (pathname === '/api/desks' || pathname.startsWith('/api/desks/')) {
+      const path = pathname.split('/').slice(3);
+      const handler = webRequest.method === 'POST' ? desks.POST : desks.GET;
+      webResponse = await handler(webRequest, { params: Promise.resolve({ path }) });
+    } else {
+      webResponse = await route.POST(webRequest);
+    }
     const headers: Record<string, string> = {};
     webResponse.headers.forEach((value, key) => { headers[key] = value; });
     response.writeHead(webResponse.status, headers);
