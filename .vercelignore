@@ -36,7 +36,6 @@ apps/analytics-service/src
 # Heavy packages not needed for any Vercel frontend
 packages/ingestion
 packages/integration
-packages/design-system
 
 # Scripts, docs & infra
 scripts
