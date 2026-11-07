@@ -1,4 +1,4 @@
-import { createPiece, PieceAuth } from '@activepieces/pieces-framework';
+import { createPiece } from '@activepieces/pieces-framework';
 import { journeyaxAuth } from './auth';
 
 import { journeyStartedTrigger } from './triggers/journey-started.trigger';

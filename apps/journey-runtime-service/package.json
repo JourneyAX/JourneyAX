@@ -14,7 +14,6 @@
     "test:case-intake": "tsx --tsconfig test/tsconfig.json --test test/case-intake.spec.ts test/desk-preparation.spec.ts test/catalogue-measure.spec.ts"
   },
   "dependencies": {
-    "@journeyax/activepieces-piece": "*",
     "@journeyax/business-pack": "*",
     "@journeyax/capability-sdk": "*",
     "@journeyax/database": "*",
@@ -34,6 +33,7 @@
     "zod": "^3.22.4"
   },
   "devDependencies": {
+    "@journeyax/activepieces-piece": "*",
     "@types/express": "^5.0.0",
     "@types/node": "^20.17.9",
     "tsx": "^4.19.2",

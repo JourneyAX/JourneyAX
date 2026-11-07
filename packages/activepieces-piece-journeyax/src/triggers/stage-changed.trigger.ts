@@ -34,7 +34,7 @@ export const stageChangedTrigger = createTrigger({
     await registerWebhookTrigger('stage_changed', context);
   },
   async onDisable(context) {
-    await unregisterWebhookTrigger('stage_changed', context);
+    await unregisterWebhookTrigger(context);
   },
   async run(context) {
     const payload = context.payload.body as StageChangedPayload;

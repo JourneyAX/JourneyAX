@@ -35,7 +35,7 @@ export const orderCommittedTrigger = createTrigger({
     await registerWebhookTrigger('order_committed', context);
   },
   async onDisable(context) {
-    await unregisterWebhookTrigger('order_committed', context);
+    await unregisterWebhookTrigger(context);
   },
   async run(context) {
     const payload = context.payload.body as OrderCommittedPayload;

@@ -45,7 +45,6 @@ export async function registerWebhookTrigger(
  * Shared authenticated webhook unregistration lifecycle for all JourneyAX triggers.
  */
 export async function unregisterWebhookTrigger(
-  eventName: string,
   context: { auth: any; store?: any }
 ): Promise<void> {
   const auth = context.auth as any as JourneyAxAuthData;

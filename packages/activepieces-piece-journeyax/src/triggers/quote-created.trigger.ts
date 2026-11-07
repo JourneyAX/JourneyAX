@@ -35,7 +35,7 @@ export const quoteCreatedTrigger = createTrigger({
     await registerWebhookTrigger('quote_created', context);
   },
   async onDisable(context) {
-    await unregisterWebhookTrigger('quote_created', context);
+    await unregisterWebhookTrigger(context);
   },
   async run(context) {
     const payload = context.payload.body as QuoteCreatedPayload;

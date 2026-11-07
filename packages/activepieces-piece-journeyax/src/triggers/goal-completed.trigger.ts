@@ -30,7 +30,7 @@ export const goalCompletedTrigger = createTrigger({
     await registerWebhookTrigger('goal_completed', context);
   },
   async onDisable(context) {
-    await unregisterWebhookTrigger('goal_completed', context);
+    await unregisterWebhookTrigger(context);
   },
   async run(context) {
     const payload = context.payload.body as GoalCompletedPayload;

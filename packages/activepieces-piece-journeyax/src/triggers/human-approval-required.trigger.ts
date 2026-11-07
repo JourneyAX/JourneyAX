@@ -30,7 +30,7 @@ export const humanApprovalRequiredTrigger = createTrigger({
     await registerWebhookTrigger('human_approval_required', context);
   },
   async onDisable(context) {
-    await unregisterWebhookTrigger('human_approval_required', context);
+    await unregisterWebhookTrigger(context);
   },
   async run(context) {
     const payload = context.payload.body as HumanApprovalRequiredPayload;

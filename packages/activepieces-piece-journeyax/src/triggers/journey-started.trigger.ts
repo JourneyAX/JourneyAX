@@ -27,7 +27,7 @@ export const journeyStartedTrigger = createTrigger({
     await registerWebhookTrigger('journey_started', context);
   },
   async onDisable(context) {
-    await unregisterWebhookTrigger('journey_started', context);
+    await unregisterWebhookTrigger(context);
   },
   async run(context) {
     const payload = context.payload.body as JourneyStartedPayload;
