@@ -386,10 +386,6 @@ export class IncrementalSentenceShaper {
   getStreamedText(): string {
     return this.streamedText;
   }
-
-  getEmittedSentences(): string[] {
-    return this.emittedSentences;
-  }
 }
 
 /** Keep abbreviations, parenthetical examples and Markdown links together when validating streamed text. */

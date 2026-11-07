@@ -4,7 +4,6 @@ import {
   OutboxRepository as DbOutboxRepository,
   NotificationDispatcher,
   COLLECTION_TOOL_APPROVALS,
-  ToolApprovalRecord,
   COLLECTION_ANALYTICS_EVENTS,
   AnalyticsEventRecord,
   AnalyticsCategory,
@@ -76,7 +75,6 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(OutboxWorkerService.name);
   private worker: OutboxWorker | null = null;
   private configurationFailure: string | null = null;
-  private repo: OutboxRepository | DbOutboxRepository | null = null;
   private handlers = new Map<string, (event: any) => Promise<void>>();
 
   constructor() {
@@ -890,7 +888,6 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
       const dbName = process.env.MONGODB_DB_NAME || 'journeyx';
       const { db } = await connectToDatabase(uri, dbName);
       const dbRepo = new DbOutboxRepository(db);
-      this.repo = dbRepo;
 
       const ownershipRepo = new DurableConnectionOwnershipRepository(() => db);
       const capabilityDispatcher = new CapabilityDispatcher({
@@ -964,7 +961,6 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
     if (this.worker) {
       this.worker.stop();
     }
-    this.repo = repo;
     const effectiveDispatcher = dispatcher || (async (evt) => {
       await this.dispatchEvent(evt);
     });
@@ -992,10 +988,6 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
 
   getConfigurationFailure(): string | null {
     return this.configurationFailure;
-  }
-
-  setConfigurationFailure(failure: string | null): void {
-    this.configurationFailure = failure;
   }
 
   async getHealthInfo(tenantId?: string): Promise<WorkerHealthResponse> {

@@ -9,7 +9,6 @@ import {
   SpacePlannerExtension,
   validateRoomLayoutAgainstPack,
   validateAccessoryCompatibilityAgainstPack,
-  calculateMaterialQuantityFromPack,
 } from '@journeyax/business-pack';
 
 export const ROOM_TYPES = ['laundry', 'kitchen', 'bathroom', 'utility'] as const;

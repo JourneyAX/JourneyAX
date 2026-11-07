@@ -25,6 +25,7 @@ import * as child_process from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { rawLegacyFixture } from '../packages/business-pack/test/fixtures/legacy-pack.fixture';
 
 import {
   loadPortfolioManifest,
@@ -33,6 +34,7 @@ import {
   discoverProjects,
   auditProject,
   runTenantConnectorInventory,
+  readOfflinePackSourcesFromExplicitRoot,
   PortfolioManifest,
   DiscoveredProject,
   DEFAULT_PORTFOLIO_MANIFEST_PATH,
@@ -63,7 +65,6 @@ function makeTestManifest(overrides: Partial<PortfolioManifest> = {}): Portfolio
       { tenantId: 'fixture-delta_fixture', displayName: 'Fixture Delta', industry: 'Testing', commerceMode: 'quote', dataResidency: 'nz' },
     ],
     syntheticFixtureSuffix: '_fixture',
-    packsRoot: 'packs',
     ...overrides,
   };
 }
@@ -241,34 +242,58 @@ async function run(): Promise<void> {
         },
       ],
       syntheticFixtureSuffix: '_fixture',
-      packsRoot: 'packs',
     };
 
     fs.writeFileSync(tempManifestPath, JSON.stringify(arbitraryManifest, null, 2), 'utf8');
 
+    const tenantDir = path.join(tempDir, 'placemakers');
+    const files = {
+      'manifest.json': rawLegacyFixture.manifest,
+      'business-profile.json': rawLegacyFixture.profile,
+      'vocabulary.json': rawLegacyFixture.vocabulary,
+      'entities.json': rawLegacyFixture.entities,
+      'conversation-policy.json': rawLegacyFixture.conversationPolicy,
+      'model-policy.json': rawLegacyFixture.modelPolicy,
+      'capabilities/bindings.json': rawLegacyFixture.capabilities,
+      'experience/cards-and-theme.json': rawLegacyFixture.experience,
+      ...Object.fromEntries(['agents', 'journeys', 'rules', 'evaluations'].flatMap(group =>
+        rawLegacyFixture[group as 'agents' | 'journeys' | 'rules' | 'evaluations'].map((entry, index) => [`${group}/${index}.json`, entry]),
+      )),
+    };
     try {
+      for (const [name, data] of Object.entries(files)) {
+        const file = path.join(tenantDir, name);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, JSON.stringify(data), 'utf8');
+      }
+      const packSources = readOfflinePackSourcesFromExplicitRoot(tempDir);
+      assert.equal(packSources.length, 1);
       // 5a. Invoke inventory via manifestPath (read-only)
       const invFromPath = await runTenantConnectorInventory({
         manifestPath: tempManifestPath,
         writeReport: false,
+        packSources,
       });
 
       // 5b. Invoke evaluator via manifestPath (read-only)
       const evalFromPath = await evaluateSeedMigrationDryRun({
         manifestPath: tempManifestPath,
         writeReport: false,
+        packSources,
       });
 
       // 5c. Invoke inventory via manifest object
       const invFromObj = await runTenantConnectorInventory({
         manifest: arbitraryManifest,
         writeReport: false,
+        packSources,
       });
 
       // 5d. Invoke evaluator via manifest object
       const evalFromObj = await evaluateSeedMigrationDryRun({
         manifest: arbitraryManifest,
         writeReport: false,
+        packSources,
       });
 
       // Assertions on arbitrary active tenant
@@ -293,9 +318,9 @@ async function run(): Promise<void> {
       assert.ok(evalParkedBeta, 'Evaluator must contain arb-tenant-beta in parkedPacks');
       assert.equal(evalParkedBeta!.classification, 'PARKED');
 
-      // Assertions on packs discovered on disk that are NOT in arbitrary manifest (e.g. placemakers, workweargroup, royalcyber):
+      // Assertions on the supplied pack absent from the arbitrary manifest:
       // BOTH inventory and evaluator MUST classify them as UNREGISTERED!
-      const diskTenants = ['placemakers', 'workweargroup', 'royalcyber'];
+      const diskTenants = ['placemakers'];
       for (const diskId of diskTenants) {
         const invDisk = invFromPath.find((r) => r.tenantId === diskId);
         assert.ok(invDisk, `Inventory must discover disk pack '${diskId}'`);
@@ -662,27 +687,11 @@ async function run(): Promise<void> {
     assert.ok(activeIds.includes('abercrombie'));
     assert.ok(activeIds.includes('caroma'));
 
-    // PlaceMakers: discovered (filesystem_pack)
-    const pm = activeResults.find((r) => r.tenantId === 'placemakers')!;
-    assert.equal(pm.source, 'filesystem_pack');
-    assert.ok(pm.schemaValid);
-    assert.ok(pm.groundedRetrievalIsolated);
-    assert.equal(pm.cutoverRecordState, 'NO_RECORD_FOUND');
-
-    // WorkwearGroup: discovered (filesystem_pack)
-    const ww = activeResults.find((r) => r.tenantId === 'workweargroup')!;
-    assert.equal(ww.source, 'filesystem_pack');
-    assert.ok(ww.schemaValid);
-
-    // Abercrombie: discovered (filesystem_pack)
-    const anf = activeResults.find((r) => r.tenantId === 'abercrombie')!;
-    assert.equal(anf.source, 'filesystem_pack');
-    assert.ok(anf.schemaValid);
-
-    // Caroma: discovered (filesystem_pack)
-    const caroma = activeResults.find((r) => r.tenantId === 'caroma')!;
-    assert.equal(caroma.source, 'filesystem_pack');
-    assert.ok(caroma.schemaValid);
+    // A clean checkout discovers no local source unless explicitly supplied.
+    for (const result of activeResults) {
+      assert.equal(result.source, 'not_discovered');
+      assert.equal(result.migrationStatus, 'BLOCKED');
+    }
 
     console.log('\n   Four-Project Active Portfolio Readiness Matrix:');
     console.table(
@@ -704,15 +713,15 @@ async function run(): Promise<void> {
   {
     const evalResult = await evaluateSeedMigrationDryRun({ writeReport: false });
     assert.equal(evalResult.configuredActiveCount, 4);
-    assert.equal(evalResult.discoveredActiveCount, 4);
-    assert.equal(evalResult.pendingActiveCount, 0);
+    assert.equal(evalResult.discoveredActiveCount, 0);
+    assert.equal(evalResult.pendingActiveCount, 4);
     assert.equal(evalResult.configuredParkedCount, 5);
-    assert.equal(evalResult.discoveredParkedCount, 1);
-    assert.equal(evalResult.pendingParkedCount, 4);
+    assert.equal(evalResult.discoveredParkedCount, 0);
+    assert.equal(evalResult.pendingParkedCount, 5);
     assert.equal(evalResult.configuredFixtureCount, 5);
     assert.equal(evalResult.unregisteredCount, 0);
-    assert.equal(evalResult.readyCount, 4);
-    assert.equal(evalResult.blockedCount, 0);
+    assert.equal(evalResult.readyCount, 0);
+    assert.equal(evalResult.blockedCount, 4);
     assert.equal(evalResult.reportPath, undefined, 'Read-only run must not set reportPath or write report');
     console.log('   ✅ PASS: Evaluator is read-only by default with accurate configured vs discovered breakdown.\n');
   }
@@ -756,7 +765,7 @@ async function run(): Promise<void> {
       });
     `;
 
-    const sub = child_process.spawnSync('npx', ['tsx', '-e', subprocessCode], {
+    const sub = child_process.spawnSync(process.execPath, ['--import', 'tsx', '-e', subprocessCode], {
       cwd: path.resolve(__dirname, '..'),
       env: cleanEnv,
       encoding: 'utf8',

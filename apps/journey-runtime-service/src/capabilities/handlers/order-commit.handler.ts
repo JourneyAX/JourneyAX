@@ -1,5 +1,5 @@
 import { NativeCapabilityHandler, ExecutionContext } from '@journeyax/capability-sdk';
-import { connectToDatabase, ensureDatabaseIndices } from '@journeyax/database';
+import { connectToDatabase } from '@journeyax/database';
 
 export interface OrderCommitInput {
   cartId?: string;

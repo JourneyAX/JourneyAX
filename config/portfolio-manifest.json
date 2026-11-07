@@ -124,6 +124,5 @@
     }
   ],
 
-  "syntheticFixtureSuffix": "_fixture",
-  "packsRoot": "packs"
+  "syntheticFixtureSuffix": "_fixture"
 }

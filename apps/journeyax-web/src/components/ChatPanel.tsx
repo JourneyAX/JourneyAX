@@ -30,7 +30,7 @@ import CompareTray from './cards/CompareTray';
 import QuantityStepHost from './cards/QuantityStep';
 import type { CardInstance } from '@/lib/types';
 import { isPanelCardType } from '@/lib/shell/panelCards';
-import { orderRef, rememberOrder } from '@/components/canvas/money';
+import { rememberOrder } from '@/components/canvas/money';
 import { closeCanvas, closePanelCard, getCanvas, openCanvas, openPanelCard } from '@/lib/shell/sidePanelStore';
 import { attachTrace, buildTrace, isWorkedTrace } from '@/lib/shell/worked';
 import { resolveHero } from '@/lib/shell/greeting';
@@ -395,9 +395,6 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
   const [convoId, setConvoId] = useState('');
   const [convos, setConvos] = useState<Conversation[]>([]);
   useEffect(() => { if (convoId && authUser) void refreshCart(); }, [convoId, authUser, refreshCart]);
-  const [convoMenuOpen, setConvoMenuOpen] = useState(false);
-  // The agent that answered the latest turn (named by the composer's agent chip).
-  const [answeringAgentId, setAnsweringAgentId] = useState('');
   // Picker mode only: the agent the customer chose, sent with each turn once the chat request can carry one.
   const [pickedAgentId, setPickedAgentId] = useState('');
   useEffect(() => { pickedAgentRef.current = pickedAgentId; }, [pickedAgentId]);
@@ -575,7 +572,6 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
     abortControllerRef.current?.abort();
     closePanelCard();
     setInlineCardIds(new Set());
-    setAnsweringAgentId('');
     // Already on a blank thread: "new chat" IS this thread. Opening another would only stack empty entries in the list.
     const onBlankListedThread = convoIdRef.current && convos.some((c) => c.id === convoIdRef.current)
       && messagesRef.current.length === 0 && stateRef.current.cards.length === 0;
@@ -583,7 +579,6 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
       dispatch({ type: 'RESET' });
       journeyReadyRef.current = true;
       clearCheckoutParams();
-      setConvoMenuOpen(false);
       return;
     }
     const id = newId();
@@ -599,14 +594,13 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
     try { localStorage.removeItem(journeyKey(cfg.projectId, id)); } catch { /* best effort */ }
     journeyReadyRef.current = true;
     clearCheckoutParams();
-    setConvoMenuOpen(false);
   }, [convos, cfg.projectId, dispatch, clearCheckoutParams, restoreJourney]);
 
   /* Switch threads. The transcript comes back from storage; the panel resets to
    * the start rather than showing the previous thread's garment or quote, which
    * would belong to a different conversation. */
   const openConversation = useCallback((id: string) => {
-    if (id === convoId) { setConvoMenuOpen(false); return; }
+    if (id === convoId) return;
     abortControllerRef.current?.abort(); // same reason as startNewConversation
     closePanelCard();
     setInlineCardIds(new Set());
@@ -619,12 +613,10 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
       if (Array.isArray(parsed)) restored = parsed;
     } catch { /* ignore corrupt storage */ }
     setMessages(restored);
-    setAnsweringAgentId([...restored].reverse().find((m: any) => m?.role === 'assistant' && m?.agentId)?.agentId || '');
     // AUG-89: replay THIS thread's saved panel journey instead of resetting to
     // intro — the whole point of switching back to a conversation.
     restoreJourney(cfg.projectId, id);
     clearCheckoutParams();
-    setConvoMenuOpen(false);
   }, [convoId, cfg.projectId, dispatch, restoreJourney]);
 
   useEffect(() => registerDeskReviewHandler(review => {
@@ -734,7 +726,6 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
       if (data.sessionId && typeof window !== 'undefined') {
         localStorage.setItem(sKey, data.sessionId);
       }
-      const answeredBy = data.agentId || data.trace?.agentId;
 
       // A response for an abandoned thread must not touch messages or the
       // journey panel — the sessionId above is still written (it's keyed to
@@ -758,7 +749,6 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
       // "Worked for N s": keep what this turn did on its reply, so the thread folds the live steps into one quiet line.
       const trace = buildTrace(myWorkingStartedAt, Date.now(), data.workedSteps || []);
       if (trace) setMessages((prev) => attachTrace(prev, trace));
-      if (answeredBy) setAnsweringAgentId(String(answeredBy));
 
       let hasPhaseChange = false;
       // Process UI actions from the backend

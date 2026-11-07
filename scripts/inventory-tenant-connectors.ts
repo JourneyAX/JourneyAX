@@ -1083,7 +1083,7 @@ export interface InventoryOptions {
   packSources?: OfflinePackSource[];
 }
 
-function resolveExplicitPackSourcesFromArgv(argv: string[]): OfflinePackSource[] {
+export function resolveExplicitPackSourcesFromArgv(argv: string[]): OfflinePackSource[] {
   const idx = argv.indexOf('--pack-sources-root');
   if (idx < 0) return [];
   const root = argv[idx + 1];

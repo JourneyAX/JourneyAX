@@ -6,8 +6,7 @@
  * Requirements:
  * 1. Loads the portfolio from config/portfolio-manifest.json — the same
  *    manifest consumed by inventory-tenant-connectors. No separate tenant list.
- * 2. Discovers canonical Business Packs from packs/ via BusinessPackLoader.
- *    No hardcoded SEED_TENANTS.
+ * 2. Evaluates only explicitly supplied offline migration sources.
  * 3. Does NOT load .env, does NOT read MONGODB_URI, never connects to any DB.
  * 4. Classifies discovered packs using the same portfolio manifest:
  *      ACTIVE_PORTFOLIO  — in activePortfolio list
@@ -16,7 +15,7 @@
  *      UNREGISTERED      — discovered on disk but absent from manifest (fails closed as BLOCKED)
  * 5. Parked tenants do not affect active-portfolio readiness counts.
  * 6. Resolves branch and commit dynamically via child_process.execSync.
- * 7. Generates checksum from computePackChecksum on the loader's validated output
+ * 7. Generates checksum from computePackChecksum on the validated source
  *    (same path as publication and inventory).
  * 8. Read-only by default; writes docs/seed-tenants-migration-dry-run-report.md only with --write.
  * 9. Exported as an importable function accepting manifest path or manifest object.
@@ -30,7 +29,6 @@ import {
   validateBusinessPack,
   computePackChecksum,
   BusinessPackRelease,
-  BusinessPackLoader,
 } from '@journeyax/business-pack';
 
 import {
@@ -40,6 +38,8 @@ import {
   PackClassification,
   DEFAULT_PORTFOLIO_MANIFEST_PATH,
   PortfolioManifest,
+  type OfflinePackSource,
+  resolveExplicitPackSourcesFromArgv,
 } from './inventory-tenant-connectors';
 
 // ---------------------------------------------------------------------------
@@ -79,6 +79,7 @@ export interface EvaluatorOptions {
   writeReport?: boolean;
   manifestPath?: string;
   manifest?: PortfolioManifest;
+  packSources?: ReadonlyArray<OfflinePackSource>;
 }
 
 export interface EvaluatorResult {
@@ -108,90 +109,56 @@ export interface EvaluatorResult {
 // ---------------------------------------------------------------------------
 // Pack discovery — aligned with portfolio manifest
 // ---------------------------------------------------------------------------
-export async function discoverAndEvaluatePacks(manifest: PortfolioManifest): Promise<EvaluatedPack[]> {
-  const packsRelPath = manifest.packsRoot ?? 'packs';
-  const PACKS_ROOT = path.resolve(__dirname, '..', packsRelPath);
-  const loader = new BusinessPackLoader({ localPacksRoot: PACKS_ROOT });
+export async function discoverAndEvaluatePacks(
+  manifest: PortfolioManifest,
+  packSources: ReadonlyArray<OfflinePackSource> = [],
+): Promise<EvaluatedPack[]> {
   const results: EvaluatedPack[] = [];
   const discovered = new Set<string>();
 
-  // 1. Scan filesystem packs/
-  if (fs.existsSync(PACKS_ROOT)) {
-    const tenantDirs = fs.readdirSync(PACKS_ROOT).filter((d) => {
-      const full = path.join(PACKS_ROOT, d);
-      return fs.statSync(full).isDirectory();
-    });
-
-    for (const tenantId of tenantDirs) {
-      discovered.add(tenantId);
-      const classification = classifyTenant(tenantId, manifest);
-      const issues: string[] = [];
-
-      if (classification === 'UNREGISTERED') {
-        issues.push(`UNREGISTERED_TENANT: Pack '${tenantId}' exists on filesystem but is absent from portfolio manifest`);
-      }
-
-      let rawPack: BusinessPackRelease | null = null;
-      try {
-        rawPack = await loader.loadFromDisk(tenantId, 'production');
-        if (!rawPack) rawPack = await loader.loadFromDisk(tenantId, 'test');
-      } catch (err: any) {
-        issues.push(`Loader error: ${err.message}`);
-      }
-
-      if (!rawPack) {
-        results.push({
-          tenantId,
-          classification,
-          source: 'not_discovered',
-          schemaValid: false,
-          semanticValid: false,
-          checksum: '',
-          packVersion: '',
-          issues: [...issues, 'Pack could not be loaded from filesystem'],
-          rawPack: null,
-          validatedPack: null,
-        });
-        continue;
-      }
-
-      const schemaParsed = BusinessPackReleaseSchema.safeParse(rawPack);
-      const schemaValid = schemaParsed.success;
-      if (!schemaValid) issues.push(`Schema: ${JSON.stringify(schemaParsed.error?.format())}`);
-
-      let semanticValid = false;
-      let checksum = '';
-      let validatedPack: BusinessPackRelease | null = null;
-      if (schemaValid && schemaParsed.data) {
-        validatedPack = schemaParsed.data;
-        const validation = validateBusinessPack(validatedPack);
-        semanticValid = validation.valid;
-        if (!semanticValid) {
-          for (const iss of validation.issues.filter((i) => i.severity === 'error')) {
-            issues.push(`[${iss.path}] ${iss.message}`);
-          }
-        }
-        checksum = computePackChecksum(validatedPack);
-      }
-
-      results.push({
-        tenantId,
-        classification,
-        source: 'filesystem_pack',
-        schemaValid,
-        semanticValid,
-        checksum,
-        packVersion: rawPack.manifest?.version ?? '(unknown)',
-        issues,
-        rawPack,
-        validatedPack,
-      });
+  for (const { dirName, pack: rawPack } of packSources) {
+    const tenantId = rawPack.manifest?.tenantId || dirName;
+    discovered.add(tenantId);
+    const classification = classifyTenant(tenantId, manifest);
+    const issues: string[] = [];
+    if (classification === 'UNREGISTERED') {
+      issues.push(`UNREGISTERED_TENANT: Pack '${tenantId}' is absent from the portfolio manifest`);
     }
-  } else {
-    console.warn(`[evaluator] packs/ directory not found at ${PACKS_ROOT}. No packs to evaluate.`);
+
+    const schemaParsed = BusinessPackReleaseSchema.safeParse(rawPack);
+    const schemaValid = schemaParsed.success;
+    if (!schemaValid) issues.push(`Schema: ${JSON.stringify(schemaParsed.error?.format())}`);
+
+    let semanticValid = false;
+    let checksum = '';
+    let validatedPack: BusinessPackRelease | null = null;
+    if (schemaValid && schemaParsed.data) {
+      validatedPack = schemaParsed.data;
+      const validation = validateBusinessPack(validatedPack);
+      semanticValid = validation.valid;
+      if (!semanticValid) {
+        for (const iss of validation.issues.filter((i) => i.severity === 'error')) {
+          issues.push(`[${iss.path}] ${iss.message}`);
+        }
+      }
+      checksum = computePackChecksum(validatedPack);
+    }
+
+    results.push({
+      tenantId,
+      classification,
+      source: 'filesystem_pack',
+      schemaValid,
+      semanticValid,
+      checksum,
+      packVersion: rawPack.manifest?.version ?? '(unknown)',
+      issues,
+      rawPack,
+      validatedPack,
+    });
   }
 
-  // 2. Active-portfolio tenants not found on disk → not_discovered
+  // Configured tenants without a supplied source remain pending.
   for (const entry of manifest.activePortfolio) {
     if (!discovered.has(entry.tenantId)) {
       results.push({
@@ -202,14 +169,14 @@ export async function discoverAndEvaluatePacks(manifest: PortfolioManifest): Pro
         semanticValid: false,
         checksum: '',
         packVersion: '',
-        issues: ['Pack not found on filesystem'],
+        issues: ['No offline pack source supplied'],
         rawPack: null,
         validatedPack: null,
       });
     }
   }
 
-  // 3. Parked tenants not found on disk → not_discovered
+  // 3. Parked tenants without a supplied source → not_discovered
   for (const entry of manifest.parked) {
     if (!discovered.has(entry.tenantId)) {
       results.push({
@@ -262,7 +229,7 @@ export async function evaluateSeedMigrationDryRun(
 
   const { branch, commit } = resolveGitContext();
   const timestamp = new Date().toISOString();
-  const allPacks = await discoverAndEvaluatePacks(manifest);
+  const allPacks = await discoverAndEvaluatePacks(manifest, options.packSources);
 
   // Split by classification (same as inventory)
   const activePacks = allPacks.filter((p) => p.classification === 'ACTIVE_PORTFOLIO');
@@ -424,7 +391,7 @@ export async function evaluateSeedMigrationDryRun(
     }
 
     md += `---\n\n`;
-    md += `*This report was generated automatically from the canonical filesystem packs. It is a dry-run evaluation only — not a production cutover approval.*\n`;
+    md += `*This report was generated automatically from the explicitly supplied offline packs. It is a dry-run evaluation only — not a production cutover approval.*\n`;
 
     fs.writeFileSync(reportPath, md.trimEnd() + '\n', 'utf8');
     console.log(`\n📄 Dry-run report written to:\n   ${reportPath}\n`);
@@ -462,13 +429,16 @@ export async function evaluateSeedMigrationDryRun(
 // ---------------------------------------------------------------------------
 if (require.main === module || (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename))) {
   const writeReport = process.argv.includes('--write');
-  evaluateSeedMigrationDryRun({ writeReport })
+  Promise.resolve().then(() => evaluateSeedMigrationDryRun({
+    writeReport,
+    packSources: resolveExplicitPackSourcesFromArgv(process.argv),
+  }))
     .then((res) => {
       if (res.blockedCount > 0) {
         console.error(`\n❌ ${res.blockedCount} active-portfolio pack(s) or unregistered tenant(s) failed dry-run validation. Review issues above.`);
         process.exit(1);
       } else if (res.activePacks.length === 0) {
-        console.warn('\n⚠️  No active-portfolio packs discovered. Ensure packs/ directory is populated.');
+        console.warn('\n⚠️  No active-portfolio packs configured.');
         process.exit(0);
       } else {
         console.log(`\n✅ All ${res.readyCount} active-portfolio pack(s) passed dry-run schema + semantic validation.`);

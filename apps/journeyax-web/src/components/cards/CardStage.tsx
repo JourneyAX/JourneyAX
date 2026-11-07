@@ -17,7 +17,7 @@ import { answerSummary } from '@journeyax/ui-cards/answers';
 import { useJourney } from '@/context/JourneyContext';
 import { useStorefrontConfig } from '@/context/StorefrontConfigContext';
 import { resolveTemplate } from '@/lib/cards/resolveTemplate';
-import { clarifyProgress, mapClarifyCard } from '@/lib/cards/mappers';
+import { clarifyProgress } from '@/lib/cards/mappers';
 import { buildDetailProduct, fetchProductDetail } from '@/lib/cards/productDetail';
 import { matchBuyerFeedback } from '@/lib/cards/buyerFeedback';
 import { MAX_COMPARE, clearCompare, getCompareSelection, toggleCompare, useCompareSelection } from '@/lib/cards/compareStore';

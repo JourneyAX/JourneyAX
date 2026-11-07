@@ -136,7 +136,6 @@ export function matchRangeConcepts(okf: OkfReleaseContent | null | undefined, to
   const topicWords = wordsOf(topic).filter((w) => !joiners.has(w) && !/\d/.test(w));
   if (topicWords.length === 0) return [];
   const matcher = (word: string) => new RegExp(`(?:^|[^\\p{L}\\p{N}])${stemPatternForLocale(word, locale)}(?:$|[^\\p{L}\\p{N}])`, 'iu');
-  const topicMatchers = topicWords.map(matcher);
   const topicText = ` ${topicWords.join(' ')} `;
 
   const groups = (okf.concepts || []).filter((c) => c.type === CATEGORY_TYPE && c.lifecycle?.status !== 'retired' && pathOf(c));

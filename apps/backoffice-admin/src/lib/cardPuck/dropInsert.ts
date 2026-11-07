@@ -46,17 +46,6 @@ function labelFor(type: string, props: Record<string, unknown>): string {
   return type;
 }
 
-function walkNodes(list: PuckNode[] | undefined, visit: (node: PuckNode) => void) {
-  for (const node of list || []) {
-    if (!node) continue;
-    visit(node);
-    for (const slot of SLOT_KEYS) {
-      const kids = node.props?.[slot];
-      if (Array.isArray(kids)) walkNodes(kids as PuckNode[], visit);
-    }
-  }
-}
-
 /** Content elements from the loaded spec, each pinned to the container it belongs in. */
 export function schemaElements(content: PuckData["content"]): SchemaElement[] {
   const out: SchemaElement[] = [];
@@ -140,8 +129,4 @@ export function restoreElement(data: PuckData, element: SchemaElement): PuckData
   kids.splice(at, 0, node);
   parent.props[element.slot] = kids;
   return next;
-}
-
-export function hasElement(content: PuckData["content"], key: string): boolean {
-  return findNode(content, key) != null;
 }

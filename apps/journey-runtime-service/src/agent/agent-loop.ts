@@ -1,13 +1,7 @@
 import { memoryAt, memoryHead, saveMemory, formatMemory } from '../conversation/graph-memory';
 import { addNumericEvidence, factualToolNumbers } from '../kernel/numeric-evidence';
 import { collectSourceUrls } from '../kernel/source-links';
-import type {
-  TurnCommand,
-  TurnResult,
-  WorkspaceState,
-  Decision,
-  UIInstruction,
-} from '@journeyax/journey-core';
+import type { TurnCommand, TurnResult, WorkspaceState, Decision } from '@journeyax/journey-core';
 import { normalizePlaybookStages, pluginGate, resolveAgentSkills, resolveSkillTiers, todayIn, toolStateFor, type BusinessPackRelease, type AgentDefinition, type SkillDefinition } from '@journeyax/business-pack';
 import type { OkfReleaseContent, ClaimClass, OkfConcept } from '@journeyax/knowledge';
 import { principalFrom } from '@journeyax/shared-types';
@@ -38,7 +32,7 @@ import { chooseCardSkus, productCardMode } from './auto-card';
 import { prefetchCallsFor, formatPrefetched, accessoriesCardFrom } from './event-prefetch';
 import { formatBusinessProfile } from '../kernel/business-knowledge';
 import { AgentRouter, type ResolvedAgent } from '../kernel/agent.router';
-import { readHistory, appendHistory, formatHistoryBlock, buildTurnMessages, threadFromRecords, threadPath, renderThread, shownSkus, assistantMessageId, type ConversationTurnRecord, type ThreadMessage } from '../conversation';
+import { readHistory, appendHistory, formatHistoryBlock, buildTurnMessages, threadFromRecords, threadPath, renderThread, shownSkus, type ConversationTurnRecord, type ThreadMessage } from '../conversation';
 import { sanitizeHistoryText } from '../conversation/history';
 import { IncrementalSentenceShaper, splitStreamingUnits, type ShapeContext } from '../kernel/reply-shaper';
 import { lengthEvidence } from '../kernel/product-measurement-evidence';

@@ -3,7 +3,7 @@
  *   npx tsx --tsconfig apps/journeyax-web/tsconfig.json apps/journeyax-web/src/lib/connectors/__tests__/connectors.test.ts
  */
 import assert from 'node:assert/strict';
-import { connectorCapability, connectorsOffKey, parseConnectorList, readOff, toggled, writeOff, type ConnectorItem } from '../connectors';
+import { connectorCapability, connectorsOffKey, parseConnectorList, readOff, toggled, writeOff } from '../connectors';
 
 let passed = 0;
 const check = (name: string, fn: () => void) => { fn(); passed++; console.log(`  ✓ ${name}`); };

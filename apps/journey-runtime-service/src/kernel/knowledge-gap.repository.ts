@@ -93,24 +93,4 @@ export class KnowledgeGapRepository {
       (g) => (g.tenantId === tenantId || g.tenant === tenantId) && (!environmentId || g.environmentId === environmentId)
     ).length;
   }
-
-  async listGaps(filter: string | { tenantId: string; environmentId?: string }): Promise<KnowledgeGapRecord[]> {
-    const tenantId = typeof filter === 'string' ? filter : filter.tenantId;
-    const environmentId = typeof filter === 'object' ? filter.environmentId : undefined;
-    const col = await this.getCol();
-    if (col) {
-      try {
-        const query: any = { $or: [{ tenantId }, { tenant: tenantId }] };
-        if (environmentId) query.environmentId = environmentId;
-        return await col.find(query).sort({ recordedAt: -1 }).toArray();
-      } catch {
-        return this.inMemoryGaps.filter(
-          (g) => (g.tenantId === tenantId || g.tenant === tenantId) && (!environmentId || g.environmentId === environmentId)
-        );
-      }
-    }
-    return this.inMemoryGaps.filter(
-      (g) => (g.tenantId === tenantId || g.tenant === tenantId) && (!environmentId || g.environmentId === environmentId)
-    );
-  }
 }

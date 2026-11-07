@@ -19,14 +19,6 @@ export function writeStored(key: string, value: string): boolean {
   }
 }
 
-export function removeStored(key: string): void {
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    /* best effort */
-  }
-}
-
 export function readStoredJson<T>(key: string, fallback: T): T {
   const raw = readStored(key);
   if (!raw) return fallback;

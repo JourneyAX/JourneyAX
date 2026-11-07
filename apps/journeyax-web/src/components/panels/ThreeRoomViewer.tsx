@@ -337,7 +337,6 @@ export default function ThreeRoomViewer({
       interactiveMeshesRef.current.set(cabGroup, p);
 
       const isSelected = selectedCabinet?.uid === p.uid;
-      const isOpen = openDoors.has(p.uid);
 
       if (p.item.category === 'appliance') {
         // Washing Machine / Dryer Cavity

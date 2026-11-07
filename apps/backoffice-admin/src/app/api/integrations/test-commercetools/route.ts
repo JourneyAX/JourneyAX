@@ -10,7 +10,7 @@
  * 5. Uses shared CapabilityDispatcher with signing, connection ownership, and idempotency.
  */
 import { NextResponse } from "next/server";
-import { requireAuth, scopeTenant, isPlatformIdentity } from "../../../../lib/require-auth";
+import { requireAuth, isPlatformIdentity } from "../../../../lib/require-auth";
 import { connectToDatabase } from "@journeyax/database";
 import { can } from "@journeyax/shared-types";
 import { tryVerifyPersistedBusinessPackRelease } from "@journeyax/business-pack";

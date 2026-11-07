@@ -23,3 +23,13 @@ The current private configuration keeps the already verified backend ports (gate
 The IQ identity contract test imports `scripts/integrations/iq-identity-candidate.ts`. It builds a candidate in memory. The `scripts/fixtures` ERP tools support a synthetic test dataset. Review the fixture plan with `npx tsx scripts/fixtures/seed-demo-erp.ts --input demo-data/v5/erp/placemakers.json`.
 
 Root startup replaces the old `scripts/v5` launcher. The relocation manifest at `docs/evidence/v5/root-dev-helper-relocation.json` maps the 51 local helpers to their new locations. The remaining 48 are local operator tools, diagnostic scripts, or evidence tooling. Application code lives in `apps/` and `packages/`.
+
+## Business Pack sources
+
+Go serves published releases from MongoDB. Studio edits tenant drafts and publishes those releases. A clean checkout needs no root `packs/` directory. The ignored directory in older checkouts contains local migration inputs.
+
+The offline dry run validates supplied snapshots and reports configured tenants without one as pending.
+
+```sh
+node --import tsx scripts/evaluate-seed-migration-dry-run.ts --pack-sources-root /path/to/snapshots
+```

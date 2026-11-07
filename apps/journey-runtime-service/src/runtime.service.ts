@@ -19,11 +19,8 @@ import {
   ToolExecutionRecord,
   DurableCutoverRecord,
   ReleaseActivationRecord,
-  CutoverRepository,
   ReleaseActivationRepository,
-  CutoverValidationError,
   ReleaseActivationValidationError,
-  CutoverConflictError,
   ReleaseActivationConflictError,
   ReleaseActivationRepositoryUnavailableError,
 } from '@journeyax/database';
@@ -61,7 +58,6 @@ export class RuntimeService {
   public appService: TurnApplicationService;
   private inMemoryClaimedNonces = new Set<string>();
   private inMemoryActivationRecords = new Map<string, ReleaseActivationRecord>();
-  private inMemoryCutoverRecords = this.inMemoryActivationRecords;
   private activationRepo: ReleaseActivationRepository | null = null;
   private deskPreparation = new DeskPreparationStore(async () => {
     if (!process.env.MONGODB_URI) throw new Error('Durable investigation storage is not configured.');

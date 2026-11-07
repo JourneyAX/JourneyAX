@@ -101,7 +101,6 @@ export class ApprovalService {
     const payload = approvalRecord.requestedPayload || {};
     const executionReference = approvalRecord.executionReference;
     const sessionId = approvalRecord.sessionId;
-    const stageId = approvalRecord.stageId;
     const packVersionId = approvalRecord.packVersionId;
 
     const uri = process.env.MONGODB_URI;

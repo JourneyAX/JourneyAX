@@ -11,9 +11,6 @@ export type BindOption = { kind: "state" | "item"; path: string; label: string }
 
 type EditorMeta = { cardType: CardType; sampleState: Record<string, unknown> };
 const EditorMetaContext = createContext<EditorMeta>({ cardType: "products", sampleState: {} });
-export function PuckEditorMetaProvider({ value, children }: { value: EditorMeta; children: React.ReactNode }) {
-  return <EditorMetaContext.Provider value={value}>{children}</EditorMetaContext.Provider>;
-}
 export function usePuckEditorMeta() {
   return useContext(EditorMetaContext);
 }
@@ -119,12 +116,6 @@ function repeatArray(repeat: any, state: Record<string, unknown>, parentItem: un
 export function firstRepeatItem(repeat: any, state: Record<string, unknown>, parentItem: unknown): unknown {
   const arr = repeatArray(repeat, state, parentItem);
   return arr ? arr[0] : undefined;
-}
-
-export function repeatItems(repeat: any, state: Record<string, unknown>, parentItem: unknown): unknown[] {
-  const arr = repeatArray(repeat, state, parentItem);
-  if (arr && arr.length) return arr;
-  return parentItem === undefined ? [] : [parentItem];
 }
 
 function FieldShell({ label, children }: { label: string; children: React.ReactNode }) {

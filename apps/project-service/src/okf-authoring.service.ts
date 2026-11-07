@@ -20,7 +20,6 @@ import {
   liftOkfRevocation,
   listOkfRevocations,
   pruneOkfRevocationEvents,
-  OkfIntegrityError,
   computeKnowledgeChecksum,
   exportOkfBundle,
   hydrateOkfReleaseEnvelope,

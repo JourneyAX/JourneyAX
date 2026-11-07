@@ -120,10 +120,6 @@ export class CapabilityGateway {
     return this.connectorRuntime;
   }
 
-  getOwnershipRepository(): IConnectionOwnershipRepository {
-    return this.ownershipRepository;
-  }
-
   /**
    * Register a custom or tenant-specific adapter dynamically without modifying core imports.
    */

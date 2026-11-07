@@ -7,17 +7,17 @@
  * Allows designers and engineers to create, edit, validate, test, and preview
  * component designs (cards/templates) with zero hardcoding.
  */
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
-  Code, Eye, Play, Check, Copy, Download, Upload, RotateCcw,
-  Sparkles, Plus, Trash2, Monitor, Smartphone, Tablet, Layers,
+  Eye, Check, Copy, Download, Upload,
+  Sparkles, Monitor, Smartphone, Tablet, Layers,
   Terminal, FileJson, Braces, AlertCircle, CheckCircle2, ChevronDown,
-  Info, ExternalLink, RefreshCw
+  Info, RefreshCw,
 } from "lucide-react";
 import type { Spec } from "@json-render/core";
 import {
-  CARD_TYPES, DEFAULT_TEMPLATES, tokensToCssVars, primitives, actions,
-  type CardType, type ThemeTokens
+  DEFAULT_TEMPLATES, tokensToCssVars, primitives,
+  type CardType, type ThemeTokens,
 } from "@journeyax/ui-cards";
 import { CardRenderer } from "@journeyax/ui-cards/react";
 import { sampleStateFor } from "../lib/cardSampleState";

@@ -24,13 +24,10 @@ import {
   Bell,
   Download,
   Play,
-  CheckCircle2,
   AlertTriangle,
   Clock,
-  ArrowRight,
   Activity,
   MessageSquare,
-  Sparkles,
 } from "lucide-react";
 import { useInsights } from "./DashboardLive";
 import { authedFetch } from "../lib/authed-fetch";

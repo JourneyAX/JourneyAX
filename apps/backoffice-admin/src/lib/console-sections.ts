@@ -73,7 +73,3 @@ export function resolveConsoleSections(project?: { console?: ConsoleConfig } | n
 }
 
 export const SECTION_GROUPS: SectionGroup[] = ['Main', 'Platform', 'Admin'];
-
-export function sectionStatus(id: string): 'live' | 'demo' {
-  return SECTION_CATALOG.find((s) => s.id === id)?.status || 'demo';
-}

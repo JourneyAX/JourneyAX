@@ -45,27 +45,20 @@ function ProductVisual({ imageUrl, name, category }: { imageUrl?: string; name: 
 
 export default function ProductsPanel() {
   const cfg = useStorefrontConfig();
-  const { state, dispatch, bom } = useJourney();
+  const { state } = useJourney();
   const { labels } = useStorefrontConfig();
 
   const conf = (cfg as any).configurator || {};
-  const has3D = (cfg.capabilities || []).includes('configurator') && !!conf.productType;
   const isGarment = conf.productType === 'garment' || (cfg.capabilities || []).includes('tryon');
   const isCandy = conf.productType === 'candy';
-  const designVerb = conf.designVerb || (isCandy ? 'Personalize this' : 'Design this in 3D');
   const { recommendedProducts } = state;
 
-  const [selectedAccs, setSelectedAccs] = useState<Record<string, boolean>>({});
   const [selectedItems, setSelectedItems] = useState<Record<string, boolean>>({});
   const [focusIdx, setFocusIdx] = useState<number | null>(null);
   const [detailQty, setDetailQty] = useState<number>(1);
 
   const keyOf = (p: any, i: number) => String(p?.sku || `idx-${i}`);
   const toggleItem = (k: string) => setSelectedItems((prev) => ({ ...prev, [k]: !prev[k] }));
-
-  const toggleAccessory = (accName: string) => {
-    setSelectedAccs((prev) => ({ ...prev, [accName]: !prev[accName] }));
-  };
 
   const isCart = (cfg as any).commerceMode === 'cart';
 
@@ -88,13 +81,6 @@ export default function ProductsPanel() {
         if (p.installationParts) {
           p.installationParts.forEach((part) => {
             summary += `  + [Required Part] ${part.name}\n`;
-          });
-        }
-        if (p.accessories) {
-          p.accessories.forEach((acc) => {
-            if (selectedAccs[acc.name]) {
-              summary += `  + [Accessory] ${acc.name}\n`;
-            }
           });
         }
       });

@@ -1,24 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { 
-  Search,
-  Bell,
-  ChevronDown,
-  Globe,
-  Settings as SettingsIcon,
-  HelpCircle,
-  Plus,
-  RefreshCw,
-  Upload,
-  Edit2,
-  Trash2,
-  Lock,
-  Mail,
-  User,
-  Power,
-  ChevronRight
-} from 'lucide-react';
+import { ChevronDown, Plus, Power } from 'lucide-react';
 import { projectApi, type Project } from '../lib/api';
 import { resolveConsoleSections, SECTION_GROUPS } from '../lib/console-sections';
 import { PublishControl } from '../components/PublishControl';
@@ -50,7 +33,6 @@ export default function BackOfficeSPA() {
   const [password, setPassword] = useState('admin');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
-  const [currentUser, setCurrentUser] = useState<{ email: string; fullName: string; role: string; tenantId: string } | null>(null);
 
   // ── Tenant (workspace) state ──────────────────────────────────────────
   const [projects, setProjects] = useState<Project[]>([]);
@@ -108,7 +90,6 @@ export default function BackOfficeSPA() {
           const data = await res.json();
           if (data.authenticated && data.user) {
             setIsLoggedIn(true);
-            setCurrentUser(data.user);
             if (typeof window !== 'undefined') sessionStorage.setItem('jax_user', JSON.stringify(data.user));
             loadProjects();
             if (typeof window !== 'undefined') {
@@ -140,7 +121,6 @@ export default function BackOfficeSPA() {
         return;
       }
       if (typeof window !== 'undefined') sessionStorage.setItem('jax_user', JSON.stringify(data.user));
-      setCurrentUser(data.user);
       setIsLoggedIn(true);
       loadProjects();
     } catch (e: any) {
@@ -155,7 +135,6 @@ export default function BackOfficeSPA() {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
     } catch { /* best-effort revoke */ }
     if (typeof window !== 'undefined') sessionStorage.removeItem('jax_user');
-    setCurrentUser(null);
     setIsLoggedIn(false);
   };
 

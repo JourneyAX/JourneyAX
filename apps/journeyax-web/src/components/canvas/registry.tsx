@@ -47,11 +47,6 @@ const drawers: Record<string, Draw> = {
   order: (request) => (request.orderId ? <OrderCanvas key={request.orderId} orderId={request.orderId} /> : null),
 };
 
-/** Adds the component for a surface (a plugin's or a form's). Declaring the same kind again replaces it. */
-export function registerCanvasDrawer(kind: string, draw: Draw): void {
-  drawers[kind] = draw;
-}
-
 /** The surface for a request, or a plain line when nothing draws that kind. */
 export function drawCanvas(request: CanvasRequest): ReactNode {
   const draw = drawers[request.kind];

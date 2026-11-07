@@ -1,14 +1,6 @@
 "use client";
 
-/**
- * Business Rules — condition→action rules the Journey Agent must honour for the
- * SELECTED tenant. Active rules are injected into every conversation (the agent
- * reads project-service /rules/active each turn), so edits take effect on the
- * next chat with no deploy.
- *
- * Full CRUD: create, EDIT-IN-PLACE, toggle active, delete (with confirm). The
- * "Behind the scenes" panel shows the exact block the agent receives.
- */
+/** Manage and preview the selected tenant’s authored business rules. */
 import React, { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2, RefreshCw, ShieldCheck, PencilLine, X, Check, Eye } from "lucide-react";
 import { SERVICES } from "../lib/api";
@@ -122,12 +114,12 @@ export function BusinessRules({ projectId }: { projectId: string }) {
     finally { setSaving(false); }
   }
 
-  // Mirror of the agent's ConfigLoader.renderRulesBlock — the exact text injected.
+  // Preview the authored rules. The runtime reads its own published configuration.
   const activeRules = rules.filter((r) => r.isActive).sort((a, b) => a.priority - b.priority);
-  const injectedBlock = activeRules.length
+  const rulePreview = activeRules.length
     ? `[BUSINESS RULES — configured in the back office. You MUST honour these]\n` +
       activeRules.map((r, i) => `${i + 1}. [${r.scope}] When ${r.condition} → ${r.action}`).join("\n")
-    : "(no active rules — nothing is injected)";
+    : "(no active rules)";
 
   const editRow = (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 0" }}>
@@ -179,14 +171,14 @@ export function BusinessRules({ projectId }: { projectId: string }) {
         <div className="panel" style={{ borderColor: "var(--jx-destructive)", color: "var(--jx-destructive)" }}>{error}</div>
       )}
 
-      {/* Behind the scenes — the exact block the agent receives */}
+      {/* Draft rules preview */}
       {showPreview && (
         <div className="panel" style={{ borderColor: "var(--jx-yellow)" }}>
-          <div className="micro">HOW IT WORKS — every turn, the agent loads this project's ACTIVE rules and receives this exact block in its instructions:</div>
+          <div className="micro">Active rules in this editor</div>
           <pre style={{ background: "var(--jx-gray-100)", borderRadius: 8, padding: "12px 14px", fontSize: 12, lineHeight: 1.7, whiteSpace: "pre-wrap", margin: 0 }}>
-            {injectedBlock}
+            {rulePreview}
           </pre>
-          <span className="fhelp">Toggle a rule off and it disappears from this block (and from the agent) immediately.</span>
+          <span className="fhelp">This preview reflects the editor. The runtime reads the published release.</span>
         </div>
       )}
 

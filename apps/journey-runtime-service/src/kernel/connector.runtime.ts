@@ -417,8 +417,3 @@ export class ConnectorRuntime {
 function metaOf(ctx: ExecutionContext, connector: ConnectorDefinition): McpRequestMeta {
   return { tenantId: ctx.tenantId, environmentId: ctx.environmentId, correlationId: ctx.correlationId, principalId: ctx.principalId, connectionRef: connector.connectionRef };
 }
-
-/** The gateway builds one of these from its own dispatcher and client pool. */
-export function createConnectorRuntime(dispatcher: Pick<CapabilityDispatcher, 'dispatch'>, mcpClients: McpClientPool | McpClientProvider, audit?: ConnectorRuntimeDeps['audit']): ConnectorRuntime {
-  return new ConnectorRuntime({ dispatcher, mcpClients, audit });
-}

@@ -1,5 +1,4 @@
 import { chromium, Page } from 'playwright';
-import * as fs from 'fs';
 import * as path from 'path';
 
 const ARTIFACT_DIR = '/Users/mahaveer/.gemini/antigravity-ide/brain/64ebfdeb-05ea-4a5b-9eea-caf6ae990d53';

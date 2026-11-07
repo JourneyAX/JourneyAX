@@ -3,8 +3,8 @@
 import React, { createContext, useContext, useReducer, useCallback, useRef, useEffect, useState } from 'react';
 import {
   JourneyState, INITIAL_STATE, Phase, ClarifyAnswers, DynamicQuestion, RecommendedProduct, ComparisonData, BundleData,
-  FINISHES, DEFAULT_ADDONS, formatAUD, getStockInfo, BOMLine, QuoteTotals, ServerQuote,
-  RosterRow, CardInstance
+  DEFAULT_ADDONS, BOMLine, QuoteTotals, ServerQuote,
+  RosterRow, CardInstance,
 } from '@/lib/types';
 import { useStorefrontConfig } from '@/context/StorefrontConfigContext';
 import {

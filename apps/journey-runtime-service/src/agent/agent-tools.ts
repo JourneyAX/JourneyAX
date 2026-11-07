@@ -1,19 +1,17 @@
 import { rememberContext, type MemoryNote } from '../conversation/graph-memory';
-import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { CARD_TYPES, type CardType, CARD_TYPE_NAMES } from '@journeyax/ui-cards';
 import type { BusinessPackRelease, BusinessPackContent, JourneyPlaybookStage } from '@journeyax/business-pack';
 import { CUSTOMER_ACCOUNT_CONNECTOR, resolveAgentSkills, resolveCatalogMapping } from '@journeyax/business-pack';
 import { dropAdded, RECOMMENDATION_CARDS, skusInCart } from './already-added';
-import type { ClaimClass, OkfReleaseContent, OkfEvidenceChunk, OkfConcept } from '@journeyax/knowledge';
-import { ClaimClassSchema, effectiveVerification, scopedClaims, verifiedEvidenceRefs, mergeSearchScopes } from '@journeyax/knowledge';
+import type { ClaimClass, OkfReleaseContent, OkfConcept } from '@journeyax/knowledge';
+import { ClaimClassSchema, effectiveVerification, scopedClaims, mergeSearchScopes } from '@journeyax/knowledge';
 import type { WorkspaceState } from '@journeyax/journey-core';
 import type { AgentToolDefinition } from '../kernel/model.gateway';
 import {
   extractRelevantOkfNotes,
   findRelevantOkfConcepts,
   resolveAgentRelationshipTypes,
-  OKF_ALLOWED_RELATIONSHIP_TYPES,
 } from '../kernel/business-knowledge';
 import { CatalogSearchHandler, extractSearchSpecs } from '../capabilities/handlers/catalog-search.handler';
 import { BranchStockCheckHandler } from '../capabilities/handlers/branch-stock-check.handler';
@@ -49,7 +47,7 @@ import { buildReview, type ReviewLine, type ReviewState, type ReviewSuggestion }
 import type { LastProducts } from './auto-card';
 import { addOtherOption, checkShelfQuestions, type QuestionCardSettings, type Shelf } from './question-shelves';
 import { connectorWordsForLocale } from '../capabilities/handlers/locale-stemmer';
-import { CONNECTOR_META_TOOL_DEFINITIONS, executeConnectorMetaTool, isConnectorMetaTool, plainId } from './connector-tools';
+import { CONNECTOR_META_TOOL_DEFINITIONS, executeConnectorMetaTool, plainId } from './connector-tools';
 import { CUSTOMER_ACCOUNT_TOOL_DEFINITIONS, customerAccountRecords, customerAccountSettings, executeCustomerAccountTool, isCustomerAccountTool } from './customer-account';
 import { cardsShownNote, showRecordCards } from './record-cards';
 import type { PersonCompany } from '../kernel/company-directory';

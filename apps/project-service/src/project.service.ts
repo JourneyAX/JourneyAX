@@ -12,13 +12,10 @@ import {
   ProjectIsolationContext, ProjectStatus, ProjectMember, MemberRole,
   BusinessRule, CreateBusinessRuleDto, UpdateBusinessRuleDto, RuleStatus,
   ConfigVersion, CardTemplateDoc, CardSpec,
-  ProjectTeam, MembershipStatus, MembershipAuditLog,
+  ProjectTeam, MembershipStatus,
 } from './project.types';
 import { primitives, CARD_TYPE_NAMES, DEFAULT_TEMPLATES, type CardType } from '@journeyax/ui-cards';
 import {
-  publishBusinessPack,
-  rollbackBusinessPack,
-  compileGraphToJourneyDefinition,
   compileModelPolicy,
   validatePolicyOverrides,
   SkillDefinitionSchema,
@@ -65,7 +62,7 @@ const TEAMS     = 'project_teams';
 const RULES     = 'business_rules';    // back-office configurable agent rules
 const VERSIONS  = 'config_versions';   // immutable published config snapshots (FR-CONFIG-002)
 
-import { STANDARD_TOOL_SCHEMAS, PLATFORM_TOOL_CONTRACTS, CapabilityRegistryService } from './capability-registry.service';
+import { STANDARD_TOOL_SCHEMAS, PLATFORM_TOOL_CONTRACTS } from './capability-registry.service';
 export { STANDARD_TOOL_SCHEMAS, PLATFORM_TOOL_CONTRACTS };
 
 /**
@@ -95,7 +92,6 @@ export class ProjectService {
   private rulesCol!: Collection<BusinessRule>;
   private versionsCol!: Collection<ConfigVersion>;
   private isConnected = false;
-  private readonly capabilityService = new CapabilityRegistryService();
 
   private cache = new Map<string, { config: ProjectConfig; expiresAt: number }>();
   private readonly CACHE_TTL_MS = 5 * 60 * 1000;
@@ -148,7 +144,7 @@ export class ProjectService {
   private releaseValidator?: ReleaseValidationPort;
 
   constructor(
-    @Optional() private readonly publicationGateValidator?: PublicationGateValidator,
+    @Optional() publicationGateValidator?: PublicationGateValidator,
   ) {
     if (publicationGateValidator) {
       this.releaseValidator = publicationGateValidator;
@@ -180,10 +176,6 @@ export class ProjectService {
       );
     }
     return this.publicationService;
-  }
-
-  setPublicationService(svc: BusinessPackPublicationService): void {
-    this.publicationService = svc;
   }
 
   setDbForTesting(db: any): void {

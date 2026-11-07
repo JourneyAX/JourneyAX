@@ -1,4 +1,4 @@
-import { MongoClient, Db, Collection } from 'mongodb';
+import { Db, Collection } from 'mongodb';
 import { connectToDatabase } from '@journeyax/database';
 import { KnowledgeDocument, SearchOptions, SearchResult } from './types';
 

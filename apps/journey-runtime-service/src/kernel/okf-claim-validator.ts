@@ -167,17 +167,6 @@ export function extractHedgedKnowHow(options?: ClaimValidatorOptions | any): Hed
   return { classes, hedge: new RegExp(`\\b(?:${body})\\b`, 'i') };
 }
 
-function isIntroductoryTopicPhrase(clause: string): boolean {
-  const trimmed = clause.trim();
-  if (!/^(?:for|regarding|as for|in case of|with respect to|when considering)\b/i.test(trimmed)) {
-    return false;
-  }
-  if (/\b(?:is|are|has|have|was|were|must|should|requires?|install|drill|mount|wire|fasten|fits?|suitable|use|apply)\b/i.test(trimmed)) {
-    return false;
-  }
-  return true;
-}
-
 /** An offer to retrieve information does not assert that information. Embedded product promises still go through the normal checks. */
 function isInformationOffer(clause: string): boolean {
   return /^(?:if you (?:need|want)(?: more)? (?:details?|information|help)|let me know (?:what|whether|if)|i can (?:check|look up|find|retrieve)|would you like (?:me to|more|details|information))/i.test(clause.trim()) &&
