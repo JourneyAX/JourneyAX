@@ -1,4 +1,4 @@
-import { checkTurn, type TurnSummary, type Violation } from './invariants';
+import { checkTurn, type Violation } from './invariants';
 import { readSse } from './sse';
 import { makeAliaser, sanitizeText, sanitizeValue } from './sanitize';
 import { CanarySpecSchema, type CanarySpec } from './spec';
@@ -117,5 +117,3 @@ export function renderCanaryMarkdown(report: CanaryReport, options: { notes?: st
   }
   return `${lines.join('\n')}\n`;
 }
-
-export type { TurnSummary };
