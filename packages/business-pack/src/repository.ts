@@ -49,13 +49,6 @@ export class PackRepository {
     return this.loader.loadPinned(tenantId, environmentId, version, checksum);
   }
 
-  async hasActivePack(
-    tenantId: string,
-    environmentId: EnvironmentId = 'production'
-  ): Promise<boolean> {
-    return this.loader.hasPublishedPackAsync(tenantId, environmentId);
-  }
-
   invalidate(tenantId?: string, environmentId?: EnvironmentId): void {
     this.loader.invalidate(tenantId, environmentId);
   }

@@ -141,24 +141,10 @@ export interface ReferenceIntegrityOptions {
 @Injectable()
 export class CapabilityRegistryService {
   /**
-   * Return platform-level contract schema.
-   */
-  getStandardToolSchema(toolId: string) {
-    return STANDARD_TOOL_SCHEMAS[toolId] || null;
-  }
-
-  /**
    * Lists platform-level contract definitions.
    */
   listStandardToolSchemas() {
     return STANDARD_TOOL_SCHEMAS;
-  }
-
-  /**
-   * Check if toolId is a standard platform-level contract.
-   */
-  hasToolSchema(toolId: string): boolean {
-    return Boolean(STANDARD_TOOL_SCHEMAS[toolId]);
   }
 
   /**

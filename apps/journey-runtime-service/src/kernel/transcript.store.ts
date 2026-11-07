@@ -245,8 +245,4 @@ export class TurnTranscriptStore {
       found: true,
     };
   }
-
-  clearMemory(): void {
-    this.memoryStore.clear();
-  }
 }

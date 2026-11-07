@@ -97,39 +97,6 @@ export class ExecutionRepository {
     );
   }
 
-  async findByIdempotencyKey(
-    tenantId: string,
-    environmentId: EnvironmentId,
-    workspaceId: string,
-    idempotencyKey: string
-  ): Promise<ExecutionRecord | null> {
-    const col = await this.getCol();
-    if (col) {
-      try {
-        const found = await col.findOne({
-          tenantId,
-          environmentId,
-          workspaceId,
-          idempotencyKey,
-        });
-        if (found) return found;
-      } catch (err: any) {
-        console.warn('[ExecutionRepository] findByIdempotencyKey failed in Mongo:', err.message);
-      }
-    }
-
-    return (
-      this.inMemoryAudit.find(
-        (e) =>
-          e.tenantId === tenantId &&
-          e.environmentId === environmentId &&
-          e.workspaceId === workspaceId &&
-          e.idempotencyKey === idempotencyKey
-      ) || null
-    );
-  }
-
-
   async recordExecution(record: ExecutionRecord): Promise<void> {
     if (record.idempotencyKey) {
       const idx = this.inMemoryAudit.findIndex(

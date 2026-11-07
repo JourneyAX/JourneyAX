@@ -130,7 +130,7 @@ export class TurnApplicationService {
    *
    * @param command         - the TurnCommand from the controller
    * @param preloadedRelease - when provided by RuntimeService.runTurn, this is the pack
-   *                           that was ALREADY loaded and checksum-validated by assertCutoverApproved.
+   *                           that was already loaded and checksum-validated by assertReleaseActivationApproved.
    *                           Using it here avoids a redundant second loadActivePack call and
    *                           guarantees the exact validated version/checksum is what executes.
    */

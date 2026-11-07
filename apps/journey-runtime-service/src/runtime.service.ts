@@ -69,7 +69,6 @@ export class RuntimeService {
     if (!process.env.MONGODB_URI) throw new Error('Durable case intake is not configured.');
     return (await connectToDatabase(process.env.MONGODB_URI, process.env.RUNTIME_MONGODB_DB_NAME || process.env.MONGODB_DB_NAME || 'journeyx')).db;
   });
-  public setCaseIntakeStore(store: CaseIntakeStore): void { this.caseIntake = store; }
 
   /** Called only by the application worker. It cannot execute writes or impersonate a human. */
   async processDeskIntake(tenantId: string, environmentId: string): Promise<void> {
@@ -102,10 +101,6 @@ export class RuntimeService {
     this.appService = appService || new TurnApplicationService();
   }
 
-  public setAppServiceForTest(appService: TurnApplicationService): void {
-    this.appService = appService;
-  }
-
   public getReleaseActivationRepository(): ReleaseActivationRepository {
     if (!this.activationRepo) {
       this.activationRepo = new ReleaseActivationRepository(async () => {
@@ -118,24 +113,8 @@ export class RuntimeService {
     return this.activationRepo;
   }
 
-  /**
-   * Backward-compatibility alias for getReleaseActivationRepository.
-   * @deprecated Use getReleaseActivationRepository instead.
-   */
-  public getCutoverRepository(): ReleaseActivationRepository {
-    return this.getReleaseActivationRepository();
-  }
-
   public setReleaseActivationRepositoryForTest(repo: ReleaseActivationRepository): void {
     this.activationRepo = repo;
-  }
-
-  /**
-   * Backward-compatibility alias for setReleaseActivationRepositoryForTest.
-   * @deprecated Use setReleaseActivationRepositoryForTest instead.
-   */
-  public setCutoverRepositoryForTest(repo: ReleaseActivationRepository): void {
-    this.setReleaseActivationRepositoryForTest(repo);
   }
 
   setReleaseActivationRecordForTest(record: ReleaseActivationRecord): void {
@@ -306,16 +285,6 @@ export class RuntimeService {
   }
 
   /**
-   * Authoritative server-side check if a tenant has an active published Business Pack.
-   */
-  async hasPack(
-    tenantId: string,
-    environmentId: EnvironmentId = 'production'
-  ): Promise<boolean> {
-    return this.appService.packRepo.hasActivePack(tenantId, environmentId);
-  }
-
-  /**
    * Loads workspace by ID
    */
   async getWorkspace(
@@ -481,18 +450,6 @@ export class RuntimeService {
     // Return the validated pack so runTurn can pass it directly to executeTurn
     // without a second loadActivePack call.
     return activePack;
-  }
-
-  /**
-   * Backward-compatibility alias for assertReleaseActivationApproved.
-   * @deprecated Use assertReleaseActivationApproved instead.
-   */
-  async assertCutoverApproved(
-    tenantId: string,
-    environmentId: string,
-    stableKey?: string
-  ): Promise<any> {
-    return this.assertReleaseActivationApproved(tenantId, environmentId, stableKey);
   }
 
   /**

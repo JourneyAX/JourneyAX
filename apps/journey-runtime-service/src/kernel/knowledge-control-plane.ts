@@ -386,8 +386,4 @@ export class OkfKnowledgeControlPlane implements KnowledgeControlPlanePort {
       return null;
     }
   }
-
-  clearCache(): void {
-    this.releaseCache.clear();
-  }
 }

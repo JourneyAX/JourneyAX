@@ -101,7 +101,6 @@ async function runClosureTests() {
       if (tenantId === 'placemakers') return placemakersPack;
       throw new Error(`Unknown tenant '${tenantId}' in pack repository`);
     },
-    hasActivePack: async (tenantId: string) => tenantId === 'placemakers',
     invalidate: () => {},
   } as unknown as PackRepository;
 

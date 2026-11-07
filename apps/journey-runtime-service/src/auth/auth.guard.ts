@@ -61,10 +61,6 @@ export class RuntimeAuthGuard implements CanActivate {
     return this.replayStore;
   }
 
-  public setReplayStoreForTest(store: ReplayStore): void {
-    this.replayStore = store;
-  }
-
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),

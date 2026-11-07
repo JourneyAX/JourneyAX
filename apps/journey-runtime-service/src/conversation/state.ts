@@ -12,10 +12,6 @@ export function readState(facts: Record<string, { value?: unknown }> | undefined
   return value && typeof value === 'object' && Array.isArray(value.terms) ? structuredClone(value) : undefined;
 }
 
-export function writeState(workspace: { facts: Record<string, any> }, state: ConversationState): void {
-  workspace.facts[STATE_KEY] = { value: state, source: 'system', confidence: 1, extractedAt: new Date().toISOString() };
-}
-
 const same = (a: string, b: string) => tokens(a).join(' ') === tokens(b).join(' ');
 
 /**
