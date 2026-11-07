@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import * as path from 'path';
 import { isDeepStrictEqual } from 'node:util';
 import { BusinessPackRelease, BusinessPackLoader, computePackChecksum, getVerifiedBusinessPackMetadata } from '@journeyax/business-pack';
 import { TurnCommand, TurnResult } from '@journeyax/journey-core';
@@ -106,21 +105,12 @@ export interface RunEvaluationOptions {
   tenantId: string;
   environmentId?: 'dev' | 'test' | 'staging' | 'production';
   mode?: EvaluationExecutionMode;
-  runtimeUrl?: string;
-  packDir?: string;
   release?: BusinessPackRelease;
   suitePath?: string;
   suiteId?: string;
-  verbose?: boolean;
   isolatedDb?: any;
   /** Explicit composition of every isolated data/tool/model port. Never constructs ambient production dependencies. */
   inProcessFactory?: (release: BusinessPackRelease, isolatedDb: any) => { executeTurn(command: TurnCommand, release: BusinessPackRelease): Promise<TurnResult> };
-  repositories?: {
-    workspaceRepo?: any;
-    executionRepo?: any;
-    outboxRepo?: any;
-    capabilityGateway?: any;
-  };
 }
 
 export class EvaluationRunner {
@@ -136,7 +126,7 @@ export class EvaluationRunner {
 
   async runSuite(options: RunEvaluationOptions): Promise<EvaluationSuiteResult> {
     // Invariant: Never mutate process.env.NODE_ENV or ALLOW_IN_MEMORY_* inside EvaluationRunner.
-    // Isolated evaluation receives explicit repositories or isolated storage configuration.
+    // In-process evaluation receives isolated storage and an explicit runtime factory.
     const startedAt = new Date().toISOString();
     const startTime = Date.now();
     const tenantId = options.tenantId;

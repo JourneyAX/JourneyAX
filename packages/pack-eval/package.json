@@ -12,8 +12,6 @@
   "dependencies": {
     "@journeyax/business-pack": "*",
     "@journeyax/journey-core": "*",
-    "@journeyax/capability-sdk": "*",
-    "dotenv": "^17.4.2",
     "@journeyax/shared-types": "*"
   },
   "devDependencies": {
