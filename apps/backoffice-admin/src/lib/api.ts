@@ -425,8 +425,6 @@ export const okfApi = {
     req<any>(knowledgeUrl(projectId, `verifications/${encodeURIComponent(recordId)}/attest`), {
       method: 'POST', body: JSON.stringify({ environmentId, expectedRevision }),
     }),
-  artifactPolicy: (projectId: string, environmentId = 'production') =>
-    req<{ artifactRequired: boolean }>(withEnvironment(knowledgeUrl(projectId, 'artifact-policy'), environmentId)),
   setArtifactPolicy: (projectId: string, artifactRequired: boolean, environmentId = 'production') =>
     req<{ artifactRequired: boolean }>(knowledgeUrl(projectId, 'artifact-policy'), {
       method: 'PUT', body: JSON.stringify({ environmentId, artifactRequired }),
@@ -515,8 +513,6 @@ export const cardsApi = {
    *  screen uses rather than a card-specific route. */
   patchTheme: (projectId: string, uiTheme: import('@journeyax/ui-cards').UiTheme) =>
     projectApi.update(projectId, { uiTheme }),
-  patchFulfilment: (projectId: string, fulfilment: Project['fulfilment']) =>
-    projectApi.update(projectId, { fulfilment }),
 };
 
 export interface ConfigVersionMeta {

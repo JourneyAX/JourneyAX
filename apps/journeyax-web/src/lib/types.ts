@@ -633,15 +633,3 @@ export function formatAUD(n: number | undefined | null): string {
     maximumFractionDigits: 2,
   });
 }
-
-export function getStockInfo(key: string, finishName: string): StockInfo {
-  const fixedStock = ['basin', 'suite', 'esShower', 'esBasin'];
-  if (fixedStock.includes(key)) {
-    return { label: 'In stock · NSW DC', color: '#4E7C59' };
-  }
-  const madeToOrder = ['Brushed Brass', 'Brushed Bronze', 'Gunmetal', 'Brushed Nickel'];
-  if (madeToOrder.includes(finishName)) {
-    return { label: 'PVD · made to order 3–4 wks', color: '#B58A3C' };
-  }
-  return { label: 'In stock · NSW DC', color: '#4E7C59' };
-}

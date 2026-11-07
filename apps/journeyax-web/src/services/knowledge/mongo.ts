@@ -40,13 +40,6 @@ export async function insertDocuments(docs: KnowledgeDocument[]): Promise<number
   return (result.upsertedCount || 0) + (result.modifiedCount || 0);
 }
 
-// ── Clear brand data ───────────────────────────────────────────────────
-export async function clearBrandDocuments(brand: string): Promise<number> {
-  const col = await getCollection();
-  const result = await col.deleteMany({ brand });
-  return result.deletedCount;
-}
-
 // ── Vector search ──────────────────────────────────────────────────────
 export async function vectorSearch(
   queryEmbedding: number[],

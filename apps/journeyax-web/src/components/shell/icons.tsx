@@ -89,9 +89,6 @@ export const CopyIcon = (p: IconProps) => (
 export const CheckIcon = (p: IconProps) => (
   <Svg {...p} strokeWidth={2}><path d="m5 12.5 4.5 4.5L19 7.5" /></Svg>
 );
-export const ExternalIcon = (p: IconProps) => (
-  <Svg {...p}><path d="M13.5 4.5h6v6M19.5 4.5 11 13M17.5 14v4a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8A1.5 1.5 0 0 1 6 6.5h4" /></Svg>
-);
 export const UserIcon = (p: IconProps) => (
   <Svg {...p}><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" /></Svg>
 );
@@ -106,9 +103,6 @@ export const QuestionIcon = (p: IconProps) => (
 );
 export const BlockIcon = (p: IconProps) => (
   <Svg {...p}><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></Svg>
-);
-export const DotsIcon = (p: IconProps) => (
-  <Svg {...p}><circle cx="6" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="18" cy="12" r="1" /></Svg>
 );
 export const UploadIcon = (p: IconProps) => (
   <Svg {...p}><path d="M12 15V5M7.5 9.5 12 5l4.5 4.5M5 15v3a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18v-3" /></Svg>
