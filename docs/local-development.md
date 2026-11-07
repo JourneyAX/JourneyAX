@@ -33,3 +33,7 @@ The offline dry run validates supplied snapshots and reports configured tenants 
 ```sh
 node --import tsx scripts/evaluate-seed-migration-dry-run.ts --pack-sources-root /path/to/snapshots
 ```
+
+## Local public-path check
+
+Run `npm run demo:e2e` to verify the storefront chat route, gateway, runtime, card rendering and release lifecycle with isolated in-memory data. The check starts its own loopback servers and uses a fixed model. The [OKF implementation guide](okf-platform-implementation.md) documents the public-path canary for deployed environments.
