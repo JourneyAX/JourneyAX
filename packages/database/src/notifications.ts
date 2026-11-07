@@ -832,67 +832,6 @@ export class NotificationDispatcher {
   }
 
   /**
-   * Helper: Dispatches an approval notification when a high-risk tool execution requires human approval.
-   */
-  async dispatchApprovalNotification(
-    tenantId: string,
-    approvalRequest: {
-      requestId: string;
-      toolId: string;
-      executionId: string;
-      parameters: Record<string, any>;
-      requestedBy: string;
-      expiresAt: Date;
-    },
-    channelsConfig?: NotificationChannelSettings,
-    recipients?: string[]
-  ): Promise<NotificationDispatchResult> {
-    const payload = {
-      type: 'approval_required',
-      requestId: approvalRequest.requestId,
-      toolId: approvalRequest.toolId,
-      executionId: approvalRequest.executionId,
-      parameters: approvalRequest.parameters,
-      requestedBy: approvalRequest.requestedBy,
-      expiresAt: approvalRequest.expiresAt.toISOString(),
-      actionUrl: `https://app.journeyax.com/approvals/${approvalRequest.requestId}`,
-    };
-
-    return this.dispatch(tenantId, 'execution.requires_approval', payload, channelsConfig, {
-      recipients,
-    });
-  }
-
-  /**
-   * Helper: Dispatches a membership invitation email with a single-use token and TTL.
-   */
-  async dispatchMembershipInviteNotification(
-    tenantId: string,
-    inviteDetails: {
-      email: string;
-      fullName: string;
-      role: string;
-      invitationToken: string;
-      expiresAt: string;
-      invitedBy: string;
-    },
-    channelsConfig?: NotificationChannelSettings
-  ): Promise<NotificationDispatchResult> {
-    const payload = {
-      type: 'membership_invite',
-      fullName: inviteDetails.fullName,
-      role: inviteDetails.role,
-      invitedBy: inviteDetails.invitedBy,
-      expiresAt: inviteDetails.expiresAt,
-      inviteUrl: `https://app.journeyax.com/invitations/accept?token=${inviteDetails.invitationToken}&email=${encodeURIComponent(inviteDetails.email)}`,
-    };
-
-    return this.dispatch(tenantId, 'membership.invite', payload, channelsConfig, {
-      recipients: [inviteDetails.email],
-    });
-  }
-
-  /**
    * Monotonic status precedence rank: higher rank states cannot regress to lower rank states.
    */
   private static readonly STATUS_PRECEDENCE: Record<string, number> = {

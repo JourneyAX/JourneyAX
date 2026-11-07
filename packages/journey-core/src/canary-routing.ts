@@ -4,8 +4,8 @@
  * Shared, deterministic canary-bucket computation for the JourneyAX Runtime.
  *
  * The same function is used by:
- *   - RuntimeService.assertCutoverApproved (inline gate for /runtime/turn)
- *   - CutoverProxyService (compatibility routing in agent-commerce-service)
+ *   - RuntimeService’s release-activation gate for /runtime/turn
+ *   - TenantRuntimeActivationRouter in agent-commerce-service
  *
  * GOVERNANCE
  * ----------
@@ -14,8 +14,7 @@
  * - No randomness. No session-state.
  * - canaryPercentage=0 → never selected.
  * - canaryPercentage=100 → always selected.
- * - The algorithm is a simple FNV-like 32-bit fold over HMAC-SHA256 truncated to
- *   the bucket range, giving a uniform distribution without floating point drift.
+ * - The algorithm is SHA-256 followed by a modulo-100 reduction, giving a uniform distribution without floating point drift.
  */
 
 import { createHash } from 'crypto';
@@ -46,27 +45,4 @@ export function isInCanaryBucket(
   // Read first 4 bytes as big-endian uint32, modulo 100
   const bucket = raw.readUInt32BE(0) % 100;
   return bucket < canaryPercentage;
-}
-
-/**
- * Returns the routing decision for a given cutover record and request.
- *
- * - 'migrated'  → always execute on canonical runtime
- * - 'canary'    → execute on canonical runtime if bucket < canaryPercentage
- * - anything else → not routed to runtime
- */
-export function resolveRuntimeRouting(
-  status: string,
-  canaryPercentage: number,
-  tenantId: string,
-  environmentId: string,
-  stableKey: string
-): 'canonical' | 'legacy' {
-  if (status === 'migrated') return 'canonical';
-  if (status === 'canary') {
-    return isInCanaryBucket(tenantId, environmentId, stableKey, canaryPercentage)
-      ? 'canonical'
-      : 'legacy';
-  }
-  return 'legacy';
 }

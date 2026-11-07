@@ -408,10 +408,6 @@ export function renderOkfMessage(
   return template.replace(/\{([A-Za-z0-9_]+)\}/g, (whole, name) => (name in vars ? String(vars[name]) : whole));
 }
 
-export function claimClassesForRole(policy: ResolvedOkfPolicy, roleId: string): ClaimClass[] | undefined {
-  return policy.verifierRoles.get(roleId)?.claimClasses;
-}
-
 const escapeForRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**

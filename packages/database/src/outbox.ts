@@ -98,15 +98,6 @@ export class OutboxRepository {
     return claimed;
   }
 
-  async fetchPending(batchSize = 20): Promise<OutboxEventRecord[]> {
-    const col = this.db.collection<OutboxEventRecord>(COLLECTION_OUTBOX_EVENTS);
-    return col
-      .find({ status: 'pending' })
-      .sort({ createdAt: 1 })
-      .limit(batchSize)
-      .toArray();
-  }
-
   async markPublished(eventId: string, session?: ClientSession): Promise<void> {
     const col = this.db.collection<OutboxEventRecord>(COLLECTION_OUTBOX_EVENTS);
     await col.updateOne(
@@ -179,17 +170,6 @@ export class OutboxRepository {
     return 'retry_scheduled';
   }
 
-  async releaseLease(eventId: string): Promise<void> {
-    const col = this.db.collection<OutboxEventRecord>(COLLECTION_OUTBOX_EVENTS);
-    await col.updateOne(
-      { eventId },
-      {
-        $set: { status: 'pending' },
-        $unset: { leasedBy: '', leaseExpiresAt: '' },
-      }
-    );
-  }
-
   async renewLease(eventId: string, workerId: string, additionalMs = 30000): Promise<boolean> {
     const col = this.db.collection<OutboxEventRecord>(COLLECTION_OUTBOX_EVENTS);
     const newExpiresAt = new Date(Date.now() + additionalMs);
@@ -251,4 +231,3 @@ export class OutboxRepository {
     return { pending, leased, published, deadLetter };
   }
 }
-

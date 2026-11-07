@@ -22,16 +22,6 @@ export abstract class AbstractConverter<SOURCE, TARGET> implements Converter<SOU
     return this;
   }
 
-  removePopulator(id: string): this {
-    const i = this.populators.findIndex((p) => p.id === id);
-    if (i >= 0) this.populators.splice(i, 1);
-    return this;
-  }
-
-  listPopulators(): string[] {
-    return this.populators.map((p) => p.id);
-  }
-
   abstract createTarget(source: SOURCE, ctx?: ConversionContext): TARGET;
 
   async convert(source: SOURCE, ctx?: ConversionContext): Promise<TARGET> {

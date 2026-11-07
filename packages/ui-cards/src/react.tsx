@@ -9,7 +9,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import { createRenderer, useActions } from '@json-render/react';
 import type { Spec } from '@json-render/core';
 import { catalog } from './catalog';
-import type { CardInstance } from './catalog/card-types';
 import { nearbyInRange } from './answers';
 
 type P = Record<string, any>;
@@ -596,10 +595,6 @@ export function CardRenderer({ template, state, settings, onAction, loading, cla
       <CatalogRenderer key={stateKey} spec={template} state={merged} onAction={onActionResolved} loading={loading} />
     </div>
   );
-}
-
-export function CardInstanceRenderer({ card, template, ...rest }: { card: CardInstance; template: Spec } & Omit<CardRendererProps, 'template' | 'state'>) {
-  return <CardRenderer template={template} state={card.state} {...rest} />;
 }
 
 export type { Spec };
