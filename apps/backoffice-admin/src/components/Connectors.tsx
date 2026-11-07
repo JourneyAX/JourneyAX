@@ -1,39 +1,12 @@
 "use client";
 
-/**
- * Connectors gallery — the visual front door for platform adapters & channels.
- *
- * Logo-card grid (ChatGPT connector-picker style) sitting above the existing
- * platform-dropdown form in IntegrationsConfig. Purely a nicer way to see and
- * jump to what's already configurable there (+ Channels for WhatsApp/Web) —
- * it does not introduce new save/config logic of its own.
- *
- * Status badges are ground truth, not vibes — checked against the adapters in
- * packages/integration/src/adapters/ on 2026-08-24:
- *   - standalone (commerce + knowledge): fully wired            → Live
- *   - commercetools (knowledge): real OAuth2 + live API calls   → Live (knowledge adapter)
- *   - commercetools (commerce): NO commerce adapter file exists → not claimed as live
- *   - shopify (commerce): adapter file exists but every method throws
- *     "not implemented" (explicit "skeleton" stub)              → Coming soon
- *   - salesforce (crm): same situation, stub adapter             → Coming soon
- *   - woocommerce: no adapter code anywhere, only a config type  → Not yet built
- *   - whatsapp (channel): real Cloud API config, saves to
- *     project.channels.whatsapp / integrations.whatsapp          → Live
- *   - web storefront (channel): always-on, no config             → Live
- *
- * Never upgrade a badge below without re-verifying the adapter file itself.
- *
- * Updated 2026-10-26: the cards above are the PLATFORM'S OWN adapters. The assistant also reaches some systems directly, through its own
- * connected-systems list (project extensions.connectors: Salesforce, commercetools, the ticket desk...), which is a different thing and is
- * live for Salesforce and commercetools. A card whose system the assistant reaches says so, read from the project, and the section under
- * the grid lists every connected system with its switch. That list is edited on the storefront's Customize page (Connectors tab).
- */
+/** Connector setup and the systems enabled for the selected project's assistant. */
 import React, { useState } from "react";
 import { Globe, Plug } from "lucide-react";
 import type { Project } from "../lib/api";
 import { ASSISTANT_SYSTEM_OF_CARD, describeAssistantSystem, readAssistantSystems } from "../lib/assistantSystems";
 
-type ConnectorStatus = "live" | "coming-soon" | "not-built" | "assistant";
+type ConnectorStatus = "live" | "setup" | "coming-soon" | "not-built" | "assistant";
 
 type Connector = {
   id: string;
@@ -42,7 +15,7 @@ type Connector = {
   status: ConnectorStatus;
   logo?: string; // path under /assets/connectors, omit to use an inline lucide icon
   blurb: string;
-  /** activeTab id to jump to when the card is clickable (status === 'live') */
+  /** activeTab id to jump to when the card offers setup */
   navTarget?: "integrations" | "channels";
 };
 
@@ -59,9 +32,9 @@ const CONNECTORS: Connector[] = [
     id: "commercetools",
     name: "commercetools",
     category: "Commerce",
-    status: "live",
+    status: "setup",
     logo: "/assets/connectors/commercetools.svg",
-    blurb: "Knowledge/retrieval adapter is live (OAuth2 + real API calls). The platform has no commerce (cart/checkout) adapter for it; the assistant reaches commercetools directly instead (see below).",
+    blurb: "Connection setup is available. The assistant uses the tools enabled for this project.",
     navTarget: "integrations",
   },
   {
@@ -70,7 +43,7 @@ const CONNECTORS: Connector[] = [
     category: "Commerce",
     status: "coming-soon",
     logo: "/assets/connectors/shopify.svg",
-    blurb: "Adapter scaffolded, methods not yet implemented.",
+    blurb: "No Shopify connector is configured here.",
   },
   {
     id: "woocommerce",
@@ -86,7 +59,7 @@ const CONNECTORS: Connector[] = [
     category: "CRM",
     status: "coming-soon",
     logo: "/assets/connectors/salesforce.svg",
-    blurb: "The platform's own CRM adapter is scaffolded, methods not yet implemented. The assistant's direct Salesforce connection (accounts, cases, deals, campaigns) is separate: see below.",
+    blurb: "The assistant uses the Salesforce tools enabled for this project.",
   },
   {
     id: "sap",
@@ -117,6 +90,7 @@ const CONNECTORS: Connector[] = [
 
 const STATUS_LABEL: Record<ConnectorStatus, string> = {
   live: "Live",
+  setup: "Connection setup",
   "coming-soon": "Coming soon",
   "not-built": "Not yet built",
   assistant: "Live for the assistant",
@@ -124,15 +98,17 @@ const STATUS_LABEL: Record<ConnectorStatus, string> = {
 
 const STATUS_PILL: Record<ConnectorStatus, string> = {
   live: "p-active",
+  setup: "p-draft",
   "coming-soon": "p-draft",
   "not-built": "p-offline",
   assistant: "p-active",
 };
 
 const STATUS_NOTE: Record<Exclude<ConnectorStatus, "live">, string> = {
-  "coming-soon": "Adapter in development.",
+  setup: "Open connection settings.",
+  "coming-soon": "Integration unavailable here.",
   "not-built": "Not yet available.",
-  assistant: "The platform's own adapter is not built; the assistant reaches this system directly.",
+  assistant: "Available through this project's connected systems.",
 };
 
 export function Connectors({ onNavigate, project }: { onNavigate?: (tab: "integrations" | "channels") => void; project?: Project | null }) {
@@ -143,8 +119,8 @@ export function Connectors({ onNavigate, project }: { onNavigate?: (tab: "integr
   const statusOf = (c: Connector): ConnectorStatus => (c.status !== "live" && assistantOf(c.id)?.enabled ? "assistant" : c.status);
 
   function onCardClick(c: Connector) {
-    if (c.status === "live") {
-      if (c.navTarget && onNavigate) onNavigate(c.navTarget);
+    if (c.navTarget) {
+      onNavigate?.(c.navTarget);
       setNote(null);
       return;
     }
@@ -158,8 +134,7 @@ export function Connectors({ onNavigate, project }: { onNavigate?: (tab: "integr
         <span className="micro" style={{ color: "var(--jx-gray-500)" }}>{CONNECTORS.length} platforms</span>
       </div>
       <p className="micro" style={{ color: "var(--jx-gray-600)", margin: "0 0 4px", textTransform: "none", letterSpacing: 0, fontFamily: "inherit", fontSize: 12 }}>
-        Every backend & channel JourneyAX can plug into. Live cards jump to their config below — everything else is
-        exactly what it says on the badge.
+        Open a card with connection settings to configure it. The badge shows what is available for this project.
       </p>
 
       <div
@@ -171,7 +146,7 @@ export function Connectors({ onNavigate, project }: { onNavigate?: (tab: "integr
       >
         {CONNECTORS.map((card) => {
           const c = { ...card, status: statusOf(card) };
-          const clickable = c.status === "live" && !!c.navTarget;
+          const clickable = !!c.navTarget;
           return (
             <div
               key={c.id}

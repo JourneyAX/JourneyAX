@@ -5,7 +5,7 @@
  *
  * Replaces the old static "Connected" board. Configures:
  *  1. Which platform backs each agent domain (knowledge/commerce →
- *     standalone | commercetools) — resolved at runtime by the adapter registry
+ *     standalone | commercetools) — used by this connection setup form
  *     from the PUBLISHED config, so switching platforms is config, not code.
  *  2. The commercetools connection (projectKey, clientId/secret, api/auth URLs,
  *     search locale) — stored on the project, never in env.

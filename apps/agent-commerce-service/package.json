@@ -15,7 +15,6 @@
     "@journeyax/cache": "*",
     "@journeyax/capability-sdk": "*",
     "@journeyax/database": "*",
-    "@journeyax/integration": "*",
     "@journeyax/journey-core": "*",
     "@journeyax/shared-types": "*",
     "@journeyax/ui-cards": "*",

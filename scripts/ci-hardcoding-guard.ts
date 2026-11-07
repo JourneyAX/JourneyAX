@@ -49,7 +49,6 @@ export function getPlatformSourceDirectories(workspaceRoot: string): string[] {
     'packages/test-support',
     'packages/pack-eval',
     'packages/ingestion',
-    'packages/integration',
     'packages/activepieces-piece-journeyax',
     'apps/product-service',
     'apps/backoffice-admin',

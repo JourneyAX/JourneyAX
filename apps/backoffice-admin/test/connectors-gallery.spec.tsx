@@ -39,11 +39,11 @@ check('Salesforce, which the platform has no working adapter for, is live for th
   const html = render({ project });
   assert.ok(html.includes('Live for the assistant'));
   assert.ok(html.includes('The assistant reaches this system directly (real data, 16 tools'));
-  assert.ok(html.includes('The platform&#x27;s own CRM adapter is scaffolded') || html.includes("The platform's own CRM adapter is scaffolded"));
+  assert.ok(html.includes('The assistant uses the Salesforce tools enabled for this project.'));
 });
 
 check('with the system switched off the card goes back to its honest adapter badge, and without a project nothing about the assistant is claimed', () => {
-  const off = JSON.parse(JSON.stringify(draft.extensions)); off.connectors.connectors.find((c: any) => c.connectorId === 'salesforce').enabled = false;
+  const off = JSON.parse(JSON.stringify(draft.extensions)); off.connectors.connectors.filter((c: any) => ['salesforce', 'commercetools'].includes(c.connectorId)).forEach((c: any) => { c.enabled = false; });
   const html = render({ project: { extensions: off } });
   assert.ok(!html.includes('Live for the assistant'));
   assert.ok(html.includes('Coming soon'));
@@ -52,6 +52,7 @@ check('with the system switched off the card goes back to its honest adapter bad
   assert.ok(!bare.includes('Live for the assistant'));
   assert.ok(!bare.includes('The assistant reaches this system directly') && !bare.includes('The assistant does not reach'));
   assert.ok(bare.includes('lists no connected systems'));
+  assert.ok(bare.includes('Connection setup'));
 });
 
 check('every connected system is listed under the grid with its switch, and the page points to where the rules are changed', () => {
@@ -66,7 +67,7 @@ check('every connected system is listed under the grid with its switch, and the 
 check('the platform adapters that really are not built still say so', () => {
   const html = render({ project });
   assert.ok(html.includes('Not yet built'));
-  assert.ok(html.includes('Adapter scaffolded, methods not yet implemented.'), 'Shopify is still a stub');
+  assert.ok(html.includes('No Shopify connector is configured here.'));
 });
 
 console.log(`\n${passed} passed`);
