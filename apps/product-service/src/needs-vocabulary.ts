@@ -99,8 +99,3 @@ export function isReliableCharacter(character: string[] | undefined): boolean {
   if (!character?.length) return false;
   return !character.some((c) => /^(WARNING|PARTIAL)\b/i.test(String(c).trim()));
 }
-
-/** Design lines differ only by case in the feed (A-STRIPE / A-Stripe / A-stripe). */
-export function normaliseDesignLine(name: string): string {
-  return String(name || '').trim().toUpperCase().replace(/\s+/g, ' ');
-}

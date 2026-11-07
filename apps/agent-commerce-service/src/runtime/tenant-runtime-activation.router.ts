@@ -1,13 +1,7 @@
-import { Injectable, Optional, Inject, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Optional, Inject } from '@nestjs/common';
 import { isInCanaryBucket } from '@journeyax/journey-core';
 import { computePackChecksum, BusinessPackRelease } from '@journeyax/business-pack';
-import {
-  ReleaseActivationRepository,
-  ReleaseActivationRecord,
-  ReleaseActivationRepositoryUnavailableError,
-  CutoverRepository,
-  DurableCutoverRecord,
-} from '@journeyax/database';
+import { ReleaseActivationRepository, ReleaseActivationRecord } from '@journeyax/database';
 
 export type ActivationDecisionAction = 'CANONICAL' | 'LEGACY' | 'BLOCKED';
 
@@ -266,16 +260,5 @@ export class TenantRuntimeActivationRouter {
     }
 
     return (await res.json()) as ReleaseActivationRecord;
-  }
-
-  /**
-   * Backward-compatibility alias for fetchReleaseActivationFromRuntimeService.
-   * @deprecated Use fetchReleaseActivationFromRuntimeService instead.
-   */
-  async fetchCutoverFromRuntimeService(
-    tenantId: string,
-    environmentId: string
-  ): Promise<DurableCutoverRecord | null> {
-    return this.fetchReleaseActivationFromRuntimeService(tenantId, environmentId);
   }
 }

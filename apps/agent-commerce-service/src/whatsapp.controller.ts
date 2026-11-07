@@ -1,5 +1,5 @@
 import { resolveServiceUrl } from '@journeyax/shared-types';
-import { Controller, Get, Post, Req, Res, Headers, HttpException, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Req, Res, Headers } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { AgentService } from './agent.service';

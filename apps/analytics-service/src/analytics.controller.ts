@@ -282,8 +282,6 @@ export class AnalyticsController {
     verifyTenant(targetTenant, headerTenantId, userRole);
     verifyPermission(permissions, userRole, 'analytics:read');
 
-    const scopeLevel = level || (workspaceId ? 'workspace' : teamId ? 'team' : projectId ? 'project' : 'tenant');
-
     return this.analyticsService.getScopedDashboard(targetTenant, {
       teamId,
       workspaceId,

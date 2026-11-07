@@ -3,7 +3,7 @@ import { BusinessPackLoader, getVerifiedBusinessPackMetadata, resolveCatalogMapp
 import { connectToDatabase } from '@journeyax/database';
 import { getOrSet, cacheKey, invalidateProject, MAX_TTL_SECONDS } from '@journeyax/cache';
 import { createHash } from 'crypto';
-import { MongoClient, Db, Collection } from 'mongodb';
+import { Db, Collection } from 'mongodb';
 import OpenAI from 'openai';
 
 const DB_NAME = 'journeyx';

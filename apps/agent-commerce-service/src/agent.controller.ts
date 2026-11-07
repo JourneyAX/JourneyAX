@@ -11,7 +11,6 @@ import { SchoolResearchService } from './commerce/school-research.service';
 import { WhatsAppService } from './commerce/whatsapp.service';
 import { BranchStockService } from './commerce/branch-stock.service';
 import { ConfigLoader } from './pipeline/config-loader';
-import { SessionStore } from './pipeline/session-store';
 import { BusinessPackLoader } from '@journeyax/business-pack';
 import { publicEmitter, publicErrorMessage } from '@journeyax/journey-core';
 import { cleanDisabledConnectors, verifiedIdentity, commerceIdentity, chatEnvironment } from './identity';
@@ -19,7 +18,6 @@ import { cleanDisabledConnectors, verifiedIdentity, commerceIdentity, chatEnviro
 @Controller('api/v1/:projectId/commerce')
 export class JourneyAXController {
   private readonly configLoader = new ConfigLoader();
-  private readonly sessions = new SessionStore();
   private commerceOwner(assertion: string, tenantId: string) {
     const owner = commerceIdentity(assertion, tenantId);
     if (!owner) throw new HttpException('A verified customer session is required.', HttpStatus.UNAUTHORIZED);

@@ -258,9 +258,4 @@ export class QuoteService {
     if (owner) Object.assign(filter, { environmentId: owner.environmentId, principalId: owner.principalId });
     return col.findOne(filter);
   }
-
-  async markStatus(quoteId: string, status: Quote['status'], tenantId: string, environmentId?: string, version?: number, principalId?: string): Promise<void> {
-    const col = await this.getCol();
-    if (col && tenantId) await col.updateOne({ quoteId, tenantId, ...(environmentId ? { environmentId } : {}), ...(version !== undefined ? { version } : {}), ...(principalId ? { principalId } : {}) }, { $set: { status } });
-  }
 }

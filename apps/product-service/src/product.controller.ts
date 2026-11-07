@@ -1,7 +1,6 @@
 import { Controller, Post, Get, Param, Body, Inject, Headers, HttpException, HttpStatus, Query, UseGuards } from '@nestjs/common';
 import { ProductWriteGuard } from './product-write.guard';
 import { ProductService } from './product.service';
-import { RenderService } from './render.service';
 import { TryOnService, TryOnInput } from './tryon.service';
 import { TryOnAccessGuard } from './tryon-access.guard';
 
@@ -14,27 +13,9 @@ const internalKey = () => process.env.INTERNAL_API_KEY;
 export class ProductController {
   constructor(
     @Inject(ProductService) private readonly productService: ProductService,
-    @Inject(RenderService) private readonly renderer: RenderService,
     @Inject(TryOnService) private readonly tryOnService: TryOnService,
   ) {}
 
-  /**
-   * Render a design (AUG-21 / AUG-29).
-   *
-   * Returns the composed texture atlas plus the mesh it belongs on; the browser
-   * does the actual 3D. The imaging vendor's hosts, id patterns, palette and
-   * zone names all come from project config, so a different tenant's platform
-   * needs no code change.
-   *
-   * The style's atlas id is resolved (and cached) before we build anything, so
-   * an unrenderable style comes back as renderable:false instead of a URL that
-   * hangs and leaves the customer looking at an empty viewer.
-   */
-  /**
-   * The project's renderer config, for the storefront's asset proxy to derive
-   * its host allowlist from. Read-only and non-secret: hosts, id patterns,
-   * palette and zone names. No credentials live here.
-   */
   /**
    * Catalogue availability is not branch inventory. Until an authoritative
    * inventory binding is connected, this endpoint cannot promise quantities or pickup.

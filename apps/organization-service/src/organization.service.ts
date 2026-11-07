@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { connectToDatabase } from '@journeyax/database';
-import { Collection, Db } from 'mongodb';
+import { Collection } from 'mongodb';
 import { Organization, CreateOrgDto, OrgPlan } from './organization.types';
 
 /**
@@ -20,7 +20,6 @@ import { Organization, CreateOrgDto, OrgPlan } from './organization.types';
  */
 @Injectable()
 export class OrganizationService {
-  private db!: Db;
   private orgsCol!: Collection<Organization>;
 
   async onModuleInit() {
@@ -28,7 +27,6 @@ export class OrganizationService {
     if (!uri) { console.warn('[OrgService] MONGODB_URI not set.'); return; }
 
     const { db } = await connectToDatabase(uri, 'journeyax');
-    this.db     = db;
     this.orgsCol = db.collection<Organization>('organizations');
     await this.ensureIndexes();
     console.log('[OrgService] Connected. Organizations are billing containers — data lives in Projects.');
