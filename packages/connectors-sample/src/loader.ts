@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import type { Collections } from './engine';
 import type { ConnectorFile, Rec, SeedFile } from './types';
@@ -32,10 +32,6 @@ export function loadConnectors(dir: string = DEFAULT_CONNECTORS_DIR): Map<string
     });
   }
   return out;
-}
-
-export function connectorFolders(dir: string = DEFAULT_CONNECTORS_DIR): string[] {
-  return readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 }
 
 /** One tenant's copy of a connector's records: the seed (copied, so nothing can change the seed itself) plus what tools created. */
