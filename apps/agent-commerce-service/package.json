@@ -12,7 +12,6 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.134.0",
     "@journeyax/business-pack": "*",
-    "@journeyax/cache": "*",
     "@journeyax/capability-sdk": "*",
     "@journeyax/database": "*",
     "@journeyax/journey-core": "*",

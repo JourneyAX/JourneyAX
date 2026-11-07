@@ -1,4 +1,4 @@
-import { BusinessPackLoader, PackLoaderOptions } from './loader';
+import { BusinessPackLoader } from './loader';
 import { BusinessPackRelease } from './schemas/business-pack.schema';
 import { EnvironmentId } from '@journeyax/journey-core';
 

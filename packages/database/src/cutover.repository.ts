@@ -2,14 +2,11 @@ import { Db, MongoClient } from 'mongodb';
 import { tryVerifyPersistedBusinessPackRelease } from '@journeyax/business-pack';
 import {
   COLLECTION_TENANT_CUTOVERS,
-  COLLECTION_RELEASE_ACTIVATIONS,
   COLLECTION_CUTOVER_AUDIT_LOGS,
-  COLLECTION_RELEASE_ACTIVATION_AUDIT_LOGS,
   COLLECTION_BUSINESS_PACK_RELEASES,
   COLLECTION_BUSINESS_PACK_POINTERS,
   DurableCutoverRecord,
   ReleaseActivationRecord,
-  CutoverAuditLogRecord,
   ReleaseActivationAuditLogRecord,
   TrafficPolicy,
   EnvironmentId,

@@ -1,4 +1,4 @@
-import { ModelPolicy, ModelPolicySchema, ModelPolicyItem, ModelCandidateSchema } from './schemas/model-policy.schema';
+import { ModelPolicy, ModelPolicySchema, ModelPolicyItem } from './schemas/model-policy.schema';
 import policyDefaults from './defaults/model-policies.json';
 
 export interface CompileModelPolicyInput {

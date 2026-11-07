@@ -190,8 +190,3 @@ export async function invalidateProject(projectId: string): Promise<void> {
     console.warn('[cache] invalidate failed:', (e as Error).message);
   }
 }
-
-/** Whether a shared cache is in use — surfaced in ops/health output. */
-export async function cacheBackend(): Promise<'redis' | 'memory'> {
-  return (await redis()) ? 'redis' : 'memory';
-}

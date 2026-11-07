@@ -101,7 +101,6 @@ export function buildCoverageReport(generated: GeneratedKnowledge | AuthoredKnow
     };
   });
 
-  const byKind = snapshot.documentTotals?.byKind ?? {};
   const categoriesWithCandidates = new Set(snapshot.documentCandidates.map((doc) => doc.path.join('\u0000'))).size;
   return {
     tenantId: snapshot.tenantId,

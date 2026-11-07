@@ -1,6 +1,5 @@
 import {
   SpacePlannerExtension,
-  RoomTypeDefinition,
   ComponentReference,
 } from './schemas/space-planner.schema';
 import { BusinessPackRelease } from './schemas/business-pack.schema';

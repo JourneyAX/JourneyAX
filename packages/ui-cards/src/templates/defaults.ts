@@ -87,50 +87,6 @@ const reviewSection = (name: string): Record<string, El> => {
   };
 };
 
-const productRow = (prefix: string): Record<string, El> => {
-  const k = (s: string) => `${prefix}-${s}`;
-  const open = { press: { action: 'viewProduct', params: { sku: I('sku') } } };
-  return {
-    [k('card')]: el('Card', { pad: 'md', gap: 'sm', variant: 'outlined', interactive: true }, { children: [k('row')], on: open }),
-    [k('row')]: el('Box', { direction: 'row', gap: 'md', align: 'start' }, { children: [k('img'), k('body')] }),
-    [k('img')]: el('Image', { src: I('imageUrl'), alt: I('title'), width: '88px', height: '88px', ratio: '1:1', fit: 'contain', radius: 'sm', fallbackIcon: 'box', fallbackSrc: S('/brandLogo') }),
-    [k('body')]: el('Box', { gap: 'xs', flex: 1, minWidth: '0' }, { children: [k('head'), k('badges'), k('why'), k('caution'), k('more'), k('meta'), k('actions')] }),
-    [k('head')]: el('Box', { direction: 'row', gap: 'md', align: 'start', justify: 'between' }, { children: [k('title'), k('price')] }),
-    [k('title')]: el('Text', { text: I('title'), variant: 'subheading', lines: 2, style: { flex: 1, minWidth: 0 } }),
-    [k('price')]: el('Price', { amount: I('price'), currency: I('currency'), compareAt: I('compareAtPrice'), size: 'md', emptyText: 'Price on request' }),
-    [k('badges')]: el('Box', { direction: 'row', gap: 'xs', wrap: true }, { children: [k('rec')], visible: [{ $item: 'recommended', eq: true }] }),
-    [k('rec')]: el('Badge', { text: 'Recommended', tone: 'brand', icon: 'spark', uppercase: true }),
-    [k('why')]: el('Box', { direction: 'row', gap: 'xs', align: 'start' }, { children: [k('whyIcon'), k('whyText')], visible: [{ $item: 'reason' }] }),
-    [k('whyIcon')]: el('Icon', { name: 'check', size: 'sm', tone: 'success' }),
-    [k('whyText')]: el('Text', { text: I('reason'), variant: 'small', lines: 3, style: { flex: 1, minWidth: 0 } }),
-    [k('caution')]: el('Box', { direction: 'row', gap: 'xs', align: 'start' }, { children: [k('cautionIcon'), k('cautionText')], visible: [{ $item: 'cautionText' }] }),
-    [k('cautionIcon')]: el('Icon', { name: 'warning', size: 'sm', tone: 'warning' }),
-    [k('cautionText')]: el('Text', { text: I('cautionText'), variant: 'small', tone: 'warning', lines: 3, style: { flex: 1, minWidth: 0 } }),
-    [k('more')]: el('Text', { text: I('highlightsText'), variant: 'small', tone: 'muted', lines: 2 }, { visible: [{ $item: 'highlightsText' }] }),
-    [k('meta')]: el('Box', { direction: 'row', gap: 'sm', align: 'center', wrap: true }, { children: [k('rating'), k('stock'), k('sku')] }),
-    [k('rating')]: el('Rating', { value: I('rating'), count: I('ratingCount'), size: 'sm' }, { visible: [{ $item: 'rating' }] }),
-    [k('stock')]: el('StatusDot', { label: I('stockLabel'), tone: 'success' }, { visible: [{ $item: 'stockLabel' }] }),
-    [k('sku')]: el('Text', { text: I('sku'), variant: 'mono', tone: 'muted' }),
-    [k('actions')]: el('Box', { direction: 'row', gap: 'sm', align: 'center', wrap: true }, { children: [k('add'), k('added'), k('ask'), k('details'), k('compare')] }),
-    [k('add')]: el('Button', { label: 'Add', variant: 'primary', size: 'sm', icon: 'cart' }, {
-      on: { press: { action: 'addToCart', params: { sku: I('sku'), qty: 1, title: I('title') } } },
-      visible: [{ $item: 'inBag', neq: true }],
-    }),
-    [k('added')]: el('Button', { label: 'Added ✓', variant: 'secondary', size: 'sm', icon: 'check' }, {
-      on: { press: { action: 'openPanel', params: { panel: 'quote' } } },
-      visible: [{ $item: 'inBag', eq: true }],
-    }),
-    [k('ask')]: el('Button', { label: 'Ask for price', variant: 'secondary', size: 'sm', icon: 'tag' }, {
-      on: { press: { action: 'sendMessage', params: { text: I('askPriceText') } } },
-      visible: [{ $item: 'priceMissing', eq: true }],
-    }),
-    [k('details')]: el('Button', { label: 'Details', variant: 'ghost', size: 'sm' }, { on: open }),
-    [k('compare')]: el('Button', { label: I('compareLabel'), variant: 'ghost', size: 'sm', icon: 'plus' }, {
-      on: { press: { action: 'toggleCompare', params: { sku: I('sku'), title: I('title') } } },
-    }),
-  };
-};
-
 /**
  * A small tile for four across: a short picture, the name, the price, WHY this one (the catalogue's own feature that answers what
  * the customer asked for), where it is held, and the buttons. The rows wrap, so a long answer grows downwards instead of hiding

@@ -24,6 +24,7 @@
       "payment-recovery-boundaries",
       "edge-access-boundaries",
       "required-evaluation-policy",
+      "pack-eval",
       "customer-payment-link-boundaries",
       "source-evidence-and-memory",
       "studio-auth-boundaries",
@@ -262,6 +263,10 @@
     "required-evaluation-policy": {
       "cwd": "apps/project-service",
       "command": "tsx --tsconfig tsconfig.json --test test/evaluation-policy.spec.ts"
+    },
+    "pack-eval": {
+      "cwd": "packages/pack-eval",
+      "command": "npm test"
     },
     "customer-payment-link-boundaries": {
       "cwd": ".",

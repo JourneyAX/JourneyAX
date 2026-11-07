@@ -10,7 +10,7 @@ import { isReleaseFailure, type ConnectorOutcome, type LoadedRelease, type Relea
 import { allowedFacts, compileRules, toolStatesFor } from '../rules';
 import { readIqPath } from '../shape';
 import { normaliseKeyValue } from '../keys/normalise';
-import { IqQuerySchema, type IqContext, type IqQuery, type IqRecord, type IqResponse } from './contracts';
+import { IqQuerySchema, type IqContext, type IqRecord, type IqResponse } from './contracts';
 
 export interface IqReadPort {
   read(call: { context: IqContext; system: string; tool: string; args: Record<string, unknown>; fields: string[]; signal: AbortSignal }, release: LoadedRelease): Promise<ConnectorOutcome>;
