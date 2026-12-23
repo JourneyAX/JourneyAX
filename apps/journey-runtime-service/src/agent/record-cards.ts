@@ -17,14 +17,15 @@ export function dashboardFormat(release: { profile?: { primaryCurrency?: string;
 export function showRecordCards(ctx: AgentToolContext, connector: string, tool: string, answer: unknown, now?: Date): string[] {
   const setting = (ctx.release as { extensions?: Record<string, any> } | undefined)?.extensions?.dashboard;
   const person = ctx.principal;
-  // Staff have their team's cards; a signed-in trade customer has the cards of the company role they hold; an ordinary shopper has none.
+  // Only staff or authenticated customers can see record cards scoped by the release.
   const companyRoles = (ctx.companies ?? []).map((company) => company.role);
-  if (!setting || !person || (person.audience !== 'staff' && companyRoles.length === 0)) return [];
-  const entry = dashboardFor(setting, { audience: person.audience, groups: person.groups, companyRoles });
-  if (!entry) return [];
+  if (!setting || !person || (person.audience !== 'staff' && (!ctx.principalId || ['anonymous', 'guest'].includes(ctx.principalId)) && companyRoles.length === 0)) return [];
+  const scope = { audience: person.audience, groups: person.groups, companyRoles };
+  const entries = [dashboardFor(setting, scope), dashboardFor(setting, scope, 'chat')].filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+  if (!entries.length) return [];
   const shown = (ctx.shownRecordCards ||= new Set<string>());
   const headings: string[] = [];
-  for (const card of recordCardsFor(entry, connector, tool, answer, dashboardFormat(ctx.release as any, setting, now))) {
+  for (const card of entries.flatMap(entry => recordCardsFor(entry, connector, tool, answer, dashboardFormat(ctx.release as any, setting, now)))) {
     if (shown.size >= MAX_CARDS_PER_TURN) break;
     const signature = `${card.heading}|${JSON.stringify(card.rows)}`;
     if (shown.has(signature)) continue;

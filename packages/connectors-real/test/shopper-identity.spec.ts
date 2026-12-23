@@ -20,5 +20,6 @@ test('signed shopper commands cannot create support requests for a different ide
   assert.equal(writes,1);
   const connector=zendesk({}, { now: Date.now, fetchImpl: async () => { throw new Error('No network in this check.'); } });
   assert.deepEqual(connector.tools.find(tool=>tool.name==='create_ticket')?.shopperIdentityFields,['requesterEmail']);
+  assert.deepEqual(connector.tools.find(tool=>tool.name==='list_my_tickets')?.shopperIdentityFields,['requesterEmail']);
   assert.deepEqual(connector.tools.find(tool=>tool.name==='get_customer_ticket')?.shopperIdentityFields,['requesterEmail']);
 });

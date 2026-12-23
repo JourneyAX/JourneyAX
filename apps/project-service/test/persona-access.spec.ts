@@ -36,6 +36,7 @@ const TABLE: Record<string, string> = {
   'salesforce.get_account_contact': '- - - - - - - - - -',
   'salesforce.correct_account_phone': '- - - - - - - - - -',
   'zendesk.count_tickets': '- - - - - - - - - -',
+  'zendesk.list_my_tickets':      '- - - - - - - - - -',
   'zendesk.get_customer_ticket': '- - - - - - - - - -',
   'zendesk.reply_to_ticket': '- - - - - - - - - -',
   'zendesk.update_ticket': '- - - - - - - - - -',

@@ -47,4 +47,11 @@ check('a question is cut to a sensible length', () => {
   stop();
 });
 
+check('a configured record question retains the exact selected record ID', () => {
+  const event = { type: 'viewRequest', recordId: '45' };
+  const stop = registerAskHandler((text, selected) => { assert.equal(text, 'Read my request'); assert.deepEqual(selected, event); return true; });
+  assert.equal(askInChat('Read my request', event), true);
+  stop();
+});
+
 console.log(`\n${passed} passed`);

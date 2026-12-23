@@ -17,7 +17,7 @@
         {
           "name": "correct_order_contact",
           "sideEffect": "write",
-          "summary": "Correct an unshipped order\u2019s street details or international phone number after exact human approval. Requires the current source version. Does not change country, state, city, postcode, items, tax, p"
+          "summary": "Correct an unshipped order’s street details or international phone number after exact human approval. Requires the current source version. Does not change country, state, city, postcode, items, tax, p"
         },
         {
           "name": "find_product",
@@ -196,6 +196,11 @@
           "name": "get_ticket",
           "sideEffect": "read",
           "summary": "Read a ticket and a page of its full public/internal conversation. Use nextCursor for remaining comments; never claim a truncated page is the whole thread."
+        },
+        {
+          "name": "list_my_tickets",
+          "sideEffect": "read",
+          "summary": "Read only public tickets confirmed to belong to the authenticated requester. Follow the source cursor; select an exact ticket ID to read public comments."
         },
         {
           "name": "get_customer_ticket",

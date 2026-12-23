@@ -6,7 +6,7 @@
  * was just added) does not depend on the agent deciding to look. A call can name the tapped product as `{sku}`, `{title}` or
  * `{quantity}`. Only tools the agent is allowed to use run, and a lookup that fails is left out, never fatal.
  */
-export interface PrefetchCall { tool: string; args: Record<string, unknown>; showAs?: 'accessories' | 'review' }
+export interface PrefetchCall { tool: string; args: Record<string, unknown>; showAs?: 'accessories' | 'review' | 'warranty' }
 
 const normaliseEventName = (name: string) => String(name || '').toLowerCase().replace(/[-_.\s]/g, '');
 
@@ -22,19 +22,27 @@ export function prefetchCallsFor(config: unknown, event: { type?: string; payloa
     title: String(payload.title ?? '').trim(),
     quantity: String(payload.quantity ?? payload.qty ?? '').trim(),
   };
-  const fill = (value: unknown): unknown => (typeof value === 'string'
-    ? value.replace(/\{(sku|title|quantity)\}/g, (_, key: string) => values[key])
-    : value);
+  const recordId = typeof payload.recordId === 'string' ? payload.recordId : '';
+  const fill = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(fill);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, fill(entry)]));
+    if (typeof value !== 'string') return value;
+    if (value === '{recordId|integer}') return /^\d+$/.test(recordId) && Number.isSafeInteger(Number(recordId)) && Number(recordId) > 0 ? Number(recordId) : undefined;
+    return value.replace(/\{(sku|title|quantity|recordId)\}/g, (_, key: string) => key === 'recordId' ? recordId : values[key]);
+  };
   const calls: PrefetchCall[] = [];
   for (const raw of entry.slice(0, 6)) {
     const tool = typeof (raw as any)?.tool === 'string' ? (raw as any).tool.trim() : '';
-    if (!tool) continue;
+    if (!tool || (typeof raw.topic === 'string' && raw.topic !== payload.topic)) continue;
     const args = Object.fromEntries(Object.entries((raw as any)?.args && typeof (raw as any).args === 'object' ? (raw as any).args : {}).map(([key, value]) => [key, fill(value)]));
     // A call that needs the tapped product but has none to name is not made.
     const needsProduct = JSON.stringify((raw as any)?.args || {}).includes('{sku}') || JSON.stringify((raw as any)?.args || {}).includes('{title}');
     if (needsProduct && !values.sku && !values.title) continue;
+    const template = JSON.stringify((raw as any)?.args || {});
+    if (template.includes('{recordId}') && !recordId.trim()) continue;
+    if (template.includes('{recordId|integer}') && (!/^\d+$/.test(recordId) || !Number.isSafeInteger(Number(recordId)) || Number(recordId) <= 0)) continue;
     const showAs = (raw as any)?.showAs;
-    calls.push({ tool, args, ...(showAs === 'accessories' || showAs === 'review' ? { showAs: showAs as 'accessories' | 'review' } : {}) });
+    calls.push({ tool, args, ...(showAs === 'accessories' || showAs === 'review' || showAs === 'warranty' ? { showAs: showAs as 'accessories' | 'review' | 'warranty' } : {}) });
   }
   return calls;
 }

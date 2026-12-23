@@ -123,7 +123,7 @@ export function useCardActions() {
     switch (name) {
       case 'sendMessage':
         if (typeof params?.sku === 'string' && params.sku.trim()) {
-          postCustomerEvent({ type: 'askProduct', payload: { sku: params.sku, title: String(params.title || ''), question: String(params.text || '') } });
+          postCustomerEvent({ type: 'askProduct', payload: { sku: params.sku, title: String(params.title || ''), question: String(params.text || ''), ...(typeof params.topic === 'string' ? { topic: params.topic } : {}) } });
         } else w.__journeySend?.(String(params?.text ?? ''));
         break;
       case 'chooseOption': {

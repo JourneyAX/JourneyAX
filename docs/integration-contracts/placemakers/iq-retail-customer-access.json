@@ -12,7 +12,8 @@
         "Customer.commerceVersion"
       ],
       "links": [
-        "Customer.orders"
+        "Customer.orders",
+        "Customer.tickets"
       ],
       "roles": [
         "owner"
@@ -32,6 +33,20 @@
       "roles": [
         "owner"
       ]
+    },
+    {
+      "thing": "Ticket",
+      "facts": [
+        "Ticket.subject",
+        "Ticket.status",
+        "Ticket.updated",
+        "Ticket.conversation",
+        "Ticket.more"
+      ],
+      "links": [],
+      "roles": [
+        "owner"
+      ]
     }
   ],
   "sourceReads": [
@@ -46,6 +61,14 @@
     {
       "system": "commercetools",
       "tool": "get_my_order"
+    },
+    {
+      "system": "zendesk",
+      "tool": "list_my_tickets"
+    },
+    {
+      "system": "zendesk",
+      "tool": "get_customer_ticket"
     }
   ],
   "part": {
@@ -56,6 +79,13 @@
         "from": "Customer",
         "to": "Order",
         "meaning": "Actual commerce orders belonging to the authenticated registered customer; source ownership is confirmed on every read.",
+        "cardinality": "1:n"
+      },
+      {
+        "link": "Customer.tickets",
+        "from": "Customer",
+        "to": "Ticket",
+        "meaning": "Public support requests owned by the authenticated requester. To select one request use the exact ticketId filter. Request only summary facts for a list; request conversation for the selected ticket. Use the source cursor for more tickets or comments.",
         "cardinality": "1:n"
       }
     ],
@@ -390,6 +420,311 @@
           "path": "records",
           "keyField": "orderNumber",
           "keyKind": "order_number"
+        },
+        "page": {
+          "morePath": "more",
+          "nextCursorPath": "nextCursor",
+          "cursorParam": "afterCursor"
+        }
+      },
+      {
+        "bindingId": "Ticket.subject@zendesk.get_customer_ticket",
+        "target": {
+          "kind": "fact",
+          "fact": "Ticket.subject"
+        },
+        "system": "zendesk",
+        "tool": "get_customer_ticket",
+        "args": {
+          "ticketId": {
+            "from": "key",
+            "kind": "ticket_id",
+            "valueType": "integer"
+          },
+          "afterCursor": {
+            "from": "request",
+            "param": "afterCursor",
+            "optional": true
+          },
+          "limit": {
+            "from": "request",
+            "param": "limit",
+            "optional": true
+          },
+          "requesterEmail": {
+            "from": "principal",
+            "field": "id"
+          }
+        },
+        "select": "record.subject",
+        "presence": "required",
+        "authority": "source_of_truth",
+        "freshnessKind": "reference",
+        "contract": {
+          "unit": "not_applicable",
+          "currency": "not_applicable",
+          "tax": "not_applicable",
+          "asOf": "retrieved",
+          "counts": "not_applicable"
+        },
+        "selfTest": {
+          "fixtureId": "public-owned-ticket"
+        },
+        "identity": {
+          "keyKind": "ticket_id",
+          "select": "record.ticketId"
+        }
+      },
+      {
+        "bindingId": "Ticket.status@zendesk.get_customer_ticket",
+        "target": {
+          "kind": "fact",
+          "fact": "Ticket.status"
+        },
+        "system": "zendesk",
+        "tool": "get_customer_ticket",
+        "args": {
+          "ticketId": {
+            "from": "key",
+            "kind": "ticket_id",
+            "valueType": "integer"
+          },
+          "afterCursor": {
+            "from": "request",
+            "param": "afterCursor",
+            "optional": true
+          },
+          "limit": {
+            "from": "request",
+            "param": "limit",
+            "optional": true
+          },
+          "requesterEmail": {
+            "from": "principal",
+            "field": "id"
+          }
+        },
+        "select": "record.status",
+        "presence": "required",
+        "authority": "source_of_truth",
+        "freshnessKind": "reference",
+        "contract": {
+          "unit": "not_applicable",
+          "currency": "not_applicable",
+          "tax": "not_applicable",
+          "asOf": "retrieved",
+          "counts": "not_applicable"
+        },
+        "selfTest": {
+          "fixtureId": "public-owned-ticket"
+        },
+        "identity": {
+          "keyKind": "ticket_id",
+          "select": "record.ticketId"
+        }
+      },
+      {
+        "bindingId": "Ticket.updated@zendesk.get_customer_ticket",
+        "target": {
+          "kind": "fact",
+          "fact": "Ticket.updated"
+        },
+        "system": "zendesk",
+        "tool": "get_customer_ticket",
+        "args": {
+          "ticketId": {
+            "from": "key",
+            "kind": "ticket_id",
+            "valueType": "integer"
+          },
+          "afterCursor": {
+            "from": "request",
+            "param": "afterCursor",
+            "optional": true
+          },
+          "limit": {
+            "from": "request",
+            "param": "limit",
+            "optional": true
+          },
+          "requesterEmail": {
+            "from": "principal",
+            "field": "id"
+          }
+        },
+        "select": "record.updated",
+        "presence": "required",
+        "authority": "source_of_truth",
+        "freshnessKind": "reference",
+        "contract": {
+          "unit": "not_applicable",
+          "currency": "not_applicable",
+          "tax": "not_applicable",
+          "asOf": "retrieved",
+          "counts": "not_applicable"
+        },
+        "selfTest": {
+          "fixtureId": "public-owned-ticket"
+        },
+        "identity": {
+          "keyKind": "ticket_id",
+          "select": "record.ticketId"
+        }
+      },
+      {
+        "bindingId": "Ticket.conversation@zendesk.get_customer_ticket",
+        "target": {
+          "kind": "fact",
+          "fact": "Ticket.conversation"
+        },
+        "system": "zendesk",
+        "tool": "get_customer_ticket",
+        "args": {
+          "ticketId": {
+            "from": "key",
+            "kind": "ticket_id",
+            "valueType": "integer"
+          },
+          "afterCursor": {
+            "from": "request",
+            "param": "afterCursor",
+            "optional": true
+          },
+          "limit": {
+            "from": "request",
+            "param": "limit",
+            "optional": true
+          },
+          "requesterEmail": {
+            "from": "principal",
+            "field": "id"
+          }
+        },
+        "select": "record.conversation",
+        "presence": "required",
+        "authority": "source_of_truth",
+        "freshnessKind": "reference",
+        "contract": {
+          "unit": "not_applicable",
+          "currency": "not_applicable",
+          "tax": "not_applicable",
+          "asOf": "retrieved",
+          "counts": "not_applicable"
+        },
+        "selfTest": {
+          "fixtureId": "public-owned-ticket"
+        },
+        "page": {
+          "morePath": "record.more",
+          "nextCursorPath": "record.nextCursor",
+          "cursorParam": "afterCursor"
+        },
+        "identity": {
+          "keyKind": "ticket_id",
+          "select": "record.ticketId"
+        }
+      },
+      {
+        "bindingId": "Ticket.more@zendesk.get_customer_ticket",
+        "target": {
+          "kind": "fact",
+          "fact": "Ticket.more"
+        },
+        "system": "zendesk",
+        "tool": "get_customer_ticket",
+        "args": {
+          "ticketId": {
+            "from": "key",
+            "kind": "ticket_id",
+            "valueType": "integer"
+          },
+          "afterCursor": {
+            "from": "request",
+            "param": "afterCursor",
+            "optional": true
+          },
+          "limit": {
+            "from": "request",
+            "param": "limit",
+            "optional": true
+          },
+          "requesterEmail": {
+            "from": "principal",
+            "field": "id"
+          }
+        },
+        "select": "record.more",
+        "presence": "required",
+        "authority": "source_of_truth",
+        "freshnessKind": "reference",
+        "contract": {
+          "unit": "not_applicable",
+          "currency": "not_applicable",
+          "tax": "not_applicable",
+          "asOf": "retrieved",
+          "counts": "not_applicable"
+        },
+        "selfTest": {
+          "fixtureId": "public-owned-ticket"
+        },
+        "identity": {
+          "keyKind": "ticket_id",
+          "select": "record.ticketId"
+        }
+      },
+      {
+        "bindingId": "Customer.tickets@zendesk.list_my_tickets",
+        "target": {
+          "kind": "link",
+          "link": "Customer.tickets"
+        },
+        "system": "zendesk",
+        "tool": "list_my_tickets",
+        "args": {
+          "requesterEmail": {
+            "from": "principal",
+            "field": "id"
+          },
+          "limit": {
+            "from": "literal",
+            "value": 20
+          },
+          "afterCursor": {
+            "from": "request",
+            "param": "afterCursor",
+            "optional": true
+          },
+          "ticketId": {
+            "from": "request",
+            "param": "ticketId",
+            "optional": true
+          }
+        },
+        "select": "records",
+        "presence": "required",
+        "authority": "source_of_truth",
+        "freshnessKind": "reference",
+        "contract": {
+          "unit": "not_applicable",
+          "currency": "not_applicable",
+          "tax": "not_applicable",
+          "asOf": "retrieved",
+          "counts": "not_applicable"
+        },
+        "selfTest": {
+          "fixtureId": "public-owned-ticket"
+        },
+        "rows": {
+          "path": "records",
+          "keyField": "ticketId",
+          "keyKind": "ticket_id",
+          "factFields": {
+            "Ticket.subject": "subject",
+            "Ticket.status": "status",
+            "Ticket.updated": "updated",
+            "Ticket.conversation": "conversation",
+            "Ticket.more": "more"
+          }
         },
         "page": {
           "morePath": "more",

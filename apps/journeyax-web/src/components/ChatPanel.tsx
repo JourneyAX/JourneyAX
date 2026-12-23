@@ -939,7 +939,7 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
   }, [dispatch]);
 
   // Called when user types a message
-  const append = useCallback(async (msg: { role: string; content: string }) => {
+  const append = useCallback(async (msg: { role: string; content: string; customerEvent?: unknown }) => {
     if (isLoading || state.isThinking) return;
     const newMessages = [...messages, msg];
     setMessages(newMessages);
@@ -948,14 +948,14 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
 
   // A line on the dashboard or on a card can put a question to the assistant for the person. If an answer is still being written the
   // question is typed into the box instead, so it never lands on top of a reply; on a phone the panel steps aside to show the answer.
-  useEffect(() => registerAskHandler((text) => {
+  useEffect(() => registerAskHandler((text, event) => {
     if (isLoading || state.isThinking) {
       setPrompt(text);
       window.requestAnimationFrame(() => document.getElementById('chat-input-field')?.focus());
       return false;
     }
     if (window.innerWidth <= SHEET_BREAKPOINT) closeCanvas();
-    void append({ role: 'user', content: text });
+    void append({ role: 'user', content: text, ...(event ? { customerEvent: { type: event.type, payload: { recordId: event.recordId, question: text } } } : {}) });
     return true;
   }), [append, isLoading, state.isThinking]);
 

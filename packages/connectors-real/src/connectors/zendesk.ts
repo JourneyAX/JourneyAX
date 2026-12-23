@@ -97,6 +97,27 @@ export function zendesk(env: Env, deps: Deps): RealConnector {
   /** Words for the search box with everything that could be read as a search operator taken out. */
   const plainWords = (text: unknown): string => String(text ?? '').replace(/[^\p{L}\p{N} .@_'-]/gu, ' ').replace(/\b(?:status|priority|type|tags?|requester|assignee|created|updated|subject|description|order)\s*[:<>]/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
 
+  async function readTicket(args: Rec, publicOnly: boolean): Promise<Rec> {
+    const id = Number(args.ticketId);
+    const ticket = await api('GET', `/tickets/${id}.json`);
+    if (!ticket.ticket) throw new ToolError('not_found', 'Ticket is unavailable.');
+    const requester = await peopleById([ticket.ticket.requester_id]);
+    const requesterEmail = requester.get(String(ticket.ticket.requester_id))?.email;
+    if (publicOnly && (ticket.ticket.id !== id || ticket.ticket.is_public !== true || !EMAIL.test(String(args.requesterEmail)) || typeof requesterEmail !== 'string' || requesterEmail.toLowerCase() !== String(args.requesterEmail).toLowerCase())) throw new ToolError('not_found', 'Ticket is unavailable.');
+    const comments = await api('GET', `/tickets/${id}/comments.json`, { query: { sort_order: 'asc', 'page[size]': boundedInt(args.limit, 25, 1, 100), ...(args.afterCursor ? { 'page[after]': String(args.afterCursor) } : {}) } });
+    if (!Array.isArray(comments.comments)) throw new ToolError('source_contract', 'The ticket source did not return a valid comment page.');
+    const thread: any[] = comments.comments.filter((comment: any) => !publicOnly || comment.public === true);
+    const people = await peopleById([ticket.ticket.requester_id, ...(publicOnly ? [] : [ticket.ticket.assignee_id]), ...thread.map(comment => comment.author_id)]);
+    const more = comments.meta?.has_more === true || Boolean(comments.next_page);
+    const nextCursor = typeof comments.meta?.after_cursor === 'string' ? comments.meta.after_cursor : undefined;
+    if (publicOnly && more && !nextCursor) throw new ToolError('source_contract', 'A public comment continuation cursor is unavailable.');
+    const conversation = thread.map(comment => ({ commentId: comment.id, from: people.get(String(comment.author_id))?.name ?? 'Support', kind: comment.public === true ? 'public reply' : 'internal note', at: comment.created_at, said: String(comment.plain_body ?? comment.body ?? '') }));
+    return { more, ...(nextCursor && more ? { nextCursor } : {}), record: {
+      ...(publicOnly ? compact({ ticketId: ticket.ticket.id, subject: ticket.ticket.subject, status: ticket.ticket.status, created: ticket.ticket.created_at, updated: ticket.ticket.updated_at }) : ticketRecord(ticket.ticket, people)),
+      conversation, more, ...(nextCursor && more ? { nextCursor } : {}),
+    } };
+  }
+
   const tools: ToolSpec[] = [
     {
       name: 'find_tickets',
@@ -185,6 +206,42 @@ export function zendesk(env: Env, deps: Deps): RealConnector {
         };
       },
     },
+    {
+      name: 'list_my_tickets', readOnly: true, shopperIdentityFields: ['requesterEmail'],
+      description: 'Read the authenticated requester’s own public support ticket history. Select an exact ticketId for public comments, or continue a page using afterCursor. Includes closed tickets.',
+      inputSchema: { type: 'object', additionalProperties: false, required: ['requesterEmail'], properties: {
+        requesterEmail: { type: 'string', maxLength: 320 },
+        afterCursor: { type: 'string', minLength: 1, maxLength: 1000 },
+        limit: { type: 'integer', minimum: 1, maximum: 25 },
+        ticketId: { type: 'integer', minimum: 1, maximum: 2147483647 },
+      } },
+      async run(args) {
+        const email = String(args.requesterEmail || '').trim().toLowerCase();
+        if (!EMAIL.test(email)) throw new ToolError('invalid_arguments', 'An authenticated requester is required.');
+        const users = await api('GET', '/users/search.json', { query: { query: email } });
+        if (!Array.isArray(users.users) || users.next_page) throw new ToolError('identity_conflict', 'The support source did not confirm a unique requester.');
+        const exact = users.users.filter((user: any) => typeof user.email === 'string' && user.email.toLowerCase() === email);
+        if (exact.length === 0) return { records: [], more: false };
+        if (exact.length !== 1 || !Number.isSafeInteger(exact[0].id)) throw new ToolError('identity_conflict', 'The support source did not confirm a unique requester.');
+        const owner = exact[0].id;
+        const publicRecord = (ticket: any) => compact({ ticketId: ticket.id, subject: ticket.subject, status: ticket.status, created: ticket.created_at, updated: ticket.updated_at });
+        if (args.ticketId !== undefined) {
+          try {
+            const result = await readTicket({ ticketId: args.ticketId, requesterEmail: email, afterCursor: args.afterCursor }, true);
+            return { records: [result.record], more: result.more, ...(result.nextCursor ? { nextCursor: result.nextCursor } : {}) };
+          } catch (error) {
+            if (error instanceof ToolError && error.code === 'not_found') return { records: [], more: false };
+            throw error;
+          }
+        }
+        const answer = await api('GET', `/users/${owner}/tickets/requested.json`, { query: { 'page[size]': boundedInt(args.limit, 20, 1, 25), ...(args.afterCursor ? { 'page[after]': args.afterCursor } : {}) } });
+        if (!Array.isArray(answer.tickets) || answer.tickets.some((ticket: any) => ticket.requester_id !== owner) || typeof answer.meta?.has_more !== 'boolean') throw new ToolError('identity_conflict', 'The support source did not confirm the owner of this ticket page.');
+        const more = answer.meta.has_more;
+        const nextCursor = answer.meta.after_cursor;
+        if (more && (typeof nextCursor !== 'string' || !nextCursor || nextCursor.length > 1000 || /[\u0000-\u001f\u007f]/.test(nextCursor))) throw new ToolError('source_contract', 'A continuation cursor is unavailable.');
+        return { records: answer.tickets.filter((ticket: any) => ticket.is_public === true).map(publicRecord), more, ...(more ? { nextCursor } : {}) };
+      },
+    },
     ...[false, true].map((publicOnly): ToolSpec => ({
       name: publicOnly ? 'get_customer_ticket' : 'get_ticket', readOnly: true, staffOnly: !publicOnly,
       ...(publicOnly ? { shopperIdentityFields: ['requesterEmail'] } : {}),
@@ -195,24 +252,7 @@ export function zendesk(env: Env, deps: Deps): RealConnector {
         afterCursor: { type: 'string', minLength: 1, maxLength: 1000 },
         limit: { type: 'integer', minimum: 1, maximum: 100 },
       } },
-      async run(args) {
-        const id = Number(args.ticketId);
-        const ticket = await api('GET', `/tickets/${id}.json`);
-        if (!ticket.ticket) throw new ToolError('not_found', 'Ticket is unavailable.');
-        const requester = await peopleById([ticket.ticket.requester_id]);
-        const requesterEmail = requester.get(String(ticket.ticket.requester_id))?.email;
-        if (publicOnly && (!EMAIL.test(String(args.requesterEmail)) || typeof requesterEmail !== 'string' || requesterEmail.toLowerCase() !== String(args.requesterEmail).toLowerCase())) throw new ToolError('not_found', 'Ticket is unavailable.');
-        const comments = await api('GET', `/tickets/${id}/comments.json`, { query: { sort_order: 'asc', 'page[size]': boundedInt(args.limit, 25, 1, 100), ...(args.afterCursor ? { 'page[after]': String(args.afterCursor) } : {}) } });
-        const thread: any[] = (Array.isArray(comments.comments) ? comments.comments : []).filter((comment: any) => !publicOnly || comment.public === true);
-        const people = await peopleById([ticket.ticket.requester_id, ...(publicOnly ? [] : [ticket.ticket.assignee_id]), ...thread.map(comment => comment.author_id)]);
-        const more = comments.meta?.has_more === true || Boolean(comments.next_page);
-        const nextCursor = typeof comments.meta?.after_cursor === 'string' ? comments.meta.after_cursor : undefined;
-        const conversation = thread.map(comment => ({ commentId: comment.id, from: people.get(String(comment.author_id))?.name ?? 'Support', kind: comment.public === true ? 'public reply' : 'internal note', at: comment.created_at, said: String(comment.plain_body ?? comment.body ?? '') }));
-        return { more, ...(nextCursor && more ? { nextCursor } : {}), record: {
-          ...(publicOnly ? compact({ ticketId: ticket.ticket.id, subject: ticket.ticket.subject, status: ticket.ticket.status, created: ticket.ticket.created_at, updated: ticket.ticket.updated_at }) : ticketRecord(ticket.ticket, people)),
-          conversation, more, ...(nextCursor && more ? { nextCursor } : {}),
-        } };
-      },
+      run: args => readTicket(args, publicOnly),
     })),
     {
       name: 'create_ticket',

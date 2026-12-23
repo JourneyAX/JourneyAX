@@ -53,7 +53,7 @@ for (const entry of setting.entries.filter((e) => e.companyRoles?.length)) {
   });
 }
 
-for (const entry of setting.entries.filter((e) => !e.companyRoles?.length)) {
+for (const entry of setting.entries.filter((e) => !e.companyRoles?.length && e.tile.length)) {
   const team = (entry.groups ?? []).join('+') || entry.audience;
   check(`${team}: every figure, list and card reads a read-only tool the team is allowed`, () => {
     const person = { audience: 'staff' as const, groups: entry.groups ?? [] };
@@ -86,6 +86,16 @@ for (const entry of setting.entries.filter((e) => !e.companyRoles?.length)) {
     }
   });
 }
+
+check('shopper chat-only cards consume authorised IQ reads without scheduling dashboard source calls', () => {
+  const entry = dashboardFor(setting, { audience: 'shopper', groups: [] }, 'chat');
+  assert.ok(entry);
+  assert.deepEqual(entry.tile, []);
+  assert.deepEqual(entry.metrics, []);
+  assert.deepEqual(entry.sections, []);
+  assert.ok(entry.cards.every(card => card.connector === 'jax-iq' && ['get', 'related'].includes(card.tool)));
+  assert.equal(dashboardFor(setting, { audience: 'staff', groups: [] }, 'chat'), undefined);
+});
 
 check('a person in two teams gets the first entry that fits, and a login with no dashboard team gets none', () => {
   assert.equal(dashboardFor(setting, { audience: 'staff', groups: ['no-such-team'] }), undefined, 'a team with no entry gets none (and nobody is shown another team’s)');

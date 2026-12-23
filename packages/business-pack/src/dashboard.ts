@@ -26,7 +26,7 @@ export type CallOutcome = { ok: true; data: unknown } | { ok: false; reason: 'bl
 
 export interface DashboardCall { key: string; connector: string; tool: string; args: Args; blocked?: true }
 
-export interface RowView { title: string; subtitle?: string; detail?: string; badge?: string; tone?: DashboardTone; amount?: string; ask?: string }
+export interface RowView { title: string; subtitle?: string; detail?: string; badge?: string; tone?: DashboardTone; amount?: string; ask?: string; event?: { type: string; recordId: string } }
 
 export interface TileFigure {
   id: string;
@@ -69,13 +69,14 @@ export interface DashboardView {
 export interface RecordsCardState { heading: string; rows: RowView[]; total: number; shown: number; atLeast?: boolean }
 
 /** The first entry of the pack's dashboard setting that fits this person, or none (no tile is shown). */
-export function dashboardFor(setting: unknown, person: DashboardPerson): DashboardEntry | undefined {
+export function dashboardFor(setting: unknown, person: DashboardPerson, surface: 'board' | 'chat' = 'board'): DashboardEntry | undefined {
   if (!setting) return undefined;
   const parsed = DashboardSchema.safeParse(setting);
   if (!parsed.success) return undefined;
   const mine = new Set(person.groups.map((group) => group.toLowerCase()));
   const roles = new Set(person.companyRoles ?? []);
   for (const entry of parsed.data.entries) {
+    if (surface === 'board' ? !entry.tile.length : entry.tile.length > 0) continue;
     const groups = (entry.groups ?? []).map((group) => group.toLowerCase());
     // An entry for company roles fits a signed-in customer who holds one of them in a company; an ordinary shopper (no company) never fits.
     const fits = entry.companyRoles?.length
@@ -296,6 +297,10 @@ function rowView(template: RowTemplate, record: Record<string, unknown>, format:
   for (const [key, text] of [['subtitle', template.subtitle], ['detail', template.detail], ['amount', template.amount], ['ask', template.ask]] as const) {
     const filled = part(text);
     if (filled) row[key] = filled;
+  }
+  if (template.event && row.ask) {
+    const recordId = part(template.event.recordId);
+    if (recordId) row.event = { type: template.event.type, recordId };
   }
   if (badge) row.badge = badge;
   if (tone) row.tone = tone;

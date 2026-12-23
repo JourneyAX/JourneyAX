@@ -16,8 +16,8 @@ export function registerSourceStatement(ctx: AgentToolContext, claim: ClaimClass
 export function catalogueWarranty(product: any, ctx: AgentToolContext): { label: string; duration: string; statement: string; sourceUrl?: string; sku: string } | undefined {
   if (product.integrity?.identityConsistent === false) return undefined;
   const mapping = resolveCatalogMapping(ctx.release.catalogMapping);
-  const fields = product.specs || product.attributes || {};
-  const key = mapping.warrantyDurationKeys.find(key => typeof fields[key] === 'string' || typeof fields[key] === 'number');
+  const fields = { ...(product.attributes || {}), ...(product.specs || {}) };
+  const key = mapping.warrantyDurationKeys.find(key => (typeof fields[key] === 'string' && fields[key].trim().length > 0) || (typeof fields[key] === 'number' && Number.isFinite(fields[key])));
   const raw = key ? fields[key] : product.warrantyDuration;
   if (raw == null || String(raw).trim() === '') return undefined;
   const label = key || mapping.warrantyDurationKeys[0];
@@ -64,7 +64,7 @@ export async function readProductWarranty(target: string, ctx: AgentToolContext,
   }
 
   const lookupResult = product && ctx.productGuideRepo && ctx.release.extensions?.productGuides?.enabled !== false ? await ctx.productGuideRepo.readForProducts(ctx.tenantId,
-    [String(product.sku || ''), String(product.parentSku || '')].filter(Boolean), productDocumentUrls(product)) : { guides: [], status: 'unavailable' as const };
+    [String(product.sku || ''), String(product.parentSku || '')].filter(Boolean), productDocumentUrls(product), ctx.environmentId) : { guides: [], status: 'unavailable' as const };
   const guides = lookupResult.guides;
   const applicability = await applicableProductGuides(product || {}, guides, lookup.bySku);
   const reading = readGuides(applicability.accepted, { question: 'warranty guarantee terms coverage exclusions claim', maxPassages: 8, passageChars: 1600 });

@@ -51,14 +51,17 @@ export const QuantityHelperSchema = z.object({
   labels: z.record(z.string(), z.string().max(80)).optional(),
 }).strict();
 
+const PrefetchValue: z.ZodType<unknown> = z.lazy(() => z.union([z.string().max(200), z.number(), z.boolean(), z.array(PrefetchValue).max(30), z.record(z.string().max(40), PrefetchValue)]));
+
 /** Lookups to make the moment a customer's tap arrives (pack `extensions.eventPrefetch`), by kind of tap; `{sku}`, `{title}` and `{quantity}` name the tapped product. */
 export const EventPrefetchSchema = z.record(
   z.string().min(1).max(40),
   z.array(z.object({
     tool: z.string().min(1).max(60),
-    args: z.record(z.string().min(1).max(40), z.union([z.string().max(200), z.number(), z.boolean()])).default({}),
+    args: z.record(z.string().min(1).max(40), PrefetchValue).default({}),
     /** Show what this lookup found on a card of this type when the agent does not present a card itself. */
-    showAs: z.enum(['accessories', 'review']).optional(),
+    showAs: z.enum(['accessories', 'review', 'warranty']).optional(),
+    topic: z.string().min(1).max(40).optional(),
   }).strict()).max(6),
 );
 
@@ -304,6 +307,7 @@ const DashboardRowSchema = z.object({
   amount: z.string().max(80).optional(),
   /** What pressing the line asks in the chat. */
   ask: z.string().max(300).optional(),
+  event: z.object({ type: z.string().min(1).max(40), recordId: z.string().min(1).max(160) }).strict().optional(),
 }).strict();
 
 const DashboardId = z.string().min(1).max(40).regex(/^[a-z0-9][a-z0-9_-]*$/i);
@@ -327,7 +331,7 @@ export const DashboardSchema = z.object({
     title: z.string().min(1).max(40),
     subtitle: z.string().max(160).optional(),
     /** Ids of the metrics shown on the small tile in the corner, at most three. */
-    tile: z.array(DashboardId).min(1).max(3),
+    tile: z.array(DashboardId).max(3),
     metrics: z.array(z.object({
       id: DashboardId,
       label: z.string().min(1).max(40),
@@ -371,6 +375,7 @@ export const DashboardSchema = z.object({
     }).strict()).max(12),
   }).strict()
     .refine((entry) => Boolean(entry.groups?.length || entry.audience || entry.companyRoles?.length), { message: 'name the groups, the company roles or the audience the entry is for' })
+    .refine((entry) => entry.tile.length > 0 || (entry.metrics.length === 0 && entry.sections.length === 0 && entry.cards.length > 0), { message: 'a dashboard needs a tile, or configure chat cards only' })
     .refine((entry) => entry.tile.every((id) => entry.metrics.some((metric) => metric.id === id)), { message: 'every tile figure must be one of the metrics' })
     .refine((entry) => new Set(entry.metrics.map((metric) => metric.id)).size === entry.metrics.length, { message: 'metric ids must be different' })
     .refine((entry) => new Set(entry.sections.map((section) => section.id)).size === entry.sections.length, { message: 'section ids must be different' })).max(20),

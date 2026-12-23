@@ -122,6 +122,23 @@ async function main() {
     } finally { await vendor.close(); }
   });
 
+  await t.test('customer history checks ownership, hides internal tickets and fields, and preserves the cursor', async () => {
+    let foreign = false;
+    const { vendor, call } = await setup(request => {
+      if (request.path.endsWith('/users/search.json')) return { json: { users: [{ id: 7, email: 'owner@example.test' }], next_page: null } };
+      if (request.path.endsWith('/users/7/tickets/requested.json')) return { json: { tickets: [{ id: 12, requester_id: foreign ? 8 : 7, is_public: true, subject: 'Owned', status: 'open', description: 'private text', tags: ['internal'] }, { id: 13, requester_id: 7, is_public: false, subject: 'Private' }], meta: { has_more: true, after_cursor: 'next' } } };
+      if (request.path.endsWith('/tickets/12.json')) return { json: { ticket: { id: 12, requester_id: 8, is_public: true, subject: 'Other' } } };
+    });
+    try {
+      const result: any = await call('list_my_tickets', { requesterEmail: 'owner@example.test' });
+      assert.deepEqual(result.payload.records, [{ ticketId: 12, subject: 'Owned', status: 'open' }]);
+      assert.equal(result.payload.nextCursor, 'next');
+      assert.deepEqual((await call('list_my_tickets', { requesterEmail: 'owner@example.test', ticketId: 12 }) as any).payload.records, []);
+      foreign = true;
+      assert.equal((await call('list_my_tickets', { requesterEmail: 'owner@example.test', afterCursor: 'next' }) as any).payload.error.code, 'identity_conflict');
+    } finally { await vendor.close(); }
+  });
+
   await t.test('without its settings it is served but offers no tools and says it is not connected', async () => {
     const server = serverFor(zendesk({}, deps));
     assert.deepEqual(await listTools(server, 'zendesk'), []);
@@ -135,7 +152,7 @@ async function main() {
   await t.test('it declares read tools and the supported explicit ticket commands', async () => {
     const { server, vendor } = await setup(() => undefined);
     const tools = await listTools(server, 'zendesk');
-    assert.deepEqual(tools.map((tool) => tool.name), ['find_tickets', 'count_tickets', 'list_recent_tickets', 'get_ticket', 'get_customer_ticket', 'create_ticket', 'reply_to_ticket', 'update_ticket', 'add_ticket_note']);
+    assert.deepEqual(tools.map((tool) => tool.name), ['find_tickets', 'count_tickets', 'list_recent_tickets', 'list_my_tickets', 'get_ticket', 'get_customer_ticket', 'create_ticket', 'reply_to_ticket', 'update_ticket', 'add_ticket_note']);
     assert.deepEqual(tools.filter((tool) => tool.annotations.readOnlyHint === false).map((tool) => tool.name), ['create_ticket', 'reply_to_ticket', 'update_ticket', 'add_ticket_note']);
     await vendor.close();
   });

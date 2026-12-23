@@ -2289,6 +2289,38 @@
           "args": {},
           "showAs": "review"
         }
+      ],
+      "askProduct": [
+        {
+          "tool": "get_warranty",
+          "args": {
+            "sku": "{sku}"
+          },
+          "topic": "warranty",
+          "showAs": "warranty"
+        }
+      ],
+      "viewSupportRequest": [
+        {
+          "tool": "jaxiq_related",
+          "args": {
+            "subject": {
+              "thing": "Customer",
+              "canonicalId": "self"
+            },
+            "link": "Customer.tickets",
+            "facts": [
+              "Ticket.subject",
+              "Ticket.status",
+              "Ticket.updated",
+              "Ticket.conversation",
+              "Ticket.more"
+            ],
+            "filters": {
+              "ticketId": "{recordId|integer}"
+            }
+          }
+        }
       ]
     },
     "productGuides": {
@@ -5950,6 +5982,61 @@
                   "Failed attempt": "bad"
                 },
                 "ask": "Where is the delivery for order {orderId}, and when does it arrive?"
+              }
+            }
+          ]
+        },
+        {
+          "audience": "shopper",
+          "title": "Support",
+          "tile": [],
+          "metrics": [],
+          "sections": [],
+          "cards": [
+            {
+              "connector": "jax-iq",
+              "tool": "related",
+              "heading": "Your support requests",
+              "where": [
+                {
+                  "field": "thing",
+                  "op": "equals",
+                  "value": "Ticket"
+                },
+                {
+                  "field": "subject",
+                  "op": "notEquals",
+                  "value": ""
+                }
+              ],
+              "limit": 8,
+              "row": {
+                "title": "Ticket #{canonicalId} · {subject}",
+                "badge": "{status|title}",
+                "detail": "Updated {updated|date}",
+                "ask": "Show the public conversation for my ticket {canonicalId}.",
+                "event": {
+                  "type": "viewSupportRequest",
+                  "recordId": "{canonicalId}"
+                }
+              }
+            },
+            {
+              "connector": "jax-iq",
+              "tool": "related",
+              "heading": "Public ticket conversation",
+              "from": "record.conversation",
+              "where": [
+                {
+                  "field": "kind",
+                  "op": "equals",
+                  "value": "public reply"
+                }
+              ],
+              "limit": 8,
+              "row": {
+                "title": "{from} · {at|date}",
+                "subtitle": "{said}"
               }
             }
           ]

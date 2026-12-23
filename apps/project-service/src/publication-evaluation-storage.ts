@@ -22,13 +22,15 @@ export async function createPublicEvaluationStorage(sourceDb: any, { projectId, 
   if (requested.some(sku => !skus.includes(sku))) throw new Error('A required public catalogue fixture is missing or has conflicting ownership.');
   const db = new MemoryDb({ transactional: true });
   if (clean.length) await db.collection('products').insertMany(structuredClone(clean));
-  const guides = await sourceDb.collection('product_guides').find({ tenantId: projectId, skus: { $in: skus } }, { projection: { _id: 0 } }).limit(100).toArray();
-  if (guides.length) await db.collection('product_guides').insertMany(structuredClone(guides));
+  const guides = await sourceDb.collection('product_guides').find({ tenantId: projectId, skus: { $in: skus }, $or: [{ environmentId: { $exists: false } }, { environmentId: candidate.manifest.environmentId }] }, { projection: { _id: 0 } }).limit(100).toArray();
+  if (guides.length) await db.collection('product_guides').insertMany(structuredClone(guides).map((guide: any) => guide.environmentId ? { ...guide, environmentId: 'test' } : guide));
+  const scopedGuides = await sourceDb.collection('product_guides_scoped').find({ tenantId: projectId, environmentId: candidate.manifest.environmentId, skus: { $in: skus } }, { projection: { _id: 0 } }).limit(100).toArray();
+  if (scopedGuides.length) await db.collection('product_guides_scoped').insertMany(structuredClone(scopedGuides).map((guide: any) => ({ ...guide, environmentId: 'test' })));
   if (candidate.knowledgeModel?.type === 'okf_release') {
     const knowledge = await loadPinnedOkfRelease(sourceDb, { tenantId: projectId, environmentId: candidate.manifest.environmentId, ...candidate.knowledgeModel });
     if (knowledge.activeRevocations.length) throw new Error('This memory snapshot cannot omit active knowledge revocations. Configure an isolated store that includes their verified history.');
     // Same immutable content/checksum, isolated namespace. No verification is fabricated.
     await db.collection('okf_releases').insertOne({ ...structuredClone(knowledge.release), environmentId: 'test' });
   }
-  return { db, client: db.client, cleanup: () => {}, fixtureSummary: { publicProducts: clean.length, publicGuides: guides.length, customerRecords: 0, storage: 'isolated_memory' } };
+  return { db, client: db.client, cleanup: () => {}, fixtureSummary: { publicProducts: clean.length, publicGuides: guides.length + scopedGuides.length, customerRecords: 0, storage: 'isolated_memory' } };
 }

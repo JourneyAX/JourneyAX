@@ -45,6 +45,17 @@ async function main() {
     assert.match(text, /do not repeat them/);
     assert.match(text, /shortened/);
   });
+  await suite.test('configured record-selection actions resolve nested exact source filters and reject invalid IDs', () => {
+    const args = { subject: { thing: 'Customer', canonicalId: 'self' }, link: 'Customer.tickets', facts: ['Ticket.conversation'], filters: { ticketId: '{recordId|integer}' } };
+    const cfg = { viewRequest: [{ tool: 'jaxiq_related', args }] };
+    assert.deepEqual(prefetchCallsFor(cfg, { type: 'viewRequest', payload: { recordId: '45' } }), [{ tool: 'jaxiq_related', args: { ...args, filters: { ticketId: 45 } } }]);
+    for (const recordId of ['', '1.5', '-1', '9007199254740992', 'someone']) assert.deepEqual(prefetchCallsFor(cfg, { type: 'viewRequest', payload: { recordId } }), []);
+  });
+  await suite.test('topic-scoped product warranty card lookup', () => {
+    const cfg = { askProduct: [{ tool: 'get_warranty', args: { sku: '{sku}' }, topic: 'warranty', showAs: 'warranty' }] };
+    assert.deepEqual(prefetchCallsFor(cfg, { type: 'askProduct', payload: { sku: 'X' } }), []);
+    assert.deepEqual(prefetchCallsFor(cfg, { type: 'askProduct', payload: { sku: 'X', topic: 'warranty' } }), [{ tool: 'get_warranty', args: { sku: 'X' }, showAs: 'warranty' }]);
+  });
 }
 
 main().then(() => { suite.finish(); }).catch((error) => { console.error(error); process.exitCode = 1; });

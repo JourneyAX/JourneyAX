@@ -12,9 +12,9 @@ test('evaluation copies only declared, consistently owned public catalogue and g
   await source.collection('products').insertMany([{ projectId: 'tenant-a', parentSku: 'P1', name: 'Public product', priceUSD: { min: 20 }, currency: 'NZD' }, { projectId: 'tenant-b', parentSku: 'P1', name: 'Other tenant' }]);
   await source.collection('product_guides').insertOne({ tenantId: 'tenant-a', skus: ['P1'], title: 'Public guide' });
   const reads: string[] = [];
-  const port = { collection(name: string) { reads.push(name); assert.ok(['products', 'product_guides'].includes(name), 'no customer collection is readable'); return source.collection(name); } };
+  const port = { collection(name: string) { reads.push(name); assert.ok(['products', 'product_guides', 'product_guides_scoped'].includes(name), 'no customer collection is readable'); return source.collection(name); } };
   const stored = await createPublicEvaluationStorage(port, { projectId: 'tenant-a', businessPack: candidate });
-  assert.deepEqual(reads, ['products', 'product_guides']);
+  assert.deepEqual(reads, ['products', 'product_guides', 'product_guides_scoped']);
   assert.equal(stored.db.dump('products').length, 1);
   assert.equal(stored.db.dump('products')[0].name, 'Public product');
   await stored.db.collection('products').updateOne({ parentSku: 'P1' }, { $set: { name: 'Changed in evaluation' } });

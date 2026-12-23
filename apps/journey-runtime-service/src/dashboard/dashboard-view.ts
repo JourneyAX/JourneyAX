@@ -49,7 +49,7 @@ export class DashboardViewService {
   async load(request: DashboardRequest): Promise<DashboardView | undefined> {
     const setting = request.release.extensions?.dashboard;
     const entry = dashboardFor(setting, { audience: request.person.audience, groups: request.person.groups, userId: request.person.userId, companyRoles: (request.companies ?? []).map((company) => company.role) });
-    if (!entry) return undefined;
+    if (!entry || !entry.tile.length) return undefined;
     const name = dashboardName(setting, request.person.userId);
     const calls = dashboardCalls(entry, name);
     const outcomes = new Map<string, CallOutcome>();

@@ -905,7 +905,8 @@ export class AgentTurnLoop {
             if (card) prefetchedCards.push(card);
           }
           // The last look before payment is the whole point of that tap, so it is shown whatever else the agent presents.
-          if (entry.ok && entry.call.showAs === 'review' && (entry.result as any)?.ok === true) prefetchedCards.push({ cardType: 'review', state: {}, always: true } as any);
+          if (entry.ok && entry.call.showAs === 'review' && (entry.result as any)?.ok === true) prefetchedCards.push({ cardType: 'review', state: {}, always: true });
+          if (entry.ok && entry.call.showAs === 'warranty' && ((entry.result as any)?.catalogue || (entry.result as any)?.termsFound)) prefetchedCards.push({ cardType: 'warranty', state: {}, always: true });
         }
         eventLines.push(formatPrefetched(results.filter((entry) => entry.ok).map(({ call, result }) => ({ call, result }))));
       }
@@ -1482,7 +1483,7 @@ function extractToolResultCount(result: any): number | undefined {
     // 6c. A card the tenant asked for from a tap's lookups (the accessories of an item just added) is shown when the agent presented none.
     if (prefetchedCards.length > 0 && !toolContext.isHumanHandoffRequested) {
       const agentPresented = toolsTrace.some((trace) => trace.name === 'present_card' && trace.ok);
-      for (const card of prefetchedCards.filter((entry: any) => entry.always || !agentPresented).filter((entry: any) => !(entry.cardType === 'review' && toolContext.presentedCards.some((shown) => shown.cardType === 'review')))) {
+      for (const card of prefetchedCards.filter((entry: any) => entry.always || !agentPresented).filter((entry: any) => !(['review', 'warranty'].includes(entry.cardType) && toolContext.presentedCards.some((shown) => shown.cardType === entry.cardType)))) {
         const started = Date.now();
         let ok = true;
         try {

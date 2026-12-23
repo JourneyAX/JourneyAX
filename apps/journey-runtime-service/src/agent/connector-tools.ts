@@ -138,7 +138,10 @@ export async function executeConnectorMetaTool(
       if (!route.query) return { ok: false, status: 'blocked', code: 'invalid_request', message: 'The configured IQ query cannot resolve this read. No direct source call was made.' };
       const { operation, ...queryArgs } = route.query;
       const response = await executeIqTool(`jaxiq_${operation}`, queryArgs, ctx);
-      return response.ok ? { ok: true, connector, tool, result: iqRecordsView(response), via: 'jax-iq' } : response;
+      if (!response.ok) return response;
+      const result = iqRecordsView(response);
+      const shown = ctx.researchSubject || response.status === 'ambiguous' || response.status === 'no_match' ? [] : showRecordCards(ctx, 'jax-iq', operation, result);
+      return { ok: true, connector, tool, result, via: 'jax-iq', ...(shown.length ? { shownAsCards: cardsShownNote(shown, response.records.length) } : {}) };
     }
   }
   if (ctx.researchSubject?.sourceSystem === connector) return { ok: false, code: 'research_scope_required', error: 'Automatic research may read only its selected request through the shared query service. No private backlog was read.' };

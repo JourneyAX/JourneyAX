@@ -46,6 +46,8 @@ export function resolveCustomerEventAction(
   }
 
   // Generic neutral fallback if not explicitly declared in pack policy
+  // Configured lookup events convey a direct request, just like product questions.
+  if (Object.keys(release?.extensions?.eventPrefetch ?? {}).some(event => normalize(event) === target)) return 'start_turn';
   const defaultAutoTurn = [
     'addtocart',
     'cartadded',

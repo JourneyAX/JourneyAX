@@ -284,6 +284,24 @@ async function main() {
     assert.doesNotMatch(oneAnswer.shownAsCards, /name each/, 'one record: nothing to choose between');
   });
 
+  await check('authenticated shopper record cards show only configured public comment rows without adding a dashboard tile', async () => {
+    const publicOnly = release({ dashboard: DashboardSchema.parse({ entries: [{
+      audience: 'shopper', title: 'Support', tile: [], metrics: [], sections: [],
+      cards: [{ connector: 'jax-iq', tool: 'related', heading: 'Public conversation', from: 'record.conversation',
+        where: [{ field: 'kind', op: 'equals', value: 'public reply' }], row: { title: '{from}', subtitle: '{said}' } }],
+    }] }) });
+    const data = { record: { conversation: [
+      { kind: 'public reply', from: 'Requester', said: 'Public message' },
+      { kind: 'internal note', from: 'Support', said: 'Private note' },
+    ] } };
+    const signed = ctxFor({ audience: 'shopper', groups: [] }, publicOnly);
+    signed.ctx.principalId = 'owner@example.test';
+    assert.deepEqual(showRecordCards(signed.ctx, 'jax-iq', 'related', data), ['Public conversation']);
+    assert.deepEqual(signed.presentedCards[0].state.rows, [{ title: 'Requester', subtitle: 'Public message' }]);
+    assert.deepEqual(showRecordCards(ctxFor({ audience: 'shopper', groups: [] }, publicOnly).ctx, 'jax-iq', 'related', data), []);
+    assert.deepEqual(showRecordCards(signed.ctx, 'jax-iq', 'get', data), []);
+  });
+
   await check('the same lookup twice makes one card, and a turn shows at most three', async () => {
     const { ctx, presentedCards } = ctxFor({ audience: 'staff', groups: ['sales'] });
     assert.equal(showRecordCards(ctx, 'crm', 'list_opportunities', fixture.opps).length, 1);

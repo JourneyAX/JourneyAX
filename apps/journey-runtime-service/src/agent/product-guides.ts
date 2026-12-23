@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 /** One guide as stored (collection `product_guides`): the same file is shared by every product that carries it. */
 export interface ProductGuideRecord {
   tenantId: string;
+  environmentId?: string;
   /** A stable id of the file: the same address always gives the same id. */
   docId: string;
   title: string;

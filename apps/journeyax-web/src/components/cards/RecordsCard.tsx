@@ -5,10 +5,10 @@
  * the connected system's own answer and the shop's own wording, so every line is a fact from the system and the reply above it can stay
  * short. A line with a question attached asks that question in the chat when pressed.
  */
-import { askInChat } from '@/lib/shell/askInChat';
+import { askInChat, type RecordQuestionEvent } from '@/lib/shell/askInChat';
 import { rebrandText } from '@/lib/brand/overlay';
 
-interface Row { title: string; subtitle?: string; detail?: string; badge?: string; tone?: 'good' | 'warn' | 'bad' | 'info'; amount?: string; ask?: string }
+interface Row { title: string; subtitle?: string; detail?: string; badge?: string; tone?: 'good' | 'warn' | 'bad' | 'info'; amount?: string; ask?: string; event?: RecordQuestionEvent }
 export interface RecordsState { heading: string; rows: Row[]; total?: number; shown?: number; atLeast?: boolean }
 
 export default function RecordsCard({ state }: { state: RecordsState }) {
@@ -41,7 +41,7 @@ export default function RecordsCard({ state }: { state: RecordsState }) {
           return (
             <li key={`${index}-${row.title}`}>
               {row.ask
-                ? <button type="button" className="rec__row rec__row--ask" onClick={() => askInChat(row.ask!)} title="Ask about this">{body}</button>
+                ? <button type="button" className="rec__row rec__row--ask" onClick={() => askInChat(row.ask!, row.event)} title="Ask about this">{body}</button>
                 : <div className="rec__row">{body}</div>}
             </li>
           );

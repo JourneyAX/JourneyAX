@@ -259,3 +259,11 @@ test('source unit conversion labels and honest missing-terms statements do not b
   assert.equal(validateOkfGeneratedClaims('The full written guarantee terms (coverage details, exclusions, claim process, etc.) are not on file in our range data provided here, so I cannot specify them.', [], undefined, context).valid, true);
   assert.equal(validateOkfGeneratedClaims('This product is an equivalent replacement.', [], undefined, context).valid, false);
 });
+
+
+test('environment-scoped guide evidence cannot leak into another environment', async () => {
+  const repo = ProductGuideRepository.forTest([{ tenantId: 'merchant-a', environmentId: 'dev', skus: ['CAB-A'], docId: 'dev-only', title: 'Review guide', text: 'A source document for development.', textChars: 34 }]);
+  assert.equal((await repo.readForProducts('merchant-a', ['CAB-A'], [], 'production')).guides.length, 0);
+  assert.equal((await repo.readForProducts('merchant-a', ['CAB-A'], [], 'dev')).guides.length, 1);
+  assert.equal((await repo.readForProducts('merchant-b', ['CAB-A'], [], 'dev')).guides.length, 0);
+});
