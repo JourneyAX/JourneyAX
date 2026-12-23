@@ -648,6 +648,7 @@ export class AgentTurnLoop {
       catalogProductCache: new Map<string, any>(),
       readSourceIds: new Set<string>(),
       allowedClaimClasses: new Set<ClaimClass>(),
+      operationalMoneyFacts: [],
       presentedCards: [],
       isHumanHandoffRequested: false,
       customerQuestion,
@@ -1022,6 +1023,7 @@ function extractToolResultCount(result: any): number | undefined {
     shaper.updateProductEvidence([...toolContext.catalogProductCache.values()], customerMeasurementText);
     shaper.updateExactClaimStatements(toolContext.exactClaimStatements);
     shaper.updateCatalogueWarrantyFacts(toolContext.catalogueWarrantyFacts);
+    shaper.updateOperationalMoneyFacts(toolContext.operationalMoneyFacts);
     shaper.updateCatalogueMisses(toolContext.catalogueMisses);
     shaper.updateKnownNames(knownNamesOf(toolContext));
 
@@ -1298,6 +1300,7 @@ function extractToolResultCount(result: any): number | undefined {
         shaper.updateProductEvidence([...toolContext.catalogProductCache.values()], customerMeasurementText);
         shaper.updateExactClaimStatements(toolContext.exactClaimStatements);
         shaper.updateCatalogueWarrantyFacts(toolContext.catalogueWarrantyFacts);
+        shaper.updateOperationalMoneyFacts(toolContext.operationalMoneyFacts);
         shaper.updateCatalogueMisses(toolContext.catalogueMisses);
 
         // Append tool results to messages
@@ -1374,6 +1377,7 @@ function extractToolResultCount(result: any): number | undefined {
         repairShaper.updateKnownNames(knownNamesOf(toolContext));
         repairShaper.updateExactClaimStatements(toolContext.exactClaimStatements);
         repairShaper.updateCatalogueWarrantyFacts(toolContext.catalogueWarrantyFacts);
+        repairShaper.updateOperationalMoneyFacts(toolContext.operationalMoneyFacts);
         repairShaper.updateCatalogueMisses(toolContext.catalogueMisses);
         await modelGateway.executeAgentStream(
           release,

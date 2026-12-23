@@ -30,3 +30,13 @@ test('source-authorised numerical procedures and returned catalogue dimensions r
   assert.deepEqual(validateOkfGeneratedClaims('The returned cabinet is 600 mm wide.', ['suggestion', 'catalog_fact']).forbidden, []);
   assert.deepEqual(validateOkfGeneratedClaims('You asked for two options for a 3 m by 2 m room.', ['suggestion']).forbidden, []);
 });
+
+test('an IQ money fact permits its exact amount and currency without granting other catalogue claims', () => {
+  const context = { knownNumbers: new Set(['1849.5', '600']), operationalMoneyFacts: [{ amount: 1849.5, currency: 'NZD' }] };
+  for (const supported of ['The order total is $1,849.50 NZD.', 'Total: NZD $1849.50.']) {
+    assert.equal(validateOkfGeneratedClaims(supported, [], {}, context).valid, true, supported);
+  }
+  for (const unsupported of ['The order total is $1,849.50 USD.', 'The order total is USD 1849.50.', 'The order total is $600 NZD.', 'The order total is $1,849.50.', 'The order total is $1,849.50 NZD, including tax and a lifetime guarantee.', 'The order total is $1,849.50 NZD for SKU: 600.', 'The order total is $1,849.50 NZD, plus $600.']) {
+    assert.equal(validateOkfGeneratedClaims(unsupported, [], {}, context).valid, false, unsupported);
+  }
+});

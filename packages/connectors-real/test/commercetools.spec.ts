@@ -79,9 +79,21 @@ async function main() {
   await t.test('it declares shop, account and delivery tools and identifies each supported change', async () => {
     const { server, vendor } = await setup(() => undefined);
     const tools = await listTools(server, 'commercetools');
-    assert.deepEqual(tools.map((tool) => tool.name), ['get_my_customer_profile', 'get_my_orders', 'get_my_order', 'get_customer_profile', 'find_customer_profile', 'create_customer_profile', 'get_order_customer_link', 'link_order_customer', 'get_order_payment_receipt', 'record_order_payment', 'get_account_contact', 'correct_account_address_contact', 'correct_order_contact', 'find_product', 'get_product', 'get_cart', 'add_to_cart', 'get_order_receipt', 'place_order', 'get_order', 'order_history', 'list_orders', 'stock_by_branch', 'find_account', 'get_account']);
+    assert.deepEqual(tools.map((tool) => tool.name), ['get_my_customer_profile', 'get_my_orders', 'get_my_order', 'get_customer_profile', 'find_customer_profile', 'create_customer_profile', 'get_order_customer_link', 'link_order_customer', 'get_order_payment_receipt', 'record_order_payment', 'get_account_contact', 'correct_account_address_contact', 'correct_order_contact', 'find_product', 'get_product', 'get_cart', 'add_to_cart', 'get_order_receipt', 'place_order', 'get_order', 'get_order_reference', 'order_history', 'list_orders', 'stock_by_branch', 'find_account', 'get_account']);
     assert.deepEqual(tools.filter((tool) => tool.annotations.readOnlyHint === false).map((tool) => tool.name), ['create_customer_profile', 'link_order_customer', 'record_order_payment', 'correct_account_address_contact', 'correct_order_contact', 'add_to_cart', 'place_order']);
     await vendor.close();
+  });
+
+  await t.test('exact commerce order reference refuses a mismatched native response', async () => {
+    let mismatch = false;
+    const { vendor, call } = await setup(request => request.path.endsWith(`/orders/${ORDER}`) ? { json: { id: mismatch ? 'wrong' : ORDER, orderNumber: 'OPP-001' } } : undefined);
+    try {
+      const answer: any = await call('get_order_reference', { orderId: ORDER });
+      assert.deepEqual(answer.payload.records, [{ orderNumber: 'OPP-001' }]);
+      assert.equal(answer.payload.orderId, ORDER);
+      mismatch = true;
+      assert.equal((await call('get_order_reference', { orderId: ORDER }) as any).payload.error.code, 'source_contract');
+    } finally { await vendor.close(); }
   });
 
   await t.test('paid delivery receipt is scoped by full order number and distinguishes confirmed absence from a source outage', async () => {

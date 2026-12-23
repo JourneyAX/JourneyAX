@@ -88,6 +88,11 @@
           "name": "correct_account_address_contact",
           "sideEffect": "write",
           "summary": "Correct the phone or mobile on one explicitly selected business-unit address after approval, preserving all other address fields."
+        },
+        {
+          "name": "get_order_reference",
+          "sideEffect": "read",
+          "summary": "Resolve one exact native commerce order ID to its order number."
         }
       ]
     },
@@ -167,6 +172,11 @@
           "name": "correct_account_phone",
           "sideEffect": "write",
           "summary": "Correct one exact business Account phone after approval with its current ETag. Does not change individual Contact mobiles or other systems."
+        },
+        {
+          "name": "get_opportunity_reference",
+          "sideEffect": "read",
+          "summary": "Read exact native CRM opportunity ID, account and stage."
         }
       ]
     },
@@ -890,6 +900,30 @@
       "audience": "shopper",
       "groups": [],
       "state": "ask"
+    },
+    {
+      "connectorId": "salesforce",
+      "tool": "get_opportunity_reference",
+      "audience": "staff",
+      "groups": [
+        "sales",
+        "sales-managers",
+        "leadership",
+        "administrators"
+      ],
+      "state": "allow"
+    },
+    {
+      "connectorId": "commercetools",
+      "tool": "get_order_reference",
+      "audience": "staff",
+      "groups": [
+        "sales",
+        "sales-managers",
+        "leadership",
+        "administrators"
+      ],
+      "state": "allow"
     }
   ]
 }

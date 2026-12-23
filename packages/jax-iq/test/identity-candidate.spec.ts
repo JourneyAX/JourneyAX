@@ -129,3 +129,49 @@ test('the same registered source identifier in different systems cannot select a
   const answer = await engine.query({ operation: 'find', thing: 'Customer', query: 'shared-id' }, { tenantId: 'fixture', environmentId: 'test', queryId: 'collision', correlationId: 'test', release: { version: '1', checksum: 'fixture' }, principal: { id: 'staff', audience: 'staff', groups: ['customer-service'], subjects: [] } });
   assert.equal(answer.ok && answer.status, 'ambiguous'); assert.equal(answer.ok && answer.records.length, 0); assert.equal(calls, 0);
 });
+
+
+test('verified CRM opportunity links resolve only the registered native commerce order through staff IQ', async () => {
+  const input = fixture();
+  const contract = JSON.parse(readFileSync(resolve(__dirname, '../../../docs/integration-contracts/placemakers/iq-crm-commerce-orders.json'), 'utf8'));
+  const base = input.ontology;
+  const orderBinding = { ...base.bindings[0], bindingId: 'Order.number@commercetools.get_order', target: { kind: 'fact' as const, fact: 'Order.number' }, system: 'commercetools', tool: 'get_order', args: { orderId: { from: 'key' as const, kind: 'order_number' } }, select: 'record.orderNumber' };
+  base.things.push({ thing: 'Order', meaning: 'Commerce order', aliases: [], group: 'Commerce', status: 'active', key: { canonical: 'order_number', pattern: '^[A-Z0-9-]+$' }, sourceIdentity: { system: 'commercetools', keyKind: 'order_number' }, keyKinds: [{ kind: 'order_number', system: 'commercetools', evidence: 'real_field', caseRule: 'as_is', ready: true }], labelFact: 'Order.number', searchFacts: ['Order.number'], defaultFacts: ['Order.number'], expectedIn: ['commercetools'] });
+  base.facts.push({ fact: 'Order.number', thing: 'Order', label: 'Number', meaning: 'Native order number.', type: 'text', freshnessKind: 'reference', allowStale: false });
+  base.bindings.push(orderBinding);
+  base.permissionRules.push({ ruleId: 'test-sales-order-read', mode: 'see', target: { thing: 'Order', facts: ['Order.number'] }, who: [{ audience: 'staff', groups: ['sales'] }] });
+  const candidate = buildIqIdentityCandidate({ ontology: base, connectors: input.connectors, customerPart: contract, guards: [] });
+  assert.deepEqual(candidate.jaxOntology.customerAccess, base.customerAccess);
+  assert.deepEqual(buildIqIdentityCandidate({ ontology: candidate.jaxOntology, connectors: candidate.connectors, customerPart: contract, guards: [] }), candidate);
+  const scope = { tenantId: 'fixture', environmentId: 'test' as const, thing: 'Opportunity' };
+  const crmId = '006000000000001AAA', orderId = '01234567-0123-4567-89ab-0123456789ab';
+  const keys = new MemoryKeyRepository();
+  const rows = [{ system: 'salesforce', keyKind: 'sf_opportunity_id', systemKey: crmId }, { system: 'commercetools', keyKind: 'ct_linked_order_id', systemKey: orderId }, { system: 'salesforce', keyKind: 'sf_deal_reference', systemKey: 'OPP-1', evidence: 'text_note' }].map(row => ({ ...scope, canonicalId: crmId, role: 'primary', evidence: 'real_field', ...row, status: 'matched', firstSeenAt: '2026-11-03T00:00:00Z', lastVerifiedAt: '2026-11-03T00:00:00Z', builtBy: { runId: 'isolated', releaseVersion: '1', releaseChecksum: 'fixture' } })) as KeyRow[];
+  assert.equal((await keys.upsertMany(rows)).ok, true);
+  let wrongOrder = false;
+  const seen: any[] = [];
+  const engine = new IqQueryEngine({ keys, releases: { load: async () => ({ version: '1', checksum: 'fixture', ontology: candidate.jaxOntology, connectors: candidate.connectors }) }, reader: { read: async call => {
+    seen.push(call);
+    const data = call.tool === 'get_order_reference' ? { orderId: wrongOrder ? 'another-id' : orderId, records: [{ orderNumber: 'OPP-1' }] } : call.system === 'salesforce' ? { record: { opportunityId: crmId, name: 'Deal [OPP-1]' } } : { record: { orderNumber: 'OPP-1' } };
+    return { ok: true, data, bytes: 100, truncated: false };
+  } } });
+  const ctx: any = { tenantId: scope.tenantId, environmentId: scope.environmentId, queryId: 'test', correlationId: 'test', release: { version: '1', checksum: 'fixture' }, principal: { id: 'staff', audience: 'staff', groups: ['sales'], subjects: [] } };
+  const query = { operation: 'related', subject: { thing: 'Opportunity', canonicalId: crmId }, link: 'Opportunity.commerceOrder', facts: ['Order.number'], filters: { orderId: 'caller-substitution' } };
+  const answer = await engine.query(query, ctx);
+  assert.ok(answer.ok && answer.status === 'complete');
+  assert.equal(answer.records[0].facts[0].value, 'OPP-1');
+  assert.equal(seen[0].args.orderId, orderId);
+  const found = await engine.query({ operation: 'find', thing: 'Opportunity', query: 'OPP-1' }, ctx);
+  assert.ok(found.ok && found.status === 'complete');
+  assert.equal(found.records[0].subject.canonicalId, crmId);
+  assert.equal(seen.at(-1).args.opportunityId, crmId);
+  wrongOrder = true;
+  const wrong = await engine.query(query, ctx);
+  assert.ok(!wrong.ok || wrong.records.length === 0);
+  const count = seen.length;
+  for (const principal of [{ id: 'shopper', audience: 'shopper', groups: [], subjects: [{ thing: 'Opportunity', canonicalId: crmId, role: 'owner' }] }, { id: 'staff', audience: 'staff', groups: ['marketing'], subjects: [] }]) {
+    const denied = await engine.query(query, { ...ctx, principal });
+    assert.equal(denied.ok, false);
+  }
+  assert.equal(seen.length, count);
+});

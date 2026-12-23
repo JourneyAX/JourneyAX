@@ -281,6 +281,21 @@ export function salesforce(env: Env, deps: Deps): RealConnector {
       },
     },
     {
+      name: 'get_opportunity_reference', readOnly: true, staffOnly: true,
+      description: 'Read the exact CRM opportunity identity, its account and current stage. Currency is returned only when the native record supplies it.',
+      inputSchema: { type: 'object', additionalProperties: false, required: ['opportunityId'], properties: { opportunityId: { type: 'string', pattern: ID.source } } },
+      async run(args) {
+        const opportunityId = String(args.opportunityId);
+        if (!ID.test(opportunityId)) throw new ToolError('invalid_arguments', 'An exact opportunity ID is required.');
+        const schema = await describe('Opportunity');
+        const hasCurrency = schema.fields?.some((field: any) => field.name === 'CurrencyIsoCode');
+        const { records } = await query(`SELECT Id, Name, AccountId, StageName, IsWon${hasCurrency ? ', CurrencyIsoCode' : ''} FROM Opportunity WHERE Id = ${lit(opportunityId)} LIMIT 2`);
+        const row = records[0];
+        if (records.length !== 1 || row.Id !== opportunityId || !ID.test(String(row.AccountId))) throw new ToolError('not_found', 'The exact opportunity and its account could not be confirmed.');
+        return { record: compact({ opportunityId: row.Id, name: row.Name, accountId: row.AccountId, stage: row.StageName, won: row.IsWon, currency: row.CurrencyIsoCode }) };
+      },
+    },
+    {
       name: 'get_opportunity',
       readOnly: true,
       description: 'One deal by its id or its deal number (the OPP-0001 in its name): the products on it with quantities and prices, the price book (the account\'s price tier), the contact, the owner, the next step and the latest calls and meetings.',

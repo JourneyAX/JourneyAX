@@ -57,7 +57,7 @@ import { iqRecordsView, type IqClient } from '@journeyax/jax-iq';
 import { supportRequestArgs } from './support-handoff';
 import { deskSummaries, readOperationalDesk, deskToolResult, deskRecordCard } from '../desks/operational-desks';
 import { humanizeMeasure, metricLengthEquivalents } from '@journeyax/shared-types';
-import type { CatalogueWarrantyFact } from '../kernel/okf-claim-validator';
+import type { CatalogueWarrantyFact, OperationalMoneyFact } from '../kernel/okf-claim-validator';
 import { validateOkfGeneratedClaims } from '../kernel/okf-claim-validator';
 import { addNumericEvidence } from '../kernel/numeric-evidence';
 import { catalogueWarranty, readProductWarranty, productDocumentUrls } from './product-warranty';
@@ -120,6 +120,7 @@ export interface AgentToolContext {
   allowedClaimClasses: Set<ClaimClass>;
   exactClaimStatements?: Map<ClaimClass, Set<string>>;
   catalogueWarrantyFacts?: CatalogueWarrantyFact[];
+  operationalMoneyFacts?: OperationalMoneyFact[];
   catalogueMisses?: Set<string>;
   lastWarranty?: any;
   lastOperationalView?: any;

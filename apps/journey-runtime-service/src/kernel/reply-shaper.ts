@@ -1,6 +1,6 @@
 import type { ReplyStyle, TurnKind } from '../turn/fact-semantics';
 import type { ClaimClass } from '@journeyax/knowledge';
-import { validateOkfGeneratedClaims, type CatalogueWarrantyFact } from './okf-claim-validator';
+import { validateOkfGeneratedClaims, type CatalogueWarrantyFact, type OperationalMoneyFact } from './okf-claim-validator';
 import { repairSourceLinks } from './source-links';
 import { ProductMeasurementEvidence } from './product-measurement-evidence';
 
@@ -244,6 +244,7 @@ export class IncrementalSentenceShaper {
   private productNames: string[] | undefined;
   private knownNumbers: ReadonlySet<string> | undefined;
   private exactClaimStatements: ReadonlyMap<ClaimClass, ReadonlySet<string>> | undefined;
+  private operationalMoneyFacts: readonly OperationalMoneyFact[] | undefined;
   private catalogueWarrantyFacts: readonly CatalogueWarrantyFact[] | undefined;
   private catalogueMisses: ReadonlySet<string> | undefined;
   private sourceUrls: ReadonlySet<string> | undefined;
@@ -266,6 +267,7 @@ export class IncrementalSentenceShaper {
 
   updateNumericEvidence(values: ReadonlySet<string>): void { this.knownNumbers = values; }
   updateExactClaimStatements(values: ReadonlyMap<ClaimClass, ReadonlySet<string>> | undefined): void { this.exactClaimStatements = values; }
+  updateOperationalMoneyFacts(values: readonly OperationalMoneyFact[] | undefined): void { this.operationalMoneyFacts = values; }
   updateCatalogueWarrantyFacts(values: readonly CatalogueWarrantyFact[] | undefined): void { this.catalogueWarrantyFacts = values; }
   updateCatalogueMisses(values: ReadonlySet<string> | undefined): void { this.catalogueMisses = values; }
   updateSourceUrls(values: ReadonlySet<string>): void { this.sourceUrls = values; }
@@ -349,7 +351,7 @@ export class IncrementalSentenceShaper {
         this.lineStartCarried = this.lineStartCarried || startsLine; return;
       }
       const allowed = this.allowedClaims instanceof Set ? Array.from(this.allowedClaims) : this.allowedClaims;
-      const claimResult = validateOkfGeneratedClaims(sentence, allowed, this.packOrOptions, { knownNames: this.knownNames, productNames: this.productNames, knownNumbers: this.knownNumbers, exactClaimStatements: this.exactClaimStatements, catalogueWarrantyFacts: this.catalogueWarrantyFacts, catalogueMisses: this.catalogueMisses });
+      const claimResult = validateOkfGeneratedClaims(sentence, allowed, this.packOrOptions, { knownNames: this.knownNames, productNames: this.productNames, knownNumbers: this.knownNumbers, exactClaimStatements: this.exactClaimStatements, catalogueWarrantyFacts: this.catalogueWarrantyFacts, operationalMoneyFacts: this.operationalMoneyFacts, catalogueMisses: this.catalogueMisses });
       if (!claimResult.valid) {
         this.withheldSentences.push(sentence);
         for (const claim of claimResult.forbidden) this.withheldClasses.add(claim);

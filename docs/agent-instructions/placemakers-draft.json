@@ -634,6 +634,11 @@
               "name": "get_my_order",
               "sideEffect": "read",
               "summary": "Read one order only after the source confirms it belongs to the signed-in registered customer. Requires its exact order number, not an arbitrary vendor UUID."
+            },
+            {
+              "name": "get_order_reference",
+              "sideEffect": "read",
+              "summary": "Resolve one exact native commerce order ID to its order number."
             }
           ]
         },
@@ -798,6 +803,11 @@
               "name": "correct_account_phone",
               "sideEffect": "write",
               "summary": "Correct the phone on one exact Salesforce business Account after human approval, using its current ETag. Does not update individual Contact mobiles, commerce accounts, addresses, tickets or send a cus"
+            },
+            {
+              "name": "get_opportunity_reference",
+              "sideEffect": "read",
+              "summary": "Read exact native CRM opportunity ID, account and stage."
             }
           ]
         },
@@ -855,6 +865,11 @@
               "name": "update_ticket",
               "sideEffect": "write",
               "summary": "Apply an approved ticket status, priority, assignment or internal note. Requires the last observed updated timestamp. Never sends a public reply. Returns a vendor audit receipt; ask first."
+            },
+            {
+              "name": "list_my_tickets",
+              "sideEffect": "read",
+              "summary": "Read signed-in requester-owned public tickets and the selected public thread."
             }
           ]
         },
@@ -1293,6 +1308,26 @@
               "name": "get_delivery_items",
               "sideEffect": "read",
               "summary": "Read bounded native lines for one exact SAP outbound delivery, retaining source reference order/item, material, quantity, unit and movement/picking/proof status. No simulated consignment or installati"
+            },
+            {
+              "name": "create_order_pro_forma",
+              "sideEffect": "write",
+              "summary": "Create one approved native order-related F5 pro forma without accounting posting."
+            },
+            {
+              "name": "get_order_billing_references",
+              "sideEffect": "read",
+              "summary": "Read native billing references for one exact sales order."
+            },
+            {
+              "name": "get_billing_document",
+              "sideEffect": "read",
+              "summary": "Read one exact native billing document and its posting status."
+            },
+            {
+              "name": "get_billing_document_items",
+              "sideEffect": "read",
+              "summary": "Read exact native billing items and their source document references."
             }
           ]
         }

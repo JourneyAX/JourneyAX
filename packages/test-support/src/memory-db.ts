@@ -283,6 +283,17 @@ export class MemoryCollection<T extends Doc = Doc> {
 
   async countDocuments(filter: Doc = {}) { return this.docs.filter((doc) => matches(doc, filter)).length; }
 
+  async distinct(field: string, filter: Doc = {}): Promise<any[]> {
+    const values: any[] = [];
+    for (const doc of this.docs.filter(row => matches(row, filter))) {
+      const value = getPath(doc, field);
+      for (const entry of Array.isArray(value) ? value : [value]) {
+        if (entry !== undefined && !values.some(existing => same(existing, entry))) values.push(structuredClone(entry));
+      }
+    }
+    return values;
+  }
+
   /**
    * The aggregation subset the platform uses: `$match`, `$group` (keys of `$field` references; `$sum` of 1 or a number),
    * `$sort` and `$limit`. Anything else throws, so a test cannot pass on a pipeline the fake silently ignores.

@@ -490,6 +490,18 @@ export function commercetools(env: Env, deps: Deps): RealConnector {
       },
     },
     {
+      name: 'get_order_reference', readOnly: true, staffOnly: true,
+      description: 'Resolve an exact registered native commerce order ID to its order number. Returns the verified order identity and its related order reference only.',
+      inputSchema: { type: 'object', additionalProperties: false, required: ['orderId'], properties: { orderId: { type: 'string', pattern: UUID.source } } },
+      async run(args) {
+        const orderId = String(args.orderId);
+        if (!UUID.test(orderId)) throw new ToolError('invalid_arguments', 'An exact native commerce order ID is required.');
+        const order = await api('GET', `/orders/${orderId}`);
+        if (order?.id !== orderId || typeof order.orderNumber !== 'string' || !ORDER_NUMBER.test(order.orderNumber)) throw new ToolError('source_contract', 'The order source did not confirm the exact registered record.');
+        return { orderId, records: [{ orderNumber: order.orderNumber }] };
+      },
+    },
+    {
       name: 'order_history',
       readOnly: true,
       description: 'The orders of one account (a commercetools customer, or a business unit when the connection is set up that way: then accountId is the unit key such as acc-0001), newest first.',

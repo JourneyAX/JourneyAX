@@ -30,6 +30,8 @@ const TABLE: Record<string, string> = {
   'commercetools.correct_account_address_contact': '- - - - - - - - - -',
   'commercetools.correct_order_contact': '- - - - - - - - - -',
   'commercetools.get_order_receipt': '- - - - - - - - - -',
+  'salesforce.get_opportunity_reference': '- - - - - - - - - -',
+  'commercetools.get_order_reference': '- - - - - - - - - -',
   'salesforce.get_customer_profile': '- - - - - - - - - -',
   'salesforce.find_customer_profile': '- - - - - - - - - -',
   'salesforce.create_customer_profile': '- - - - - - - - - -',

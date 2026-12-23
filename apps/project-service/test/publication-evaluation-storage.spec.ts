@@ -17,6 +17,7 @@ test('evaluation copies only declared, consistently owned public catalogue and g
   assert.deepEqual(reads, ['products', 'product_guides', 'product_guides_scoped']);
   assert.equal(stored.db.dump('products').length, 1);
   assert.equal(stored.db.dump('products')[0].name, 'Public product');
+  assert.deepEqual(await stored.db.collection('products').distinct('name', { projectId: 'tenant-a' }), ['Public product']);
   await stored.db.collection('products').updateOne({ parentSku: 'P1' }, { $set: { name: 'Changed in evaluation' } });
   assert.equal(source.dump('products')[0].name, 'Public product', 'the evaluator cannot mutate the source');
   assert.equal(stored.fixtureSummary.customerRecords, 0);

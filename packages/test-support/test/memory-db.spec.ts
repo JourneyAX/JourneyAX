@@ -45,6 +45,17 @@ async function main() {
     assert.equal((await c.findOne({ k: 1 }))!.count, undefined);
   });
 
+  await suite.test('distinct respects the filter, dotted fields and array values', async () => {
+    const c = new MemoryDb().collection('catalogue');
+    await c.insertMany([
+      { tenantId: 'a', meta: { categories: ['Bathroom', 'Laundry'] } },
+      { tenantId: 'a', meta: { categories: ['Laundry', 'Tools'] } },
+      { tenantId: 'b', meta: { categories: ['Foreign'] } },
+      { tenantId: 'a' },
+    ]);
+    assert.deepEqual(await c.distinct('meta.categories', { tenantId: 'a' }), ['Bathroom', 'Laundry', 'Tools']);
+  });
+
   await suite.test('upsert inserts equality filter fields and honours $setOnInsert', async () => {
     const c = new MemoryDb().collection('up');
     const res = await c.updateOne({ tenantId: 't', n: 1 }, { $set: { v: 1 }, $setOnInsert: { createdAt: 'now' } }, { upsert: true });

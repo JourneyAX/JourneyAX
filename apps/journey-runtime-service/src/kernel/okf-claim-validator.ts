@@ -14,6 +14,8 @@ export interface ClaimContext {
   /** Exact identifiers whose completed catalogue lookup returned no match. */
   catalogueMisses?: ReadonlySet<string>;
   catalogueWarrantyFacts?: readonly CatalogueWarrantyFact[];
+  /** Current authorised operational monetary facts with source currency. */
+  operationalMoneyFacts?: readonly OperationalMoneyFact[];
   /** Exact source-owned fact statements/quotations, not model or browser assertions. */
   exactClaimStatements?: ReadonlyMap<ClaimClass, ReadonlySet<string>>;
   /** Customer/source-backed numerical values, never model-authored card state. */
@@ -25,6 +27,34 @@ export interface ClaimContext {
 }
 
 export interface CatalogueWarrantyFact { sku: string; title: string; duration: string }
+
+export interface OperationalMoneyFact { amount: number; currency: string }
+const OPERATIONAL_AMOUNT = /\b([A-Z]{3})\s*\$?\s*(\d+(?:,\d{3})*(?:\.\d+)?)|\$?\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*([A-Z]{3})\b/g;
+
+/** A source-backed operational amount may be restated with its explicit currency.
+ * Other catalogue claims still need their own evidence. */
+function operationalMoneyStatement(text: string, facts: readonly OperationalMoneyFact[] | undefined): boolean {
+  if (!facts?.length) return false;
+  const plain = text.replace(/[*_`]/g, '');
+
+  const amounts = [...plain.matchAll(OPERATIONAL_AMOUNT)];
+  if (!amounts.length || /\b(?:sku\s*[:#]|guarantee\b|tax[- ](?:inclusive|exclusive)\b|(?:includ(?:es?|ing)|exclud(?:es?|ing)) (?:GST|VAT|tax)\b)/i.test(plain)) return false;
+  if (plain.replace(OPERATIONAL_AMOUNT, '').includes('$')) return false;
+  return amounts.every(match => facts.some(fact => fact.currency === (match[1] || match[4]) && fact.amount === Number((match[2] || match[3]).replace(/,/g, ''))));
+}
+
+/** A currency change is a different claim even when the numeric amount agrees. */
+function contradictsOperationalCurrency(text: string, facts: readonly OperationalMoneyFact[] | undefined): boolean {
+  if (!facts?.length) return false;
+  const plain = text.replace(/[*_`]/g, '');
+  const amounts = plain.matchAll(OPERATIONAL_AMOUNT);
+  for (const match of amounts) {
+    const number = Number((match[2] || match[3]).replace(/,/g, ''));
+    const matching = facts.filter(fact => fact.amount === number);
+    if (matching.length && !matching.some(fact => fact.currency === (match[1] || match[4]))) return true;
+  }
+  return false;
+}
 
 /** Only a sourced catalogue PERIOD may be paraphrased. Coverage, guarantees and exclusions need their own evidence. */
 function isCatalogueWarrantyPeriod(text: string, facts: readonly CatalogueWarrantyFact[] | undefined): boolean {
@@ -412,7 +442,8 @@ function checkSentenceForClaims(
   if (/\b(?:warranty|guarantee)\b/i.test(topicLabel) && /^(?:(?:catalogue|catalog|manufacturer|product|written|full|detailed|warranty|guarantee|duration|period|terms|documents?|guides?|pdfs?|or|similar|and)\b|[\s/(&)–-])+$/i.test(topicLabel)) return [];
   if (/^(?:#{1,6}\s*)?(?:\d+[.)]\s*)?[*_]*(?:(?:catalogue |manufacturer |product )?warranty(?: duration| period| terms)?(?:\s*\/\s*guarantee(?: terms)?)?|guarantee(?:\s*\/\s*full terms|\s*\/\s*warranty terms| terms)?)[*_]*:?$/i.test(trimmed)) return [];
   const forbidden: ClaimClass[] = [];
-  if (context?.knownNumbers && numericValues(trimmed).some(value => !context.knownNumbers!.has(value))) forbidden.push('catalog_fact');
+  const hasUnknownNumber = Boolean(context?.knownNumbers && numericValues(trimmed).some(value => !context.knownNumbers!.has(value)));
+  if (hasUnknownNumber || contradictsOperationalCurrency(trimmed, context?.operationalMoneyFacts)) forbidden.push('catalog_fact');
   // A joined clause can omit the word "warranty" while still asserting what
   // that product covers. Missing terms do not authorise that embedded promise.
   if (!allowed.has('warranty') && /\b(?:warranty|guarantee)\b/i.test(trimmed) && trimmed.split(CLAUSE_BREAK).some(part => /\b(?:it|(?:this|the) (?:product|item))\s+(?:also\s+)?(?:covers|is covered)\b/i.test(withoutConditions(part)))) forbidden.push('warranty');
@@ -433,7 +464,7 @@ function checkSentenceForClaims(
       if (!forbidden.includes(claim)) forbidden.push(claim);
     }
   }
-  return forbidden.filter(claim => !(claim === 'warranty' && isCatalogueWarrantyPeriod(trimmed, context?.catalogueWarrantyFacts)) && ![...(context?.exactClaimStatements?.get(claim) ?? [])].some(source => normalizeClaimStatement(source) === normalizeClaimStatement(trimmed)));
+  return forbidden.filter(claim => !(claim === 'warranty' && isCatalogueWarrantyPeriod(trimmed, context?.catalogueWarrantyFacts)) && !(claim === 'catalog_fact' && !hasUnknownNumber && operationalMoneyStatement(trimmed, context?.operationalMoneyFacts)) && ![...(context?.exactClaimStatements?.get(claim) ?? [])].some(source => normalizeClaimStatement(source) === normalizeClaimStatement(trimmed)));
 }
 
 /** Formatting may change; the factual text may not. Extra coverage/conditions must fail. */

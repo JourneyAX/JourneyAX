@@ -59,7 +59,7 @@ async function main() {
   await t.test('it declares the account/contact, case, sales and marketing tools and marks both supported commands as changes', async () => {
     const { server, vendor } = await setup();
     const tools = await listTools(server, 'salesforce');
-    assert.deepEqual(tools.map((tool) => tool.name), ['get_customer_profile', 'find_customer_profile', 'create_customer_profile', 'get_account_contact', 'correct_account_phone', 'find_account', 'get_account', 'list_cases', 'get_case', 'find_lead', 'list_opportunities', 'get_opportunity', 'pipeline_summary', 'list_campaigns', 'get_campaign', 'create_case']);
+    assert.deepEqual(tools.map((tool) => tool.name), ['get_customer_profile', 'find_customer_profile', 'create_customer_profile', 'get_account_contact', 'correct_account_phone', 'find_account', 'get_account', 'list_cases', 'get_case', 'find_lead', 'list_opportunities', 'get_opportunity_reference', 'get_opportunity', 'pipeline_summary', 'list_campaigns', 'get_campaign', 'create_case']);
     assert.deepEqual(tools.filter((tool) => tool.annotations.readOnlyHint === false).map((tool) => tool.name), ['create_customer_profile', 'correct_account_phone', 'create_case']);
     assert.deepEqual(Object.keys(tools.find(tool => tool.name === 'find_account')!.inputSchema.properties), ['query', 'limit'], 'no tier or branch filter until those fields are set');
     await vendor.close();
@@ -205,6 +205,21 @@ async function main() {
     assert.equal(refused.payload.error.code, 'invalid_arguments');
     assert.equal(vendor.seen.length, count, 'nothing was sent');
     await vendor.close();
+  });
+
+  await t.test('exact CRM opportunity reference confirms native ID and account without inferring currency', async () => {
+    const id = '006i80000023uu9AAA';
+    let mismatch = false;
+    const { vendor, call } = await setup({}, request => {
+      if (request.path.endsWith('/query')) return { json: { totalSize: 1, records: [{ Id: mismatch ? '006i80000023uu8AAA' : id, AccountId: ACCOUNT, Name: 'Deal', StageName: 'Closed Won', IsWon: true }] } };
+    });
+    try {
+      const found: any = await call('get_opportunity_reference', { opportunityId: id });
+      assert.deepEqual(found.payload.record, { opportunityId: id, accountId: ACCOUNT, name: 'Deal', stage: 'Closed Won', won: true });
+      mismatch = true;
+      assert.equal((await call('get_opportunity_reference', { opportunityId: id }) as any).payload.error.code, 'not_found');
+      assert.equal((await call('get_opportunity_reference', { opportunityId: 'bad' }) as any).payload.error.code, 'invalid_arguments');
+    } finally { await vendor.close(); }
   });
 
   await t.test('get_opportunity finds a deal by its number or id and shows its products at the tier price, its contact, and the latest calls and meetings', async () => {

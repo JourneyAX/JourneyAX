@@ -1,0 +1,348 @@
+{
+  "partId": "crm-commerce-order-relationships",
+  "things": [
+    {
+      "thing": "Opportunity",
+      "meaning": "A native CRM sales opportunity. Verified commerce order references may be linked to a won opportunity; source records and monetary contracts remain distinct.",
+      "aliases": [
+        "sales opportunity",
+        "deal"
+      ],
+      "group": "Sales",
+      "status": "active",
+      "key": {
+        "canonical": "sf_opportunity_id",
+        "pattern": "^[A-Za-z0-9]{15,18}$"
+      },
+      "keyKinds": [
+        {
+          "kind": "sf_opportunity_id",
+          "system": "salesforce",
+          "evidence": "real_field",
+          "caseRule": "as_is",
+          "ready": true,
+          "pattern": "^[A-Za-z0-9]{15,18}$"
+        },
+        {
+          "kind": "ct_linked_order_id",
+          "system": "commercetools",
+          "evidence": "real_field",
+          "caseRule": "as_is",
+          "ready": true,
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "kind": "sf_deal_reference",
+          "system": "salesforce",
+          "evidence": "text_note",
+          "caseRule": "as_is",
+          "ready": true,
+          "pattern": "^[A-Za-z]{2,6}-[0-9]{1,8}$"
+        }
+      ],
+      "labelFact": "Opportunity.name",
+      "searchFacts": [
+        "Opportunity.name"
+      ],
+      "defaultFacts": [
+        "Opportunity.id",
+        "Opportunity.name",
+        "Opportunity.accountId",
+        "Opportunity.stage",
+        "Opportunity.won"
+      ],
+      "expectedIn": [
+        "salesforce",
+        "commercetools"
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "fact": "Opportunity.id",
+      "thing": "Opportunity",
+      "label": "Opportunity ID",
+      "meaning": "The opportunity id returned by the exact native CRM opportunity.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "Opportunity.name",
+      "thing": "Opportunity",
+      "label": "Opportunity name",
+      "meaning": "The opportunity name returned by the exact native CRM opportunity.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "Opportunity.accountId",
+      "thing": "Opportunity",
+      "label": "CRM account ID",
+      "meaning": "The crm account id returned by the exact native CRM opportunity.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "Opportunity.stage",
+      "thing": "Opportunity",
+      "label": "CRM stage",
+      "meaning": "The crm stage returned by the exact native CRM opportunity.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "Opportunity.won",
+      "thing": "Opportunity",
+      "label": "CRM won state",
+      "meaning": "The crm won state returned by the exact native CRM opportunity.",
+      "type": "boolean",
+      "freshnessKind": "reference",
+      "allowStale": false
+    }
+  ],
+  "links": [
+    {
+      "link": "Opportunity.commerceOrder",
+      "from": "Opportunity",
+      "to": "Order",
+      "meaning": "An existing commerce order associated with the CRM opportunity by exact verified native source references. The order provides actual purchased lines and its own currency.",
+      "cardinality": "1:1"
+    }
+  ],
+  "bindings": [
+    {
+      "bindingId": "Opportunity.id@salesforce.get_opportunity_reference",
+      "target": {
+        "kind": "fact",
+        "fact": "Opportunity.id"
+      },
+      "system": "salesforce",
+      "tool": "get_opportunity_reference",
+      "args": {
+        "opportunityId": {
+          "from": "key",
+          "kind": "sf_opportunity_id"
+        }
+      },
+      "select": "record.opportunityId",
+      "identity": {
+        "keyKind": "sf_opportunity_id",
+        "select": "record.opportunityId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "not_applicable"
+      },
+      "selfTest": {
+        "fixtureId": "crm-commerce-reference"
+      }
+    },
+    {
+      "bindingId": "Opportunity.name@salesforce.get_opportunity_reference",
+      "target": {
+        "kind": "fact",
+        "fact": "Opportunity.name"
+      },
+      "system": "salesforce",
+      "tool": "get_opportunity_reference",
+      "args": {
+        "opportunityId": {
+          "from": "key",
+          "kind": "sf_opportunity_id"
+        }
+      },
+      "select": "record.name",
+      "identity": {
+        "keyKind": "sf_opportunity_id",
+        "select": "record.opportunityId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "not_applicable"
+      },
+      "selfTest": {
+        "fixtureId": "crm-commerce-reference"
+      }
+    },
+    {
+      "bindingId": "Opportunity.accountId@salesforce.get_opportunity_reference",
+      "target": {
+        "kind": "fact",
+        "fact": "Opportunity.accountId"
+      },
+      "system": "salesforce",
+      "tool": "get_opportunity_reference",
+      "args": {
+        "opportunityId": {
+          "from": "key",
+          "kind": "sf_opportunity_id"
+        }
+      },
+      "select": "record.accountId",
+      "identity": {
+        "keyKind": "sf_opportunity_id",
+        "select": "record.opportunityId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "not_applicable"
+      },
+      "selfTest": {
+        "fixtureId": "crm-commerce-reference"
+      }
+    },
+    {
+      "bindingId": "Opportunity.stage@salesforce.get_opportunity_reference",
+      "target": {
+        "kind": "fact",
+        "fact": "Opportunity.stage"
+      },
+      "system": "salesforce",
+      "tool": "get_opportunity_reference",
+      "args": {
+        "opportunityId": {
+          "from": "key",
+          "kind": "sf_opportunity_id"
+        }
+      },
+      "select": "record.stage",
+      "identity": {
+        "keyKind": "sf_opportunity_id",
+        "select": "record.opportunityId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "not_applicable"
+      },
+      "selfTest": {
+        "fixtureId": "crm-commerce-reference"
+      }
+    },
+    {
+      "bindingId": "Opportunity.won@salesforce.get_opportunity_reference",
+      "target": {
+        "kind": "fact",
+        "fact": "Opportunity.won"
+      },
+      "system": "salesforce",
+      "tool": "get_opportunity_reference",
+      "args": {
+        "opportunityId": {
+          "from": "key",
+          "kind": "sf_opportunity_id"
+        }
+      },
+      "select": "record.won",
+      "identity": {
+        "keyKind": "sf_opportunity_id",
+        "select": "record.opportunityId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "not_applicable"
+      },
+      "selfTest": {
+        "fixtureId": "crm-commerce-reference"
+      }
+    },
+    {
+      "bindingId": "Opportunity.commerceOrder@commercetools.get_order_reference",
+      "target": {
+        "kind": "link",
+        "link": "Opportunity.commerceOrder"
+      },
+      "system": "commercetools",
+      "tool": "get_order_reference",
+      "args": {
+        "orderId": {
+          "from": "key",
+          "kind": "ct_linked_order_id"
+        }
+      },
+      "select": "records",
+      "identity": {
+        "keyKind": "ct_linked_order_id",
+        "select": "orderId"
+      },
+      "rows": {
+        "path": "records",
+        "keyField": "orderNumber",
+        "keyKind": "order_number"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "not_applicable"
+      },
+      "selfTest": {
+        "fixtureId": "crm-commerce-reference"
+      }
+    }
+  ],
+  "permissionRules": [
+    {
+      "ruleId": "staff-read-crm-opportunity-reference",
+      "mode": "see",
+      "target": {
+        "thing": "Opportunity",
+        "facts": [
+          "Opportunity.id",
+          "Opportunity.name",
+          "Opportunity.accountId",
+          "Opportunity.stage",
+          "Opportunity.won"
+        ]
+      },
+      "who": [
+        {
+          "audience": "staff",
+          "groups": [
+            "sales",
+            "sales-managers",
+            "leadership",
+            "administrators"
+          ]
+        }
+      ]
+    }
+  ]
+}
