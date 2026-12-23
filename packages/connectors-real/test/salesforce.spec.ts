@@ -16,6 +16,14 @@ async function setup(extraEnv: Record<string, string> = {}, override?: (request:
     const custom = override?.(request, count);
     if (custom) return custom;
     if (request.path === '/services/oauth2/token') return { json: { access_token: 'sf-token-1', instance_url: 'x', token_type: 'Bearer' } };
+    const describes: Record<string, unknown> = {
+      Opportunity: { childRelationships: ['OpportunityContactRoles', 'OpportunityLineItems', 'Tasks', 'Events'].map(relationshipName => ({ relationshipName })) },
+      OpportunityLineItem: { fields: [{ name: 'TotalPrice' }] },
+      Campaign: { fields: [{ relationshipName: 'Brief', referenceTo: ['Brief'] }] },
+      Brief: { fields: ['Name', 'KeyMessage', 'TargetAudience', 'Description', 'AdditionalNotes'].map(name => ({ name })) },
+    };
+    const object = request.path.match(/\/sobjects\/(\w+)\/describe$/)?.[1];
+    if (object && describes[object]) return { json: describes[object] };
     const soql = request.query.get('q') ?? '';
     if (request.path === '/services/data/v62.0/query') {
       if (/FROM Account WHERE Id =/.test(soql)) return { json: { totalSize: 1, done: true, records: [accountRow] } };
@@ -254,6 +262,35 @@ async function main() {
     assert.equal(((await missing.call('get_campaign', { campaign: 'nothing here' })) as any).payload.error.code, 'not_found');
     assert.equal(((await call('list_campaigns', { status: 'Dead' })) as any).payload.error.code, 'invalid_arguments');
     await vendor.close(); await byId.vendor.close(); await missing.vendor.close();
+  });
+
+  await t.test('sales and campaign reads preserve available data when optional fields and relationships are unavailable', async () => {
+    const { vendor, call } = await setup({}, request => {
+      if (request.path.endsWith('/Opportunity/describe')) return { json: { childRelationships: [{ relationshipName: 'OpportunityLineItems' }] } };
+      if (request.path.endsWith('/OpportunityLineItem/describe')) return { json: { fields: [{ name: 'UnitPrice' }] } };
+      if (request.path.endsWith('/Campaign/describe')) return { json: { fields: [] } };
+      const response = salesOrg(request);
+      if (response?.json?.records && /FROM Opportunity WHERE Id =/.test(request.query.get('q') ?? '')) {
+        const row: any = response.json.records[0];
+        delete row.OpportunityLineItems.records[0].TotalPrice;
+      }
+      if (response?.json?.records && /FROM Campaign WHERE/.test(request.query.get('q') ?? '')) {
+        for (const row of response.json.records) delete (row as any).Brief;
+      }
+      return response;
+    });
+    const deal = ((await call('get_opportunity', { opportunityId: '006i80000023uu9AAA' })) as any).payload.record;
+    assert.equal(deal.products[0].unitPrice, 123.5);
+    assert.equal(deal.products[0].total, undefined);
+    assert.deepEqual(deal.unavailable, ['contactRoles', 'productLineTotal', 'tasks', 'meetings']);
+    const list = ((await call('list_campaigns', {})) as any).payload;
+    assert.equal(list.records[0].name, 'Spring Outdoor Living 2026');
+    assert.deepEqual(list.unavailable, ['brief']);
+    const campaign = ((await call('get_campaign', { campaign: 'Spring Outdoor' })) as any).payload.record;
+    assert.equal(campaign.name, 'Spring Outdoor Living 2026');
+    assert.deepEqual(campaign.unavailable, ['brief']);
+    for (const query of soqlSeen(vendor)) assert.doesNotMatch(query!, /TotalPrice|Brief\.|FROM Tasks|FROM Events|FROM OpportunityContactRoles/);
+    await vendor.close();
   });
 
   await t.test('list_cases understands "open" and "closed" as every status that is not closed, or closed, so the assistant need not ask which statuses count', async () => {

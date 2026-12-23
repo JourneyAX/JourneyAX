@@ -83,7 +83,31 @@ export function salesforce(env: Env, deps: Deps): RealConnector {
     accountNumber: NUMBER_NOTE.exec(String(row.Description ?? ''))?.[1], commercetoolsUnit: UNIT_NOTE.exec(String(row.Description ?? ''))?.[1],
     owner: row.Owner?.Name, tier: tierField ? row[tierField] : undefined, homeBranchCode: branchField ? row[branchField] : undefined,
   });
-  const CAMPAIGN_FIELDS = 'Id, Name, Type, Status, StartDate, EndDate, BudgetedCost, ActualCost, ExpectedRevenue, NumberSent, NumberOfResponses, NumberOfLeads, NumberOfContacts, Parent.Name, Brief.Name, Owner.Name';
+  // Optional Salesforce relationships vary with the organization edition and integration user's permissions.
+  // Describe the connected schema before selecting optional fields, so a missing field cannot hide the whole record.
+  const describes = new Map<string, { expiresAt: number; value: Promise<any> }>();
+  async function describe(object: string): Promise<any> {
+    const cached = describes.get(object);
+    if (cached && cached.expiresAt > deps.now()) return cached.value;
+    const value = api('GET', `/sobjects/${object}/describe`).catch(error => {
+      describes.delete(object);
+      throw error;
+    });
+    describes.set(object, { expiresAt: deps.now() + 300_000, value });
+    return value;
+  }
+  const CAMPAIGN_FIELDS = 'Id, Name, Type, Status, StartDate, EndDate, BudgetedCost, ActualCost, ExpectedRevenue, NumberSent, NumberOfResponses, NumberOfLeads, NumberOfContacts, Parent.Name, Owner.Name';
+  async function campaignFields() {
+    const schema = await describe('Campaign');
+    const relation = schema.fields?.find((field: any) => field.relationshipName === 'Brief');
+    const briefName = relation?.referenceTo?.[0];
+    if (!briefName || !FIELD.test(briefName)) return { base: CAMPAIGN_FIELDS, detail: CAMPAIGN_FIELDS, brief: false };
+    const briefFields = await describe(briefName);
+    const available = new Set(briefFields.fields?.map((field: any) => field.name));
+    const fields = ['Name', 'KeyMessage', 'TargetAudience', 'Description', 'AdditionalNotes'].filter(field => available.has(field));
+    const base = [CAMPAIGN_FIELDS, ...(available.has('Name') ? ['Brief.Name'] : [])].join(', ');
+    return { base, detail: [base, ...fields.filter(field => field !== 'Name').map(field => `Brief.${field}`)].join(', '), brief: fields.length > 0 };
+  }
   const campaignRecord = (row: any): Rec => compact({
     campaignId: row.Id, name: row.Name, type: row.Type, status: row.Status, parent: row.Parent?.Name, start: row.StartDate, end: row.EndDate, budget: row.BudgetedCost, actualCost: row.ActualCost,
     expectedRevenue: row.ExpectedRevenue, sent: row.NumberSent, responses: row.NumberOfResponses, leads: row.NumberOfLeads, contacts: row.NumberOfContacts, brief: row.Brief?.Name, owner: row.Owner?.Name,
@@ -270,13 +294,23 @@ export function salesforce(env: Env, deps: Deps): RealConnector {
       async run(args) {
         if (!args.opportunityId && !args.dealNumber) throw new ToolError('invalid_arguments', 'Give either opportunityId or dealNumber.');
         const match = args.opportunityId ? `Id = ${lit(String(args.opportunityId))}` : `Name LIKE ${contains(`[${String(args.dealNumber)}]`)}`;
-        const { records } = await query(
-          `SELECT Id, Name, Account.Name, AccountId, StageName, Amount, CloseDate, Owner.Name, Probability, NextStep, LeadSource, Type, Description, Pricebook2.Name, ` +
-          `(SELECT Contact.Name, Contact.Title, IsPrimary FROM OpportunityContactRoles ORDER BY IsPrimary DESC LIMIT 3), ` +
-          `(SELECT Product2.Name, Product2.ProductCode, Quantity, UnitPrice, TotalPrice FROM OpportunityLineItems), ` +
-          `(SELECT Subject, Status, ActivityDate FROM Tasks ORDER BY ActivityDate DESC LIMIT 6), ` +
-          `(SELECT Subject, StartDateTime, Location FROM Events ORDER BY StartDateTime DESC LIMIT 4) FROM Opportunity WHERE ${match} LIMIT 1`,
-        );
+        const schema = await describe('Opportunity');
+        const relationships = new Set(schema.childRelationships?.map((entry: any) => entry.relationshipName));
+        const fields = ['Id, Name, Account.Name, AccountId, StageName, Amount, CloseDate, Owner.Name, Probability, NextStep, LeadSource, Type, Description, Pricebook2.Name'];
+        const unavailable: string[] = [];
+        if (relationships.has('OpportunityContactRoles')) fields.push('(SELECT Contact.Name, Contact.Title, IsPrimary FROM OpportunityContactRoles ORDER BY IsPrimary DESC LIMIT 3)');
+        else unavailable.push('contactRoles');
+        if (relationships.has('OpportunityLineItems')) {
+          const lineSchema = await describe('OpportunityLineItem');
+          const hasTotal = lineSchema.fields?.some((field: any) => field.name === 'TotalPrice');
+          if (!hasTotal) unavailable.push('productLineTotal');
+          fields.push(`(SELECT Product2.Name, Product2.ProductCode, Quantity, UnitPrice${hasTotal ? ', TotalPrice' : ''} FROM OpportunityLineItems)`);
+        } else unavailable.push('products');
+        if (relationships.has('Tasks')) fields.push('(SELECT Subject, Status, ActivityDate FROM Tasks ORDER BY ActivityDate DESC LIMIT 6)');
+        else unavailable.push('tasks');
+        if (relationships.has('Events')) fields.push('(SELECT Subject, StartDateTime, Location FROM Events ORDER BY StartDateTime DESC LIMIT 4)');
+        else unavailable.push('meetings');
+        const { records } = await query(`SELECT ${fields.join(', ')} FROM Opportunity WHERE ${match} LIMIT 1`);
         const row = records[0];
         if (!row) throw new ToolError('not_found', `${SYSTEM} has no deal ${String(args.opportunityId ?? args.dealNumber)}.`);
         const rows = (child: any): any[] => (Array.isArray(child?.records) ? child.records : []);
@@ -284,9 +318,10 @@ export function salesforce(env: Env, deps: Deps): RealConnector {
           record: compact({
             opportunityId: row.Id, name: row.Name, account: row.Account?.Name, accountId: row.AccountId, stage: row.StageName, amount: row.Amount, probability: row.Probability, closeDate: row.CloseDate,
             type: row.Type, owner: row.Owner?.Name, contact: rows(row.OpportunityContactRoles)[0]?.Contact?.Name, priceBook: row.Pricebook2?.Name, nextStep: row.NextStep, source: row.LeadSource, description: row.Description ? clip(String(row.Description), 600) : undefined,
-            products: rows(row.OpportunityLineItems).map((line) => compact({ name: line.Product2?.Name, sku: line.Product2?.ProductCode, quantity: line.Quantity, unitPrice: line.UnitPrice, total: line.TotalPrice })),
-            tasks: rows(row.Tasks).map((task) => compact({ subject: task.Subject, status: task.Status, due: task.ActivityDate })),
-            meetings: rows(row.Events).map((event) => compact({ subject: event.Subject, start: event.StartDateTime, where: event.Location })),
+            products: relationships.has('OpportunityLineItems') ? rows(row.OpportunityLineItems).map((line) => compact({ name: line.Product2?.Name, sku: line.Product2?.ProductCode, quantity: line.Quantity, unitPrice: line.UnitPrice, total: line.TotalPrice })) : undefined,
+            tasks: relationships.has('Tasks') ? rows(row.Tasks).map((task) => compact({ subject: task.Subject, status: task.Status, due: task.ActivityDate })) : undefined,
+            meetings: relationships.has('Events') ? rows(row.Events).map((event) => compact({ subject: event.Subject, start: event.StartDateTime, where: event.Location })) : undefined,
+            unavailable: unavailable.length ? unavailable : undefined,
           }),
         };
       },
@@ -333,8 +368,9 @@ export function salesforce(env: Env, deps: Deps): RealConnector {
         if (args.status) where.push(`Status = ${lit(String(args.status))}`);
         if (typeof args.type === 'string' && args.type.trim()) where.push(`Type = ${lit(args.type.trim())}`);
         const limit = boundedInt(args.limit, 10, 1, 25);
-        const { totalSize, records } = await query(`SELECT ${CAMPAIGN_FIELDS} FROM Campaign${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY StartDate ASC, Name ASC LIMIT ${limit}`);
-        return { total: totalSize, returned: records.length, ...(records.length === limit ? { more: true } : {}), records: records.map(campaignRecord) };
+        const fields = await campaignFields();
+        const { totalSize, records } = await query(`SELECT ${fields.base} FROM Campaign${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY StartDate ASC, Name ASC LIMIT ${limit}`);
+        return { total: totalSize, returned: records.length, ...(records.length === limit ? { more: true } : {}), records: records.map(campaignRecord), ...(!fields.brief ? { unavailable: ['brief'] } : {}) };
       },
     },
     {
@@ -344,11 +380,12 @@ export function salesforce(env: Env, deps: Deps): RealConnector {
       inputSchema: { type: 'object', required: ['campaign'], properties: { campaign: { type: 'string', maxLength: 80, description: 'The campaign id, or part of its name.' } } },
       async run(args) {
         const given = String(args.campaign).trim();
-        const found = await query(`SELECT ${CAMPAIGN_FIELDS}, Description, Brief.KeyMessage, Brief.TargetAudience, Brief.Description, Brief.AdditionalNotes FROM Campaign WHERE ${ID.test(given) ? `Id = ${lit(given)}` : `Name LIKE ${contains(given)}`} ORDER BY ParentId NULLS FIRST, StartDate ASC LIMIT 1`);
+        const fields = await campaignFields();
+        const found = await query(`SELECT ${fields.detail}, Description FROM Campaign WHERE ${ID.test(given) ? `Id = ${lit(given)}` : `Name LIKE ${contains(given)}`} ORDER BY ParentId NULLS FIRST, StartDate ASC LIMIT 1`);
         const row = found.records[0];
         if (!row) throw new ToolError('not_found', `${SYSTEM} has no campaign matching "${clip(given, 60)}".`);
         const id = String(row.Id);
-        const children = await query(`SELECT ${CAMPAIGN_FIELDS} FROM Campaign WHERE ParentId = ${lit(id)} ORDER BY StartDate ASC`);
+        const children = await query(`SELECT ${fields.base} FROM Campaign WHERE ParentId = ${lit(id)} ORDER BY StartDate ASC`);
         const ids = [id, ...children.records.map((child) => String(child.Id))];
         const inIds = ids.map(lit).join(', ');
         const [byStatus, responders, accounts] = await Promise.all([
@@ -369,6 +406,7 @@ export function salesforce(env: Env, deps: Deps): RealConnector {
             ...campaignRecord(row),
             about: row.Description ? clip(String(row.Description), 500) : undefined,
             brief,
+            ...(!fields.brief ? { unavailable: ['brief'] } : {}),
             channels: children.records.length ? children.records.map(campaignRecord) : undefined,
             members: Object.fromEntries(byStatus.records.map((entry) => [String(entry.status), Number(entry.members) || 0])),
             responders: responders.records.map((member) => compact({ campaign: member.Campaign?.Name, name: member.Contact?.Name ?? member.Lead?.Name, company: member.Contact?.Account?.Name ?? member.Lead?.Company, kind: member.Contact ? 'contact' : 'lead' })),
