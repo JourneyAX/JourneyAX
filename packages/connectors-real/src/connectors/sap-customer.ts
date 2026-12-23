@@ -3,6 +3,7 @@ import { SapODataClient,sapService } from './sap-odata';
 
 const text=(value:unknown,label:string,max:number)=>{if(typeof value!=='string'||!value.trim()||value.length>max||/[\x00-\x1f]/.test(value))throw new ToolError('invalid_arguments',`An explicit ${label} is required.`);return value;};
 const schema=(maxLength:number)=>({type:'string',minLength:1,maxLength});
+const identityFields=['BusinessPartner','BusinessPartnerCategory','SearchTerm2','to_Customer'];
 const partnerFields=['BusinessPartner','BusinessPartnerCategory','BusinessPartnerGrouping','CorrespondenceLanguage','FirstName','LastName','OrganizationBPName1','SearchTerm2','to_Customer'];
 const salesFields=['Customer','SalesOrganization','DistributionChannel','Division','Currency','CustomerPaymentTerms','CustomerAccountAssignmentGroup','ShippingCondition'];
 const same=(actual:Rec,expected:Rec)=>Object.entries(expected).every(([key,value])=>actual[key]===value);
@@ -24,7 +25,7 @@ export function sapCustomerTools(env:Env,client:SapODataClient):ToolSpec[]{
       async run(args){
         const predicates=[...(args.businessPartnerId?[{field:'BusinessPartner',value:text(args.businessPartnerId,'business partner ID',10)}]:[]),...(args.customerReference?[{field:'SearchTerm2',value:text(args.customerReference,'owned customer reference',20)}]:[])];
         if(!predicates.length)throw new ToolError('invalid_arguments','An exact SAP partner ID or owned customer reference is required.');
-        const found=await client.list(sapService(env,'CUSTOMER'),'A_BusinessPartner',{fields:partnerFields,predicates,expand:['to_Customer'],limit:2});
+        const found=await client.list(sapService(env,'CUSTOMER'),'A_BusinessPartner',{fields:identityFields,predicates,expand:['to_Customer'],limit:2});
         if(!found.records.length)throw new ToolError('not_found','No exact SAP customer reference exists.');
         if(found.more||found.records.length!==1)throw new ToolError('ambiguous','The SAP customer reference is not unique; no customer was selected.');
         return{record:record(found.records[0]),source:'sap-s4hana',sample:false};

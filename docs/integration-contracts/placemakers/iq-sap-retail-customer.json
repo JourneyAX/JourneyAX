@@ -1,0 +1,205 @@
+{
+  "keyExtensions": [
+    {
+      "thing": "Customer",
+      "key": {
+        "kind": "sap_bp_id",
+        "system": "sap-s4hana",
+        "evidence": "real_field",
+        "pattern": "^[A-Za-z0-9]{1,10}$",
+        "caseRule": "as_is",
+        "ready": true
+      }
+    },
+    {
+      "thing": "Customer",
+      "key": {
+        "kind": "sap_customer_id",
+        "system": "sap-s4hana",
+        "evidence": "real_field",
+        "pattern": "^[A-Za-z0-9]{1,10}$",
+        "caseRule": "as_is",
+        "ready": true
+      }
+    },
+    {
+      "thing": "Customer",
+      "key": {
+        "kind": "sap_customer_ref",
+        "system": "sap-s4hana",
+        "evidence": "real_field",
+        "pattern": "^[A-Za-z0-9_-]{1,20}$",
+        "caseRule": "as_is",
+        "ready": true
+      }
+    }
+  ],
+  "part": {
+    "partId": "erp-registered-customer",
+    "facts": [
+      {
+        "fact": "Customer.erpBusinessPartnerId",
+        "thing": "Customer",
+        "label": "ERP business partner ID",
+        "meaning": "ERP business partner ID verified through the native SAP business partner to Customer relationship for the registered customer.",
+        "type": "text",
+        "freshnessKind": "reference",
+        "allowStale": false
+      },
+      {
+        "fact": "Customer.erpCustomerId",
+        "thing": "Customer",
+        "label": "ERP sold-to customer ID",
+        "meaning": "ERP sold-to customer ID verified through the native SAP business partner to Customer relationship for the registered customer.",
+        "type": "text",
+        "freshnessKind": "reference",
+        "allowStale": false
+      },
+      {
+        "fact": "Customer.erpCustomerReference",
+        "thing": "Customer",
+        "label": "ERP owned customer reference",
+        "meaning": "ERP owned customer reference verified through the native SAP business partner to Customer relationship for the registered customer.",
+        "type": "text",
+        "freshnessKind": "reference",
+        "allowStale": false
+      }
+    ],
+    "bindings": [
+      {
+        "bindingId": "Customer.erpBusinessPartnerId@sap-s4hana.get_customer",
+        "target": {
+          "kind": "fact",
+          "fact": "Customer.erpBusinessPartnerId"
+        },
+        "system": "sap-s4hana",
+        "tool": "get_customer",
+        "args": {
+          "businessPartnerId": {
+            "from": "key",
+            "kind": "sap_bp_id"
+          },
+          "customerReference": {
+            "from": "key",
+            "kind": "sap_customer_ref"
+          }
+        },
+        "select": "record.businessPartnerId",
+        "identity": {
+          "keyKind": "sap_customer_id",
+          "select": "record.customerId"
+        },
+        "presence": "required",
+        "authority": "source_of_truth",
+        "freshnessKind": "reference",
+        "contract": {
+          "unit": "not_applicable",
+          "currency": "not_applicable",
+          "tax": "not_applicable",
+          "asOf": "retrieved",
+          "counts": "Exact registered ERP customer identity"
+        },
+        "selfTest": {
+          "fixtureId": "sap-owned-customer-identity"
+        }
+      },
+      {
+        "bindingId": "Customer.erpCustomerId@sap-s4hana.get_customer",
+        "target": {
+          "kind": "fact",
+          "fact": "Customer.erpCustomerId"
+        },
+        "system": "sap-s4hana",
+        "tool": "get_customer",
+        "args": {
+          "businessPartnerId": {
+            "from": "key",
+            "kind": "sap_bp_id"
+          },
+          "customerReference": {
+            "from": "key",
+            "kind": "sap_customer_ref"
+          }
+        },
+        "select": "record.customerId",
+        "identity": {
+          "keyKind": "sap_customer_id",
+          "select": "record.customerId"
+        },
+        "presence": "required",
+        "authority": "source_of_truth",
+        "freshnessKind": "reference",
+        "contract": {
+          "unit": "not_applicable",
+          "currency": "not_applicable",
+          "tax": "not_applicable",
+          "asOf": "retrieved",
+          "counts": "Exact registered ERP customer identity"
+        },
+        "selfTest": {
+          "fixtureId": "sap-owned-customer-identity"
+        }
+      },
+      {
+        "bindingId": "Customer.erpCustomerReference@sap-s4hana.get_customer",
+        "target": {
+          "kind": "fact",
+          "fact": "Customer.erpCustomerReference"
+        },
+        "system": "sap-s4hana",
+        "tool": "get_customer",
+        "args": {
+          "businessPartnerId": {
+            "from": "key",
+            "kind": "sap_bp_id"
+          },
+          "customerReference": {
+            "from": "key",
+            "kind": "sap_customer_ref"
+          }
+        },
+        "select": "record.customerReference",
+        "identity": {
+          "keyKind": "sap_customer_id",
+          "select": "record.customerId"
+        },
+        "presence": "required",
+        "authority": "source_of_truth",
+        "freshnessKind": "reference",
+        "contract": {
+          "unit": "not_applicable",
+          "currency": "not_applicable",
+          "tax": "not_applicable",
+          "asOf": "retrieved",
+          "counts": "Exact registered ERP customer identity"
+        },
+        "selfTest": {
+          "fixtureId": "sap-owned-customer-identity"
+        }
+      }
+    ],
+    "permissionRules": [
+      {
+        "ruleId": "staff-read-erp-retail-identity",
+        "mode": "see",
+        "target": {
+          "thing": "Customer",
+          "facts": [
+            "Customer.erpBusinessPartnerId",
+            "Customer.erpCustomerId",
+            "Customer.erpCustomerReference"
+          ]
+        },
+        "who": [
+          {
+            "audience": "staff",
+            "groups": [
+              "customer-service",
+              "administrators"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

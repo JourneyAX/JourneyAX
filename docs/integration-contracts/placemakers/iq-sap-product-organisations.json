@@ -1,0 +1,157 @@
+{
+  "partId": "erp-product-organisations",
+  "facts": [
+    {
+      "fact": "Product.erpPlantViews",
+      "thing": "Product",
+      "label": "ERP plant views",
+      "meaning": "Native SAP plant assignments for the registered material, with technical planning fields. An assignment alone does not establish available stock.",
+      "type": "list",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "Product.erpSalesViews",
+      "thing": "Product",
+      "label": "ERP sales-area views",
+      "meaning": "SAP sales organization and distribution channel assignments, delivery plant and technical sales settings. These do not establish prices or validated order readiness.",
+      "type": "list",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "Product.erpTaxClassifications",
+      "thing": "Product",
+      "label": "ERP material tax classifications",
+      "meaning": "Native material tax classifications by departure country and tax category. Tax treatment and rates must be determined by SAP for the actual transaction.",
+      "type": "list",
+      "freshnessKind": "reference",
+      "allowStale": false
+    }
+  ],
+  "bindings": [
+    {
+      "bindingId": "Product.erpPlantViews@sap-s4hana.get_product_organisations",
+      "target": {
+        "kind": "fact",
+        "fact": "Product.erpPlantViews"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_product_organisations",
+      "args": {
+        "productId": {
+          "from": "key",
+          "kind": "sap_material_id"
+        }
+      },
+      "select": "record.plants.records",
+      "identity": {
+        "keyKind": "sap_material_id",
+        "select": "record.productId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Native ERP organizational reference views only"
+      },
+      "selfTest": {
+        "fixtureId": "sap-product-organisations"
+      }
+    },
+    {
+      "bindingId": "Product.erpSalesViews@sap-s4hana.get_product_organisations",
+      "target": {
+        "kind": "fact",
+        "fact": "Product.erpSalesViews"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_product_organisations",
+      "args": {
+        "productId": {
+          "from": "key",
+          "kind": "sap_material_id"
+        }
+      },
+      "select": "record.salesAreas.records",
+      "identity": {
+        "keyKind": "sap_material_id",
+        "select": "record.productId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Native ERP organizational reference views only"
+      },
+      "selfTest": {
+        "fixtureId": "sap-product-organisations"
+      }
+    },
+    {
+      "bindingId": "Product.erpTaxClassifications@sap-s4hana.get_product_organisations",
+      "target": {
+        "kind": "fact",
+        "fact": "Product.erpTaxClassifications"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_product_organisations",
+      "args": {
+        "productId": {
+          "from": "key",
+          "kind": "sap_material_id"
+        }
+      },
+      "select": "record.taxes.records",
+      "identity": {
+        "keyKind": "sap_material_id",
+        "select": "record.productId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Native ERP organizational reference views only"
+      },
+      "selfTest": {
+        "fixtureId": "sap-product-organisations"
+      }
+    }
+  ],
+  "permissionRules": [
+    {
+      "ruleId": "staff-erp-product-organisations",
+      "mode": "see",
+      "target": {
+        "thing": "Product",
+        "facts": [
+          "Product.erpPlantViews",
+          "Product.erpSalesViews",
+          "Product.erpTaxClassifications"
+        ]
+      },
+      "who": [
+        {
+          "audience": "staff",
+          "groups": [
+            "customer-service",
+            "sales",
+            "administrators"
+          ]
+        }
+      ]
+    }
+  ]
+}

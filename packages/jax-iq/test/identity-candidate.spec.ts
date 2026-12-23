@@ -54,6 +54,29 @@ test('a missing or foreign source identity guard and duplicate business concepts
   assert.throws(() => buildIqIdentityCandidate(duplicate), /conflict/);
 });
 
+test('an ERP customer extension adds exact native keys without replacing the canonical Customer or granting shopper access', () => {
+  const input = fixture();
+  const base = buildIqIdentityCandidate(input);
+  const source = JSON.parse(readFileSync(resolve(__dirname, '../../../docs/integration-contracts/placemakers/iq-sap-material-reference.json'), 'utf8')).source;
+  base.connectors.connectors.push(source);
+  const extension = JSON.parse(readFileSync(resolve(__dirname, '../../../docs/integration-contracts/placemakers/iq-sap-retail-customer.json'), 'utf8'));
+  const args = { ontology: base.jaxOntology, connectors: base.connectors, customerPart: extension.part, keyExtensions: extension.keyExtensions, guards: [] };
+  const next = buildIqIdentityCandidate(args);
+  const before = base.jaxOntology.things.find(thing => thing.thing === 'Customer')!;
+  const after = next.jaxOntology.things.find(thing => thing.thing === 'Customer')!;
+  assert.deepEqual(after.key, before.key);
+  assert.deepEqual(after.defaultFacts, before.defaultFacts);
+  assert.deepEqual(after.keyKinds.slice(0, before.keyKinds.length), before.keyKinds);
+  assert.equal(after.keyKinds.length, before.keyKinds.length + 3);
+  assert.deepEqual(next.jaxOntology.customerAccess, base.jaxOntology.customerAccess);
+  assert.equal(connectorToolState(next.connectors, 'sap-s4hana', 'get_customer', { audience: 'staff', groups: ['customer-service'] }).state, 'allow');
+  assert.equal(connectorToolState(next.connectors, 'sap-s4hana', 'get_customer', { audience: 'shopper', groups: [] }).state, 'blocked');
+  assert.deepEqual(buildIqIdentityCandidate({ ...args, ontology: next.jaxOntology, connectors: next.connectors }), next);
+  const conflict = structuredClone(extension.keyExtensions);
+  conflict[0].key.caseRule = 'upper';
+  assert.throws(() => buildIqIdentityCandidate({ ...args, ontology: next.jaxOntology, connectors: next.connectors, keyExtensions: conflict }), /conflicts/);
+});
+
 test('retail Customer joins exactly two registered source identities and rejects a changed canonical receipt', async () => {
   const next = buildIqIdentityCandidate(fixture());
   const canonicalId = `jax_${'a'.repeat(64)}`;

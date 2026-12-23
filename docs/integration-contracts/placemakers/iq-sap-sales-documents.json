@@ -1,0 +1,1072 @@
+{
+  "partId": "erp-sales-document-relationships",
+  "things": [
+    {
+      "thing": "ErpSalesOrder",
+      "meaning": "An exact registered native ERP sales order. Commerce orders remain separate until their source references are verified.",
+      "aliases": [
+        "SAP order"
+      ],
+      "group": "ERP",
+      "status": "active",
+      "key": {
+        "canonical": "sap_sales_order_id",
+        "pattern": "^[0-9]{1,10}$"
+      },
+      "keyKinds": [
+        {
+          "kind": "sap_sales_order_id",
+          "system": "sap-s4hana",
+          "evidence": "real_field",
+          "caseRule": "as_is",
+          "ready": true,
+          "pattern": "^[0-9]{1,10}$"
+        }
+      ],
+      "labelFact": "ErpSalesOrder.orderNumber",
+      "searchFacts": [
+        "ErpSalesOrder.orderNumber"
+      ],
+      "defaultFacts": [
+        "ErpSalesOrder.orderNumber",
+        "ErpSalesOrder.customerReference",
+        "ErpSalesOrder.soldTo",
+        "ErpSalesOrder.currency",
+        "ErpSalesOrder.netAmount",
+        "ErpSalesOrder.processStatus",
+        "ErpSalesOrder.deliveryStatus"
+      ],
+      "expectedIn": [
+        "sap-s4hana"
+      ]
+    },
+    {
+      "thing": "ErpBillingDocument",
+      "meaning": "An exact registered native ERP billing document, including pro forma documents. Its type and posting status determine its meaning.",
+      "aliases": [
+        "SAP invoice"
+      ],
+      "group": "ERP",
+      "status": "active",
+      "key": {
+        "canonical": "sap_billing_doc_id",
+        "pattern": "^[0-9]{1,10}$"
+      },
+      "keyKinds": [
+        {
+          "kind": "sap_billing_doc_id",
+          "system": "sap-s4hana",
+          "evidence": "real_field",
+          "caseRule": "as_is",
+          "ready": true,
+          "pattern": "^[0-9]{1,10}$"
+        }
+      ],
+      "labelFact": "ErpBillingDocument.documentNumber",
+      "searchFacts": [
+        "ErpBillingDocument.documentNumber"
+      ],
+      "defaultFacts": [
+        "ErpBillingDocument.documentNumber",
+        "ErpBillingDocument.billingType",
+        "ErpBillingDocument.soldTo",
+        "ErpBillingDocument.currency",
+        "ErpBillingDocument.netAmount",
+        "ErpBillingDocument.taxAmount",
+        "ErpBillingDocument.grossAmount",
+        "ErpBillingDocument.accountingDocument",
+        "ErpBillingDocument.accountingTransferStatus",
+        "ErpBillingDocument.cancelled"
+      ],
+      "expectedIn": [
+        "sap-s4hana"
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "fact": "ErpSalesOrder.orderNumber",
+      "thing": "ErpSalesOrder",
+      "label": "SAP order number",
+      "meaning": "SAP order number returned by the exact SAP source document.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpSalesOrder.customerReference",
+      "thing": "ErpSalesOrder",
+      "label": "SAP sales reference",
+      "meaning": "SAP sales reference returned by the exact SAP source document.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpSalesOrder.soldTo",
+      "thing": "ErpSalesOrder",
+      "label": "SAP sold-to customer",
+      "meaning": "SAP sold-to customer returned by the exact SAP source document.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpSalesOrder.currency",
+      "thing": "ErpSalesOrder",
+      "label": "Currency",
+      "meaning": "Currency returned by the exact SAP source document.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpSalesOrder.netAmount",
+      "thing": "ErpSalesOrder",
+      "label": "Net sales amount",
+      "meaning": "Net sales amount returned by the exact SAP source document.",
+      "type": "money",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpSalesOrder.processStatus",
+      "thing": "ErpSalesOrder",
+      "label": "Native processing status",
+      "meaning": "Native processing status returned by the exact SAP source document.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpSalesOrder.deliveryStatus",
+      "thing": "ErpSalesOrder",
+      "label": "Native delivery status",
+      "meaning": "Native delivery status returned by the exact SAP source document.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpBillingDocument.documentNumber",
+      "thing": "ErpBillingDocument",
+      "label": "SAP billing document number",
+      "meaning": "SAP billing document number returned by the exact SAP source document.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpBillingDocument.billingType",
+      "thing": "ErpBillingDocument",
+      "label": "SAP billing type",
+      "meaning": "SAP billing type returned by the exact SAP source document. F5 is a pro forma for an order.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpBillingDocument.soldTo",
+      "thing": "ErpBillingDocument",
+      "label": "SAP sold-to customer",
+      "meaning": "SAP sold-to customer returned by the exact SAP source document.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpBillingDocument.currency",
+      "thing": "ErpBillingDocument",
+      "label": "Currency",
+      "meaning": "Currency returned by the exact SAP source document.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpBillingDocument.netAmount",
+      "thing": "ErpBillingDocument",
+      "label": "Net billing amount",
+      "meaning": "Net billing amount returned by the exact SAP source document.",
+      "type": "money",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpBillingDocument.taxAmount",
+      "thing": "ErpBillingDocument",
+      "label": "Billing tax amount",
+      "meaning": "Billing tax amount returned by the exact SAP source document.",
+      "type": "money",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpBillingDocument.grossAmount",
+      "thing": "ErpBillingDocument",
+      "label": "Gross billing amount",
+      "meaning": "Gross billing amount returned by the exact SAP source document.",
+      "type": "money",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpBillingDocument.accountingDocument",
+      "thing": "ErpBillingDocument",
+      "label": "Native accounting document",
+      "meaning": "Native accounting document returned by the exact SAP source document.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpBillingDocument.accountingTransferStatus",
+      "thing": "ErpBillingDocument",
+      "label": "Native accounting transfer status",
+      "meaning": "Native accounting transfer status returned by the exact SAP source document. Source code only, not evidence of payment.",
+      "type": "text",
+      "freshnessKind": "reference",
+      "allowStale": false
+    },
+    {
+      "fact": "ErpBillingDocument.cancelled",
+      "thing": "ErpBillingDocument",
+      "label": "Cancelled flag",
+      "meaning": "Cancelled flag returned by the exact SAP source document.",
+      "type": "boolean",
+      "freshnessKind": "reference",
+      "allowStale": false
+    }
+  ],
+  "links": [
+    {
+      "link": "Customer.erpOrders",
+      "from": "Customer",
+      "to": "ErpSalesOrder",
+      "meaning": "Orders for the exact mapped SAP sold-to customer.",
+      "cardinality": "1:n"
+    },
+    {
+      "link": "ErpSalesOrder.billingDocuments",
+      "from": "ErpSalesOrder",
+      "to": "ErpBillingDocument",
+      "meaning": "Native billing items whose sales document matches the ERP order.",
+      "cardinality": "1:n"
+    },
+    {
+      "link": "ErpSalesOrder.products",
+      "from": "ErpSalesOrder",
+      "to": "Product",
+      "meaning": "Catalogue products referenced by exact native sales-order lines.",
+      "cardinality": "n:n"
+    },
+    {
+      "link": "ErpBillingDocument.products",
+      "from": "ErpBillingDocument",
+      "to": "Product",
+      "meaning": "Catalogue products referenced by exact native billing-document lines.",
+      "cardinality": "n:n"
+    }
+  ],
+  "bindings": [
+    {
+      "bindingId": "ErpSalesOrder.orderNumber@sap-s4hana.get_order",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpSalesOrder.orderNumber"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_order",
+      "args": {
+        "orderId": {
+          "from": "key",
+          "kind": "sap_sales_order_id"
+        }
+      },
+      "select": "record.orderNumber",
+      "identity": {
+        "keyKind": "sap_sales_order_id",
+        "select": "record.orderId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpSalesOrder.customerReference@sap-s4hana.get_order",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpSalesOrder.customerReference"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_order",
+      "args": {
+        "orderId": {
+          "from": "key",
+          "kind": "sap_sales_order_id"
+        }
+      },
+      "select": "record.customerReference",
+      "identity": {
+        "keyKind": "sap_sales_order_id",
+        "select": "record.orderId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpSalesOrder.soldTo@sap-s4hana.get_order",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpSalesOrder.soldTo"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_order",
+      "args": {
+        "orderId": {
+          "from": "key",
+          "kind": "sap_sales_order_id"
+        }
+      },
+      "select": "record.customerId",
+      "identity": {
+        "keyKind": "sap_sales_order_id",
+        "select": "record.orderId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpSalesOrder.currency@sap-s4hana.get_order",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpSalesOrder.currency"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_order",
+      "args": {
+        "orderId": {
+          "from": "key",
+          "kind": "sap_sales_order_id"
+        }
+      },
+      "select": "record.currency",
+      "identity": {
+        "keyKind": "sap_sales_order_id",
+        "select": "record.orderId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpSalesOrder.netAmount@sap-s4hana.get_order",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpSalesOrder.netAmount"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_order",
+      "args": {
+        "orderId": {
+          "from": "key",
+          "kind": "sap_sales_order_id"
+        }
+      },
+      "select": "record.netAmountValue",
+      "identity": {
+        "keyKind": "sap_sales_order_id",
+        "select": "record.orderId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "currency",
+        "currency": "from_record",
+        "tax": "excludes_tax",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "currencyFrom": "record.currency",
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpSalesOrder.processStatus@sap-s4hana.get_order",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpSalesOrder.processStatus"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_order",
+      "args": {
+        "orderId": {
+          "from": "key",
+          "kind": "sap_sales_order_id"
+        }
+      },
+      "select": "record.processStatus",
+      "identity": {
+        "keyKind": "sap_sales_order_id",
+        "select": "record.orderId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpSalesOrder.deliveryStatus@sap-s4hana.get_order",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpSalesOrder.deliveryStatus"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_order",
+      "args": {
+        "orderId": {
+          "from": "key",
+          "kind": "sap_sales_order_id"
+        }
+      },
+      "select": "record.deliveryStatus",
+      "identity": {
+        "keyKind": "sap_sales_order_id",
+        "select": "record.orderId"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpBillingDocument.documentNumber@sap-s4hana.get_billing_document",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpBillingDocument.documentNumber"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_billing_document",
+      "args": {
+        "billingDocumentId": {
+          "from": "key",
+          "kind": "sap_billing_doc_id"
+        }
+      },
+      "select": "record.BillingDocument",
+      "identity": {
+        "keyKind": "sap_billing_doc_id",
+        "select": "record.BillingDocument"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpBillingDocument.billingType@sap-s4hana.get_billing_document",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpBillingDocument.billingType"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_billing_document",
+      "args": {
+        "billingDocumentId": {
+          "from": "key",
+          "kind": "sap_billing_doc_id"
+        }
+      },
+      "select": "record.BillingDocumentType",
+      "identity": {
+        "keyKind": "sap_billing_doc_id",
+        "select": "record.BillingDocument"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpBillingDocument.soldTo@sap-s4hana.get_billing_document",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpBillingDocument.soldTo"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_billing_document",
+      "args": {
+        "billingDocumentId": {
+          "from": "key",
+          "kind": "sap_billing_doc_id"
+        }
+      },
+      "select": "record.SoldToParty",
+      "identity": {
+        "keyKind": "sap_billing_doc_id",
+        "select": "record.BillingDocument"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpBillingDocument.currency@sap-s4hana.get_billing_document",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpBillingDocument.currency"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_billing_document",
+      "args": {
+        "billingDocumentId": {
+          "from": "key",
+          "kind": "sap_billing_doc_id"
+        }
+      },
+      "select": "record.TransactionCurrency",
+      "identity": {
+        "keyKind": "sap_billing_doc_id",
+        "select": "record.BillingDocument"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpBillingDocument.netAmount@sap-s4hana.get_billing_document",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpBillingDocument.netAmount"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_billing_document",
+      "args": {
+        "billingDocumentId": {
+          "from": "key",
+          "kind": "sap_billing_doc_id"
+        }
+      },
+      "select": "record.netAmountValue",
+      "identity": {
+        "keyKind": "sap_billing_doc_id",
+        "select": "record.BillingDocument"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "currency",
+        "currency": "from_record",
+        "tax": "excludes_tax",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "currencyFrom": "record.TransactionCurrency",
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpBillingDocument.taxAmount@sap-s4hana.get_billing_document",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpBillingDocument.taxAmount"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_billing_document",
+      "args": {
+        "billingDocumentId": {
+          "from": "key",
+          "kind": "sap_billing_doc_id"
+        }
+      },
+      "select": "record.taxAmountValue",
+      "identity": {
+        "keyKind": "sap_billing_doc_id",
+        "select": "record.BillingDocument"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "currency",
+        "currency": "from_record",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "currencyFrom": "record.TransactionCurrency",
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpBillingDocument.grossAmount@sap-s4hana.get_billing_document",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpBillingDocument.grossAmount"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_billing_document",
+      "args": {
+        "billingDocumentId": {
+          "from": "key",
+          "kind": "sap_billing_doc_id"
+        }
+      },
+      "select": "record.grossAmountValue",
+      "identity": {
+        "keyKind": "sap_billing_doc_id",
+        "select": "record.BillingDocument"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "currency",
+        "currency": "from_record",
+        "tax": "includes_tax",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "currencyFrom": "record.TransactionCurrency",
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpBillingDocument.accountingDocument@sap-s4hana.get_billing_document",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpBillingDocument.accountingDocument"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_billing_document",
+      "args": {
+        "billingDocumentId": {
+          "from": "key",
+          "kind": "sap_billing_doc_id"
+        }
+      },
+      "select": "record.AccountingDocument",
+      "identity": {
+        "keyKind": "sap_billing_doc_id",
+        "select": "record.BillingDocument"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpBillingDocument.accountingTransferStatus@sap-s4hana.get_billing_document",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpBillingDocument.accountingTransferStatus"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_billing_document",
+      "args": {
+        "billingDocumentId": {
+          "from": "key",
+          "kind": "sap_billing_doc_id"
+        }
+      },
+      "select": "record.AccountingTransferStatus",
+      "identity": {
+        "keyKind": "sap_billing_doc_id",
+        "select": "record.BillingDocument"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpBillingDocument.cancelled@sap-s4hana.get_billing_document",
+      "target": {
+        "kind": "fact",
+        "fact": "ErpBillingDocument.cancelled"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_billing_document",
+      "args": {
+        "billingDocumentId": {
+          "from": "key",
+          "kind": "sap_billing_doc_id"
+        }
+      },
+      "select": "record.BillingDocumentIsCancelled",
+      "identity": {
+        "keyKind": "sap_billing_doc_id",
+        "select": "record.BillingDocument"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "Customer.erpOrders@sap-s4hana.find_orders",
+      "target": {
+        "kind": "link",
+        "link": "Customer.erpOrders"
+      },
+      "system": "sap-s4hana",
+      "tool": "find_orders",
+      "args": {
+        "customerId": {
+          "from": "key",
+          "kind": "sap_customer_id"
+        }
+      },
+      "select": "records",
+      "rows": {
+        "path": "records",
+        "keyField": "orderId",
+        "keyKind": "sap_sales_order_id"
+      },
+      "page": {
+        "morePath": "more"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpSalesOrder.billingDocuments@sap-s4hana.get_order_billing_references",
+      "target": {
+        "kind": "link",
+        "link": "ErpSalesOrder.billingDocuments"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_order_billing_references",
+      "args": {
+        "orderId": {
+          "from": "key",
+          "kind": "sap_sales_order_id"
+        }
+      },
+      "select": "records",
+      "identity": {
+        "keyKind": "sap_sales_order_id",
+        "select": "orderId"
+      },
+      "rows": {
+        "path": "records",
+        "keyField": "billingDocumentId",
+        "keyKind": "sap_billing_doc_id"
+      },
+      "page": {
+        "morePath": "more"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native ERP document"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpSalesOrder.products@sap-s4hana.get_order_items",
+      "target": {
+        "kind": "link",
+        "link": "ErpSalesOrder.products"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_order_items",
+      "args": {
+        "orderId": {
+          "from": "key",
+          "kind": "sap_sales_order_id"
+        }
+      },
+      "select": "records",
+      "identity": {
+        "keyKind": "sap_sales_order_id",
+        "select": "orderId"
+      },
+      "rows": {
+        "path": "records",
+        "keyField": "productId",
+        "keyKind": "sap_material_id"
+      },
+      "page": {
+        "morePath": "more"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native document material reference"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    },
+    {
+      "bindingId": "ErpBillingDocument.products@sap-s4hana.get_billing_document_items",
+      "target": {
+        "kind": "link",
+        "link": "ErpBillingDocument.products"
+      },
+      "system": "sap-s4hana",
+      "tool": "get_billing_document_items",
+      "args": {
+        "billingDocumentId": {
+          "from": "key",
+          "kind": "sap_billing_doc_id"
+        }
+      },
+      "select": "records",
+      "identity": {
+        "keyKind": "sap_billing_doc_id",
+        "select": "billingDocumentId"
+      },
+      "rows": {
+        "path": "records",
+        "keyField": "Material",
+        "keyKind": "sap_material_id"
+      },
+      "page": {
+        "morePath": "more"
+      },
+      "presence": "required",
+      "authority": "source_of_truth",
+      "freshnessKind": "reference",
+      "contract": {
+        "unit": "not_applicable",
+        "currency": "not_applicable",
+        "tax": "not_applicable",
+        "asOf": "retrieved",
+        "counts": "Exact native document material reference"
+      },
+      "selfTest": {
+        "fixtureId": "sap-owned-sales-document"
+      }
+    }
+  ],
+  "permissionRules": [
+    {
+      "ruleId": "staff-read-erpsalesorder",
+      "mode": "see",
+      "target": {
+        "thing": "ErpSalesOrder",
+        "facts": [
+          "ErpSalesOrder.orderNumber",
+          "ErpSalesOrder.customerReference",
+          "ErpSalesOrder.soldTo",
+          "ErpSalesOrder.currency",
+          "ErpSalesOrder.netAmount",
+          "ErpSalesOrder.processStatus",
+          "ErpSalesOrder.deliveryStatus"
+        ]
+      },
+      "who": [
+        {
+          "audience": "staff",
+          "groups": [
+            "administrators",
+            "customer-service"
+          ]
+        }
+      ]
+    },
+    {
+      "ruleId": "staff-read-erpbillingdocument",
+      "mode": "see",
+      "target": {
+        "thing": "ErpBillingDocument",
+        "facts": [
+          "ErpBillingDocument.documentNumber",
+          "ErpBillingDocument.billingType",
+          "ErpBillingDocument.soldTo",
+          "ErpBillingDocument.currency",
+          "ErpBillingDocument.netAmount",
+          "ErpBillingDocument.taxAmount",
+          "ErpBillingDocument.grossAmount",
+          "ErpBillingDocument.accountingDocument",
+          "ErpBillingDocument.accountingTransferStatus",
+          "ErpBillingDocument.cancelled"
+        ]
+      },
+      "who": [
+        {
+          "audience": "staff",
+          "groups": [
+            "administrators",
+            "customer-service"
+          ]
+        }
+      ]
+    },
+    {
+      "ruleId": "staff-read-erp-order-customer",
+      "mode": "see",
+      "target": {
+        "thing": "Customer",
+        "facts": [
+          "Customer.erpCustomerId"
+        ]
+      },
+      "who": [
+        {
+          "audience": "staff",
+          "groups": [
+            "administrators",
+            "customer-service"
+          ]
+        }
+      ]
+    }
+  ]
+}

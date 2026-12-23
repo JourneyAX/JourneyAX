@@ -5,6 +5,7 @@ const SYSTEM = 'SAP S/4HANA';
 const SERVICE = /^(?:\/sap\/opu\/odata\/sap\/[A-Za-z0-9_]+(?:;v=\d{1,4})?|\/sap\/opu\/odata4\/sap\/[A-Za-z0-9_]+\/srvd_a2x\/sap\/[A-Za-z0-9_]+\/\d{4})\/?$/;
 const isV4=(service:string)=>service.startsWith('/sap/opu/odata4/');
 const ENTITY = /^[A-Za-z][A-Za-z0-9_]*$/;
+const PRO_FORMA_ACTION = 'BillingDocument/SAP__self.CreateFromSDDocument';
 
 /** Configuration supplies the API origin/service. Tools supply typed predicates,
  * never arbitrary URLs, OData expressions, navigation paths or next-page links. */
@@ -18,7 +19,8 @@ export class SapODataClient {
     return url.origin;
   }
   private async request(method: string, service: string, entity: string, options: { query?: Rec; body?: unknown; headers?: Record<string, string>;keys?:Record<string,string> } = {}) {
-    if (!SERVICE.test(service) || entity !== '$metadata' && !ENTITY.test(entity)) throw new ToolError('invalid_arguments', 'Unsupported SAP service or entity.');
+    const billingAction = method === 'POST' && isV4(service) && entity === PRO_FORMA_ACTION && !options.keys;
+    if (!SERVICE.test(service) || entity !== '$metadata' && !ENTITY.test(entity) && !billingAction) throw new ToolError('invalid_arguments', 'Unsupported SAP service or entity.');
     const {keys,...requestOptions}=options;
     if(keys&&(!Object.keys(keys).length||Object.entries(keys).some(([field,value])=>!ENTITY.test(field)||typeof value!=='string'||!value.trim()||value.length>200||/[\x00-\x1f]/.test(value))))throw new ToolError('invalid_arguments','Invalid exact SAP record key.');
     const entityPath=keys?`${entity}(${Object.entries(keys).map(([field,value])=>`${field}='${encodeURIComponent(value.replace(/'/g,"''"))}'`).join(',')})`:entity;
@@ -54,6 +56,55 @@ export class SapODataClient {
     return { records: records.map((row: Rec) => Object.fromEntries(options.fields.filter(field => row[field] !== undefined).map(field => [field, row[field]]))), more: Boolean(isV4(service)?answer.json['@odata.nextLink']:answer.json.d.__next) };
   }
   async create(service: string, entity: string, body: Rec): Promise<Rec> {
+    return (await this.post(service, entity, body)).record;
+  }
+  /** F5 is the SAP order-related pro forma type. The posting switch and
+   * billing type are fixed API safety parameters, never model inputs. */
+  async createOrderProForma(orderId: string, salesOrganization: string, destinationCountry: string): Promise<Rec> {
+    const service = sapService(this.env, 'BILLING_V4');
+    if (!isV4(service) || !/^[0-9]{1,10}$/.test(orderId) || !/^[A-Z0-9]{4}$/.test(salesOrganization) || !/^[A-Z]{2,3}$/.test(destinationCountry)) {
+      throw new ToolError('invalid_arguments', 'An exact SAP order, sales organization and destination country are required.');
+    }
+    return (await this.post(service, PRO_FORMA_ACTION, {
+      _Control: { DefaultBillingDocumentType: 'F5', AutomPostingToAcctgIsDisabled: true },
+      _Reference: [{ SDDocument: orderId, SDDocumentCategory: 'C', BillingDocumentType: 'F5', DestinationCountry: destinationCountry, SalesOrganization: salesOrganization }],
+    })).record;
+  }
+  /** SAP_COM_0109 includes the non-persisting V2 sales order simulation. HTTP
+   * success alone is insufficient: SAP reports pricing failures in sap-message. */
+  async simulateSalesOrder(body: Rec): Promise<Rec> {
+    const { record, message } = await this.post('/sap/opu/odata/sap/API_SALES_ORDER_SIMULATION_SRV', 'A_SalesOrderSimulation', body);
+    if (message) {
+      let parsed: Rec;
+      try { parsed = JSON.parse(message); } catch {
+        throw new ToolError('receipt_unavailable', 'SAP returned unreadable simulation diagnostics.');
+      }
+      if (parsed?.details !== undefined && !Array.isArray(parsed.details)) {
+        throw new ToolError('receipt_unavailable', 'SAP returned invalid simulation details.');
+      }
+      const diagnostics = [parsed, ...(Array.isArray(parsed?.details) ? parsed.details : [])];
+      // SAP wraps its mandatory simulation-only warning (098) in 033.
+      // Treat only that exact pair as informational. Incompletion (009),
+      // missing conditions, or any additional blocking diagnosis still fail.
+      const simulationOnly = parsed?.code === 'SLS_LORD/033' && String(parsed.severity).toLowerCase() === 'warning' &&
+        diagnostics.slice(1).some(row => row?.code === 'SLS_LORD/098' && String(row?.severity).toLowerCase() === 'warning');
+      const blockingCodes: string[] = [];
+      for (const row of diagnostics) {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) {
+          throw new ToolError('receipt_unavailable', 'SAP returned invalid simulation diagnostics.');
+        }
+        const severity = String(row.severity ?? '').toLowerCase();
+        if (severity === 'success' || severity === 'info' || (severity === 'warning' && row.code === 'SLS_LORD/098') || (row === parsed && simulationOnly)) continue;
+        const code = typeof row.code === 'string' && /^[A-Za-z0-9_/]{1,60}$/.test(row.code) ? row.code : 'unknown';
+        blockingCodes.push(code);
+      }
+      if (blockingCodes.length) {
+        throw new ToolError('rejected', `SAP sales order simulation reported blocking diagnostics (${[...new Set(blockingCodes)].slice(0, 10).join(', ')}).`);
+      }
+    }
+    return record;
+  }
+  private async post(service: string, entity: string, body: Rec): Promise<{ record: Rec; message?: string }> {
     // A fresh CSRF session is tied to this exact API origin/service. It is not a
     // browser cookie, is never returned to the model and is not persisted.
     const session = await this.request('GET', service, '$metadata', { headers: { accept: 'application/xml', 'x-csrf-token': 'Fetch' } });
@@ -63,7 +114,7 @@ export class SapODataClient {
     const answer = await this.request('POST', service, entity, { body, headers: { 'x-csrf-token': token, cookie } });
     const row = isV4(service)?answer.json:answer.json?.d;
     if (!row || typeof row !== 'object' || Array.isArray(row)) throw new ToolError('receipt_unavailable', 'SAP did not return a created-record receipt. Reconcile before retrying.');
-    return row;
+    return { record: row, message: answer.headers?.['sap-message'] };
   }
   async get(service:string,entity:string,keys:Record<string,string>,fields:string[]):Promise<{record:Rec;etag?:string}>{
     if(!fields.length||fields.some(field=>!ENTITY.test(field)))throw new ToolError('invalid_arguments','Invalid exact SAP record fields.');
