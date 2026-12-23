@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Save, RotateCcw } from "lucide-react";
 import { projectApi, type Project } from "../../lib/api";
 import { CatalogMappingForm } from "./CatalogMappingForm";

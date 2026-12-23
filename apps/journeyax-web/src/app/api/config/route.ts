@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   if (!['dev', 'test', 'staging', 'production'].includes(environment) || environment !== 'production' && !process.env.INTERNAL_API_KEY) return Response.json({ error: 'ConfigurationUnavailable' }, { status: 503 });
   try {
     // PUBLISHED config, not the live draft (FR-CONFIG-002) — back-office edits reach
-    // customers only after Publish. Server falls back to draft pre-first-publish.
+    // customers only after Publish.
     const res = await fetch(`${PROJECT_API}/api/v1/projects/${encodeURIComponent(PROJECT_ID)}/published${environment === 'production' ? '' : `?environmentId=${environment}`}`, {
       headers: { 'X-Tenant-ID': PROJECT_ID, ...(environment !== 'production' ? { 'X-Internal-Key': process.env.INTERNAL_API_KEY! } : {}) },
       cache: 'no-store',
@@ -27,9 +27,10 @@ export async function GET(req: Request) {
       if (res.status === 404 || res.status === 403) {
         return json({ error: 'ProjectNotFound', message: 'This project is currently disabled or does not exist.' });
       }
-      return await handleConfigFailure(PROJECT_ID);
+      return handleConfigFailure(PROJECT_ID);
     }
     const p: any = await res.json();
+    if (p?.published === false) return handleConfigFailure(PROJECT_ID);
     // With a brand overlay on (BRAND_OVERLAY) the config is shown under that brand; with it off the config is returned as it is.
     const overlay = overlayFromEnv();
     const shown = (config: Record<string, any>) => (overlay ? applyBrandOverlay(config, overlay) : config);
@@ -92,24 +93,10 @@ export async function GET(req: Request) {
       // Hand-offs to the tenant's own tools (custom print, configurator): the
       // product-detail card shows the button when a product matches a rule.
       handoffs: Array.isArray(p?.handoffs) ? p.handoffs.filter((h: any) => h && h.label && h.url && h.match).map((h: any) => ({ match: h.match, label: String(h.label), url: String(h.url), note: h.note ? String(h.note) : undefined })) : [],
-      // Sample-customer demo: only the PUBLIC profile list reaches the browser
-      // (name, country, role, scenario, suggested asks). Orders, offers and
-      // inventory stay server-side and are read through the agent's tools,
-      // bound to the profile the customer picks — never sent wholesale.
-      demoCustomers: p?.demoCustomers?.enabled && Array.isArray(p.demoCustomers.profiles) ? {
-        label: typeof p.demoCustomers.label === 'string' ? p.demoCustomers.label : 'Explore a sample customer',
-        disclaimer: typeof p.demoCustomers.disclaimer === 'string' ? p.demoCustomers.disclaimer : 'Demo data — all customers, orders, prices and stock are fictional.',
-        profiles: p.demoCustomers.profiles.filter((x: any) => x && x.id && x.name).map((x: any) => ({
-          id: String(x.id), name: String(x.name), role: String(x.role || 'customer'),
-          country: x.country ? String(x.country) : null, scenario: x.scenario ? String(x.scenario) : null,
-          summary: x.summary ? String(x.summary) : null,
-          tryAsking: Array.isArray(x.tryAsking) ? x.tryAsking.map(String) : [],
-        })),
-      } : null,
     }));
   } catch {
     if (environment !== 'production') return Response.json({ error: 'ConfigurationUnavailable' }, { status: 503 });
-    return await handleConfigFailure(PROJECT_ID);
+    return handleConfigFailure(PROJECT_ID);
   }
 }
 

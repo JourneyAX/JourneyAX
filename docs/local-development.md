@@ -1,6 +1,6 @@
 # Local development
 
-From the repository root on `JourneyAX-Dev-V5`:
+From the repository root on `JourneyAX-Dev-V7`:
 
 ```sh
 npm run dev
@@ -18,11 +18,11 @@ On another machine, obtain these settings through the team's secret-sharing proc
 
 The current private configuration keeps the already verified backend ports (gateway 3110, runtime 3112, commerce 3104, sources 4120, auth 8180, projects 8182, products 8183, IQ 8188), with organizations 8195 and analytics 8186. These are local routing settings, not separate applications.
 
-## V5 verification tools
+## Verification tools
 
-The IQ identity contract test imports `scripts/integrations/iq-identity-candidate.ts`. It builds a candidate in memory. The `scripts/fixtures` ERP tools support a synthetic test dataset. Review the fixture plan with `npx tsx scripts/fixtures/seed-demo-erp.ts --input demo-data/v5/erp/placemakers.json`.
+The IQ identity contract test imports `scripts/integrations/iq-identity-candidate.ts`. It builds a candidate in memory. Standalone synthetic connector and ERP servers were retired in V7. Existing real SAP integration supplies ERP reads; unavailable data remains unavailable. Isolated connector contract fixtures remain under `tests/fixtures/connector-contracts`.
 
-Root startup replaces the old `scripts/v5` launcher. The relocation manifest at `docs/evidence/v5/root-dev-helper-relocation.json` maps the 51 local helpers to their new locations. The remaining 48 are local operator tools, diagnostic scripts, or evidence tooling. Application code lives in `apps/` and `packages/`.
+Root startup replaces the old `scripts/v5` launcher. The relocation manifest at `docs/evidence/v5/root-dev-helper-relocation.json` maps the 51 local helpers to their new locations. V7 retires the previous release-specific publication scripts and sample vendor loaders. Publish through Studio and the canonical service. Application code lives in `apps/` and `packages/`.
 
 ## Business Pack sources
 

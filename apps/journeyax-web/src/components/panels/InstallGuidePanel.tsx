@@ -31,9 +31,6 @@ export default function InstallGuidePanel() {
             ))}
             {!g.guides?.length && <p style={{ color: 'var(--text-muted)' }}>No official install document was found for this product.</p>}
           </div>
-          <p style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 14 }}>
-            Guidance is based on Caroma's official documents. For plumbing-connected work, a licensed plumber is recommended.
-          </p>
         </div>
       </div>
       <div className="clarify-panel__footer">

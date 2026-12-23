@@ -7,8 +7,8 @@ import { ConnectorsSchema, validateBusinessPack } from '@journeyax/business-pack
 import { ModelGateway, type AgentExecutionRequest } from '../src/kernel/model.gateway';
 import { AgentTurnLoop } from '../src/agent/agent-loop';
 import { CapabilityGateway } from '../src/kernel/capability.gateway';
-import { SampleConnectorServer } from '../../../packages/connectors-sample/src/server';
-import { loadConnectors } from '../../../packages/connectors-sample/src/loader';
+import { SampleConnectorServer } from '../../../tests/fixtures/connector-contracts/src/server';
+import { loadConnectors } from '../../../tests/fixtures/connector-contracts/src/loader';
 import { ApprovalService } from '../src/kernel/approval.service';
 import { ApprovalStore } from '../src/approval/approval.store';
 import { connectorPack, workspace } from './helpers/connector-pack';
@@ -23,7 +23,7 @@ delete process.env.MONGODB_URI;
 const TENANT = 'placemakers';
 const ENVIRONMENT = 'production';
 const KEY = 'e2e-sample-key-9d41c7e0b2a64f1f';
-const DRAFT = JSON.parse(readFileSync(path.resolve(__dirname, '../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const DRAFT = JSON.parse(readFileSync(path.resolve(__dirname, '../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 /**
  * The registry these tests exercise is a frozen copy of the one the sample setup had (every system backed by the sample server, all staff,
  * reads allowed and writes asking first). These tests are about the connector machinery: loading tools on request, the dispatcher's policy

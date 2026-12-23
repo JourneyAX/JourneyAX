@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 
 export function ArtifactPolicyToggle({ required, disabled, onChange }: { required: boolean; disabled?: boolean; onChange: (next: boolean) => void }) {
   return (

@@ -19,7 +19,7 @@ import { countChanges, rulesToSend, type RuleEdit } from '../ruleGrid';
 let passed = 0;
 const check = (name: string, fn: () => void) => { fn(); passed++; console.log(`  ✓ ${name}`); };
 
-const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const pack = { packVersion: '1.3.40', agents: draft.agents, extensions: { ...draft.extensions, skills: draft.skills } };
 const TEAMS = ['Customer Service', 'Sales', 'Branch'].map((name) => ({ id: name.toLowerCase().replace(/\s+/g, '-'), name }));
 const status = { salesforce: { checked: true as const, connected: true, missing: [] }, commercetools: { checked: true as const, connected: false, missing: ['CT_CLIENT_ID'] } };

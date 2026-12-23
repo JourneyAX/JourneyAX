@@ -11,7 +11,7 @@ import {
 } from '../src/keys';
 import type { KeyKindRule, KeyRepository, KeyRow, KeyScope, ResolveDeps, ResolveResult, ResolveSystemAnswer } from '../src/keys';
 import { nameWords, normaliseName } from '../src/keys/normalise';
-import { SampleConnectorServer } from '../../connectors-sample/src/server';
+import { SampleConnectorServer } from '../../../tests/fixtures/connector-contracts/src/server';
 
 /**
  * Who is "the one"? A name only finds candidates. The resolver says `one` for a key whose row is matched, or for a name when every system
@@ -30,8 +30,8 @@ const mapping = parseKeyMapping(JSON.parse(readFileSync(path.join(WORKTREE, 'doc
 const kinds = keyKindRulesOf(mapping);
 const BOTH = ['ace-erp', 'salesforce'];
 
-const erpAccounts: Array<{ accountId: string; name: string }> = JSON.parse(readFileSync(path.join(WORKTREE, 'packages/connectors-sample/connectors/ace-erp/seed.json'), 'utf8')).collections.account_balances;
-const salesforceAccounts: Array<{ accountId: string; name: string }> = JSON.parse(readFileSync(path.join(WORKTREE, 'packages/connectors-sample/connectors/salesforce/seed.json'), 'utf8')).collections.accounts;
+const erpAccounts: Array<{ accountId: string; name: string }> = JSON.parse(readFileSync(path.join(WORKTREE, 'tests/fixtures/connector-contracts/connectors/ace-erp/seed.json'), 'utf8')).collections.account_balances;
+const salesforceAccounts: Array<{ accountId: string; name: string }> = JSON.parse(readFileSync(path.join(WORKTREE, 'tests/fixtures/connector-contracts/connectors/salesforce/seed.json'), 'utf8')).collections.accounts;
 const nameOf = (accountId: string) => erpAccounts.find((account) => account.accountId === accountId)!.name;
 /** TEST FIXTURE ONLY: a made-up 15-character Salesforce id for a sample account (the sample Salesforce uses the account number as its id). */
 const sfId = (accountId: string) => `001TEST0000${accountId.slice(-4)}`;

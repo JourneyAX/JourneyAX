@@ -7,7 +7,7 @@
  * gain one for a single trend line. Matches the dark/yellow theme and the
  * plain-<div>-bars style already used for the funnel/intent panels.
  */
-import React, { useState } from "react";
+import { useState } from "react";
 
 export interface LinePoint {
   /** X-axis label, e.g. an ISO date "2026-08-24" or a short day label. */

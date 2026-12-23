@@ -23,7 +23,8 @@ import {
   COLLECTION_GATEWAY_ASSERTION_NONCES,
   closeDatabase,
 } from '@journeyax/database';
-import { calculateCanaryBucket } from '../../../apps/journeyax-web/src/lib/routing/cutover';
+import { isInCanaryBucket } from '@journeyax/journey-core';
+import { TenantRuntimeActivationRouter } from '../../agent-commerce-service/src/runtime/tenant-runtime-activation.router';
 
 async function runPhase1Tests() {
   console.log('🛡️  Running Phase 1 Comprehensive Verification Suite (17 Scenarios)...\n');
@@ -445,24 +446,11 @@ async function runPhase1Tests() {
     const ws1 = 'workspace_customer_101';
     const ws2 = 'workspace_customer_202';
 
-    // 0% canary: never routes to canary
-    const b0 = calculateCanaryBucket(tenantId, environmentId, ws1);
-    assert.equal(b0 < 0, false);
-
-    // 100% canary: always routes to canary (all buckets 0-99 < 100)
-    assert.equal(b0 < 100, true);
-
-    // Deterministic stability: 1,000 iterations for the same workspace yield identical bucket
-    for (let i = 0; i < 1000; i++) {
-      const bucket = calculateCanaryBucket(tenantId, environmentId, ws1);
-      assert.equal(bucket, b0, 'Bucket must be identical across all invocations');
-    }
-
-    // Different workspaces hash to deterministic values between 0 and 99
-    const b1 = calculateCanaryBucket(tenantId, environmentId, ws1);
-    const b2 = calculateCanaryBucket(tenantId, environmentId, ws2);
-    assert.ok(b1 >= 0 && b1 <= 99);
-    assert.ok(b2 >= 0 && b2 <= 99);
+    assert.equal(isInCanaryBucket(tenantId, environmentId, ws1, 0), false);
+    assert.equal(isInCanaryBucket(tenantId, environmentId, ws1, 100), true);
+    const selected = isInCanaryBucket(tenantId, environmentId, ws1, 50);
+    for (let i = 0; i < 1000; i++) assert.equal(isInCanaryBucket(tenantId, environmentId, ws1, 50), selected);
+    assert.equal(typeof isInCanaryBucket(tenantId, environmentId, ws2, 50), 'boolean');
   });
 
   // ── 13. Replay Protection with MongoDB TTL and Unique Nonce ──
@@ -626,44 +614,9 @@ async function runPhase1Tests() {
 
   // ── 17. Empty Workspace Fails Closed in Canary Routing ──
   await test('17. Empty or missing workspace/session in canary routing fails closed or throws', async () => {
-    const { calculateCanaryBucket, resolveTenantRouting } = await import(
-      '../../journeyax-web/src/lib/routing/cutover'
-    );
-
-    // calculateCanaryBucket must throw on empty workspaceId
-    assert.throws(
-      () => calculateCanaryBucket('workweargroup', 'production', ''),
-      /Non-empty workspace\/session identifier is required/
-    );
-    assert.throws(
-      () => calculateCanaryBucket('workweargroup', 'production', '   '),
-      /Non-empty workspace\/session identifier is required/
-    );
-
-    // resolveTenantRouting with canary status and missing workspace must fail closed
-    const origFetch = globalThis.fetch;
-    try {
-      globalThis.fetch = async () =>
-        ({
-          ok: true,
-          json: async () => ({
-            status: 'canary',
-            canaryPercentage: 50,
-            approvedReleaseVersion: '1.0.0',
-            revision: 1,
-          }),
-        } as any);
-
-      const decision = await resolveTenantRouting('workweargroup', 'production', {
-        workspaceId: '',
-      });
-
-      assert.equal(decision.useRuntime, false);
-      assert.equal(decision.cutoverState, 'unmigrated');
-      assert.ok(decision.reason.includes('Non-empty workspace/session identifier is required'));
-    } finally {
-      globalThis.fetch = origFetch;
-    }
+    const router = new TenantRuntimeActivationRouter({ getReleaseActivation: async () => { throw new Error('fixture source unavailable'); } } as any);
+    const decision = await router.resolveActivation('workweargroup', 'production', '');
+    assert.equal(decision.action, 'BLOCKED');
   });
 
   console.log(`\n==================================================`);

@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { CheckCircle2, CircleDashed, Info } from "lucide-react";
 import type { OkfAnalysis } from "../../lib/api";
 import { CHECK_LABELS } from "./okf-model";

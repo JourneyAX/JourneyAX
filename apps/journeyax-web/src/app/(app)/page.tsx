@@ -2,7 +2,6 @@
 
 import AppGate from '@/components/shell/AppGate';
 import ChatPanel from '@/components/ChatPanel';
-import EasySwitchToast from '@/components/EasySwitchToast';
 
 /**
  * The chat. Single-column conversation inside the shared app shell (docs/v3-card-cms-architecture.md, "PlaceMakers
@@ -13,12 +12,7 @@ import EasySwitchToast from '@/components/EasySwitchToast';
 export default function Home() {
   return (
     <AppGate>
-      {({ embed }) => (
-        <>
-          <ChatPanel embed={embed} />
-          {!embed && <EasySwitchToast />}
-        </>
-      )}
+      {({ embed }) => <ChatPanel embed={embed} />}
     </AppGate>
   );
 }

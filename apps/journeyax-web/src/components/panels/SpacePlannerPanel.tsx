@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { useJourney } from '@/context/JourneyContext';
 import { useStorefrontConfig } from '@/context/StorefrontConfigContext';
 import ThreeRoomViewer, { RoomPlacedItem } from './ThreeRoomViewer';
@@ -166,7 +166,6 @@ export default function SpacePlannerPanel({
   const [catalogMap, setCatalogMap] = useState<
     Record<string, { sku: string; name: string; priceNzd: number; imageUrl?: string; inStock: boolean }>
   >({});
-  const [isLoadingCatalog, setIsLoadingCatalog] = useState<boolean>(true);
 
   const packSkus = useMemo(() => {
     if (!packPlanner) return [];
@@ -191,10 +190,8 @@ export default function SpacePlannerPanel({
     let active = true;
     async function fetchCatalog() {
       if (packSkus.length === 0) {
-        setIsLoadingCatalog(false);
         return;
       }
-      setIsLoadingCatalog(true);
       try {
         const tenantId = (cfg.projectId || 'placemakers').toLowerCase();
         const res = await fetch('/api/products/batch', {
@@ -227,7 +224,6 @@ export default function SpacePlannerPanel({
       } catch (err) {
         console.warn('[SpacePlannerPanel] Catalogue resolution error:', err);
       } finally {
-        if (active) setIsLoadingCatalog(false);
       }
     }
     fetchCatalog();

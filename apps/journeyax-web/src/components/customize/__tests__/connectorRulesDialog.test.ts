@@ -13,7 +13,7 @@ import { buildConnectorRules } from '@/lib/customize/connectorRules';
 let passed = 0;
 const check = (name: string, fn: () => void) => { fn(); passed++; console.log(`  ✓ ${name}`); };
 
-const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const TEAMS = ['Customer Service', 'Sales', 'Branch'].map((name) => ({ id: name.toLowerCase().replace(/\s+/g, '-'), name }));
 const systems = buildConnectorRules(draft.extensions.connectors, TEAMS, { salesforce: { checked: true, connected: false, missing: ['SALESFORCE_CLIENT_ID'] } });
 const render = (id: string, props: Record<string, unknown> = {}) => renderToStaticMarkup(React.createElement(ConnectorRulesDialog as any, { system: systems.find((s) => s.connectorId === id), busy: false, onSave: () => {}, onClose: () => {}, ...props }));

@@ -15,6 +15,14 @@ export const SERVICES = {
   project: '/api/bff',
 };
 
+export type PublicationEnvironment = 'dev' | 'test' | 'staging' | 'production';
+export const publicationEnvironment: PublicationEnvironment = (() => {
+  const configured = process.env.NEXT_PUBLIC_COMMERCE_ENVIRONMENT;
+  if (!configured) return 'production';
+  if (configured === 'dev' || configured === 'test' || configured === 'staging' || configured === 'production') return configured;
+  throw new Error('Unsupported publication environment.');
+})();
+
 // ── Types (mirror the service DTOs we consume) ─────────────────────────
 export interface Organization {
   orgId: string;
@@ -111,7 +119,8 @@ export interface Project {
   };
   notifications?: Record<string, boolean>;
   embed?: { launcherLabel?: string; position?: 'right' | 'left'; launcherColor?: string; allowedOrigins?: string[] };
-  activeVersion?: number;   // published config version the runtime consumes
+  activeVersion?: number;   // production config version
+  environmentVersions?: Partial<Record<PublicationEnvironment, { version: number; packVersion?: string; publishedAt: string }>>;
   updatedAt?: string;       // last draft edit (vs. published → "unpublished changes")
   version?: number;         // draft mutation counter
   channels?: Record<string, boolean>;
@@ -271,12 +280,12 @@ export const projectApi = {
   // ── Config versioning (FR-CONFIG-002): draft → publish → rollback ──
   publish: (projectId: string, body?: { note?: string; publishedBy?: string; environmentId?: 'dev' | 'test' | 'staging' | 'production' }) =>
     req<{ success: boolean; version: number }>(`${SERVICES.project}/api/v1/projects/${projectId}/publish`, {
-      method: 'POST', body: JSON.stringify(body || {}),
+      method: 'POST', body: JSON.stringify({ ...body, environmentId: body?.environmentId ?? publicationEnvironment }),
     }),
   versions: (projectId: string) =>
     req<ConfigVersionMeta[]>(`${SERVICES.project}/api/v1/projects/${projectId}/versions`),
   rollback: (projectId: string, version: number) =>
-    req<any>(`${SERVICES.project}/api/v1/projects/${projectId}/rollback/${version}`, { method: 'POST' }),
+    req<any>(`${SERVICES.project}/api/v1/projects/${projectId}/rollback/${version}`, { method: 'POST', body: JSON.stringify({ environmentId: publicationEnvironment }) }),
   listCapabilities: (projectId: string) =>
     req<{ id: string; label: string; description: string }[]>(`${SERVICES.project}/api/v1/projects/${projectId}/capabilities`).catch(() => CAPABILITY_CATALOG),
 };
@@ -517,6 +526,7 @@ export const cardsApi = {
 
 export interface ConfigVersionMeta {
   projectId: string;
+  environmentId?: PublicationEnvironment;
   version: number;
   publishedAt: string;
   publishedBy?: string;

@@ -395,8 +395,8 @@ async function main() {
   });
 
   await suite.test('built from the accounts of the sample ERP and the sample Salesforce: all ok, until a description is edited', () => {
-    const erpAccounts: any[] = JSON.parse(readFileSync(path.join(WORKTREE, 'packages/connectors-sample/connectors/ace-erp/seed.json'), 'utf8')).collections.account_balances;
-    const salesforceAccounts: any[] = JSON.parse(readFileSync(path.join(WORKTREE, 'packages/connectors-sample/connectors/salesforce/seed.json'), 'utf8')).collections.accounts;
+    const erpAccounts: any[] = JSON.parse(readFileSync(path.join(WORKTREE, 'tests/fixtures/connector-contracts/connectors/ace-erp/seed.json'), 'utf8')).collections.account_balances;
+    const salesforceAccounts: any[] = JSON.parse(readFileSync(path.join(WORKTREE, 'tests/fixtures/connector-contracts/connectors/salesforce/seed.json'), 'utf8')).collections.accounts;
     assert.deepEqual(salesforceAccounts.map((account) => account.accountId).sort(), erpAccounts.map((account) => account.accountId).sort(), 'both sample systems know the same accounts');
     const noteRule = mapping.keys.find((entry) => entry.kind === 'sf_account_note')!;
     const two = ['ace-erp', 'salesforce'];

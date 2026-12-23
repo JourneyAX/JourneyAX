@@ -30,3 +30,12 @@ skills/
 data/
 packs/
 *.md
+
+# Local evidence and regression-only inputs
+artifacts/
+logs/
+.worktrees/
+**/test/
+**/__tests__/
+/tests/
+/test/

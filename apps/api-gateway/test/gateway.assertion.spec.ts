@@ -137,6 +137,16 @@ async function runGatewayAssertionTests() {
   const turnPath = '/api/v1/placemakers/production/runtime/turn';
   const verifyFor = (headers: any) => verifyGatewayAssertion(headers['X-Gateway-Assertion'], secret, { expectedTenantId: 'placemakers', expectedEnvironmentId: 'production' });
 
+  await test('control-plane project detail routes sign the selected project, while project lists retain the platform scope', async () => {
+    const headers = { 'x-tenant-id': 'platform', 'x-user-role': 'admin', 'x-user-email': 'admin@example.test' };
+    await withFetch(() => ({ body: {} }), async seen => {
+      await service.proxyRequest('GET', '/api/v1/projects/merchant-b/cards', headers);
+      assert.equal(verifyGatewayAssertion(seen.downstream['X-Gateway-Assertion'], secret, { expectedTenantId: 'merchant-b', expectedEnvironmentId: 'production' }).tenantId, 'merchant-b');
+      await service.proxyRequest('GET', '/api/v1/projects', headers);
+      assert.equal(verifyGatewayAssertion(seen.downstream['X-Gateway-Assertion'], secret, { expectedTenantId: 'platform', expectedEnvironmentId: 'production' }).tenantId, 'platform');
+    });
+  });
+
   await test('the same commerce URL carries the server deployment environment on ordinary and streaming requests', async () => {
     const before = process.env.COMMERCE_ENVIRONMENT; process.env.COMMERCE_ENVIRONMENT = 'test';
     const headers = { 'x-tenant-id': 'placemakers', 'x-user-role': 'buyer', 'x-user-email': 'buyer@example.test' };

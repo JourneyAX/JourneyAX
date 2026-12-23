@@ -35,14 +35,13 @@ export interface AppShellProps {
   /** The ?embed=1 surface: no Customize link. */
   embed?: boolean;
   /** Extra control above the person's name (the sample-customer picker). */
-  footerExtra?: ReactNode;
   className?: string;
   children: ReactNode;
 }
 
 export default function AppShell({
   active, conversations, activeConversationId = '', onNewChat, onOpenConversation, onDeleteConversation,
-  embed = false, footerExtra, className, children,
+  embed = false, className, children,
 }: AppShellProps) {
   const cfg = useStorefrontConfig();
   const theme = useMemo(() => deriveShellTheme(cfg), [cfg]);
@@ -106,7 +105,6 @@ export default function AppShell({
           onToggle={toggleSidebar}
           onNavigate={closeSidebar}
           embed={embed}
-          footerExtra={footerExtra}
         />
         {isMobile && mobileOpen && (
           <button type="button" className="ax-scrim" aria-label="Close sidebar" tabIndex={-1} onClick={closeSidebar} />

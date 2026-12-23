@@ -17,7 +17,7 @@
         {
           "name": "correct_order_contact",
           "sideEffect": "write",
-          "summary": "Correct an unshipped order’s street details or international phone number after exact human approval. Requires the current source version. Does not change country, state, city, postcode, items, tax, p"
+          "summary": "Correct an unshipped order\u2019s street details or international phone number after exact human approval. Requires the current source version. Does not change country, state, city, postcode, items, tax, p"
         },
         {
           "name": "find_product",
@@ -241,65 +241,6 @@
           "name": "count_tickets",
           "sideEffect": "read",
           "summary": "Read the provider-reported ticket count with an optional supported status filter; a ticket page length is not a backlog total."
-        }
-      ]
-    },
-    {
-      "connectorId": "erp-demo",
-      "displayName": "Demonstration ERP (MongoDB)",
-      "description": "Explicit synthetic ERP records; not SAP or live business data.",
-      "owner": "Demo operations",
-      "mcpServerName": "erp-demo",
-      "secretRef": "tenant-secret://placemakers/test/demo-erp-key",
-      "connectionScope": "shop",
-      "connectionRef": "demo-placemakers-v5",
-      "sample": true,
-      "enabled": true,
-      "tools": [
-        {
-          "name": "find_account",
-          "sideEffect": "read",
-          "summary": "Find synthetic ERP account candidates by trading-name words. These are demonstration records."
-        },
-        {
-          "name": "account_balance",
-          "sideEffect": "read",
-          "summary": "Read the stored synthetic ERP account, currency, balance and terms."
-        },
-        {
-          "name": "get_order",
-          "sideEffect": "read",
-          "summary": "Read one synthetic ERP order by its ERP order ID."
-        },
-        {
-          "name": "get_invoice",
-          "sideEffect": "read",
-          "summary": "Read one synthetic ERP invoice by its ERP invoice ID."
-        },
-        {
-          "name": "list_orders",
-          "sideEffect": "read",
-          "summary": "Read this account's synthetic ERP orders."
-        },
-        {
-          "name": "list_invoices",
-          "sideEffect": "read",
-          "summary": "Read this account's synthetic ERP invoices."
-        },
-        {
-          "name": "list_deliveries",
-          "sideEffect": "read",
-          "summary": "Read this account's synthetic ERP deliveries."
-        },
-        {
-          "name": "stock_by_branch",
-          "sideEffect": "read",
-          "summary": "Read stored demonstration branch quantities. This is not live availability."
-        },
-        {
-          "name": "account_price",
-          "sideEffect": "read",
-          "summary": "Read the stored demonstration price for this account and SKU; no price is calculated or inferred."
         }
       ]
     },
@@ -738,96 +679,6 @@
       "state": "ask"
     },
     {
-      "connectorId": "erp-demo",
-      "tool": "find_account",
-      "audience": "staff",
-      "groups": [
-        "customer-service",
-        "administrators"
-      ],
-      "state": "allow"
-    },
-    {
-      "connectorId": "erp-demo",
-      "tool": "account_balance",
-      "audience": "staff",
-      "groups": [
-        "customer-service",
-        "administrators"
-      ],
-      "state": "allow"
-    },
-    {
-      "connectorId": "erp-demo",
-      "tool": "get_order",
-      "audience": "staff",
-      "groups": [
-        "customer-service",
-        "administrators"
-      ],
-      "state": "allow"
-    },
-    {
-      "connectorId": "erp-demo",
-      "tool": "get_invoice",
-      "audience": "staff",
-      "groups": [
-        "customer-service",
-        "administrators"
-      ],
-      "state": "allow"
-    },
-    {
-      "connectorId": "erp-demo",
-      "tool": "list_orders",
-      "audience": "staff",
-      "groups": [
-        "customer-service",
-        "administrators"
-      ],
-      "state": "allow"
-    },
-    {
-      "connectorId": "erp-demo",
-      "tool": "list_invoices",
-      "audience": "staff",
-      "groups": [
-        "customer-service",
-        "administrators"
-      ],
-      "state": "allow"
-    },
-    {
-      "connectorId": "erp-demo",
-      "tool": "list_deliveries",
-      "audience": "staff",
-      "groups": [
-        "customer-service",
-        "administrators"
-      ],
-      "state": "allow"
-    },
-    {
-      "connectorId": "erp-demo",
-      "tool": "stock_by_branch",
-      "audience": "staff",
-      "groups": [
-        "customer-service",
-        "administrators"
-      ],
-      "state": "allow"
-    },
-    {
-      "connectorId": "erp-demo",
-      "tool": "account_price",
-      "audience": "staff",
-      "groups": [
-        "customer-service",
-        "administrators"
-      ],
-      "state": "allow"
-    },
-    {
       "connectorId": "jax-iq",
       "tool": "*",
       "audience": "staff",
@@ -835,13 +686,6 @@
         "customer-service",
         "administrators"
       ],
-      "state": "allow"
-    },
-    {
-      "connectorId": "erp-demo",
-      "tool": "stock_by_branch",
-      "audience": "shopper",
-      "groups": [],
       "state": "allow"
     },
     {

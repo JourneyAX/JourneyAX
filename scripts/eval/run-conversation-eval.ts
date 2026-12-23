@@ -310,9 +310,8 @@ export function checkNoInternalIds(text: string): boolean {
  * MSRP price mapping, Main_Image_URL mapping, discontinued product exclusion,
  * and index-time attribute extraction.
  */
-export async function loadPlacemakersCsvProducts(db: any): Promise<number> {
-  const csvPath = path.resolve('apps/journeyax-web/public/data/placemakers-products.csv');
-  if (!fs.existsSync(csvPath)) return 0;
+export async function loadPlacemakersCsvProducts(db: any, csvPath = process.env.PLACEMAKERS_CATALOGUE_CSV): Promise<number> {
+  if (!csvPath || !fs.existsSync(csvPath)) throw new Error('Provide PLACEMAKERS_CATALOGUE_CSV pointing to a private catalogue snapshot.');
 
   // Load catalog mapping attribute definitions if available
   const mappingPath = path.resolve('docs/migrations/placemakers-catalog-mapping.json');
@@ -359,9 +358,9 @@ export async function loadPlacemakersCsvProducts(db: any): Promise<number> {
     const brand = (r.Brand || '').trim();
     const category = (r.Category || 'General').trim();
     const description = (r.Item_Description || name).trim();
-    // Map price from MSRP (falling back to OriginalPrice or default)
-    const rawPrice = (r.MSRP || r.OriginalPrice || '0').replace(/[^0-9.]/g, '');
-    const price = parseFloat(rawPrice) || 15.0;
+    // The source price is optional. Never invent an amount for evaluation.
+    const rawPrice = String(r.MSRP || r.OriginalPrice || '').replace(/[^0-9.]/g, '');
+    const price = rawPrice && Number.isFinite(Number(rawPrice)) ? Number(rawPrice) : undefined;
     // Map image from Main_Image_URL
     const imageUrl = (r.Main_Image_URL || '').trim() || undefined;
 
@@ -388,13 +387,13 @@ export async function loadPlacemakersCsvProducts(db: any): Promise<number> {
       categoryPath: hierarchy.get(sku) || [category],
       description: brand ? `${brand} ${description}` : description,
       features: (r.Features || '').trim() || undefined,
-      priceUSD: { min: price },
+      ...(price !== undefined ? { priceUSD: { min: price } } : {}),
       currency: 'NZD',
       imageUrl,
       variants: [
         {
           itemSku: sku,
-          msrpUSD: price,
+          ...(price !== undefined ? { msrpUSD: price } : {}),
           mainImage: imageUrl,
           status: r.Status || 'Active',
         },

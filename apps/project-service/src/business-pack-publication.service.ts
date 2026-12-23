@@ -789,30 +789,6 @@ export class BusinessPackPublicationService {
     return { success: true, version, environmentId };
   }
 
-  async getPublishedConfig(projectId: string): Promise<(ProjectConfig & { published?: boolean }) | null> {
-    const pid = projectId.toLowerCase();
-    const draft = await this.getProjectFn(pid);
-    if (!draft) return null;
-    const active = (draft as any).activeVersion;
-
-    if (!active || !this.isConnected()) {
-      if (process.env.NODE_ENV === 'production') {
-        return null;
-      }
-      return { ...draft, published: false };
-    }
-
-    try {
-      const snap = await this.getVersionsCol().findOne({ projectId: pid, version: active });
-      if (snap) return { ...snap.config, published: true };
-    } catch {}
-
-    if (process.env.NODE_ENV === 'production') {
-      return null;
-    }
-    return { ...draft, published: false };
-  }
-
   async listVersions(projectId: string): Promise<Array<Omit<ConfigVersion, 'config'> & { active: boolean }>> {
     if (!this.isConnected()) return [];
     const pid = projectId.toLowerCase();

@@ -4,7 +4,6 @@
  * Hand-rolled SVG horizontal bar chart — no charting library.
  * Same intent as LineChart.tsx: small, dependency-free, theme-matched.
  */
-import React from "react";
 
 export interface BarDatum {
   label: string;

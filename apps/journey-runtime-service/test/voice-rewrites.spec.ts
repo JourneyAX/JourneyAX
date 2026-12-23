@@ -6,7 +6,7 @@ import { applyVoiceRules, compileVoiceRules, IncrementalSentenceShaper } from '.
 
 const suite = createSuite('runtime: the shop\'s own voice');
 
-const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const rules = compileVoiceRules(draft.extensions.voice.rewrites);
 const say = (text: string) => applyVoiceRules(text, rules);
 

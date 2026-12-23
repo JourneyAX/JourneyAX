@@ -143,15 +143,6 @@ export interface SizeRecommendation {
   message: string;
 }
 
-// ── Clarification answers ──────────────────────────────────────────────
-export interface ClarifyAnswers {
-  mode: string | null;       // "Renovating" | "Building new" | "Replacing fixtures"
-  scope: string | null;      // "Just the shower" | "Shower + tapware" | "The whole bathroom"
-  collection: string | null; // "Minimalist" | "Soft & curved" | "No preference"
-  shower: string | null;     // "Rain overhead" | "Handheld on rail" | "Rail + overhead"
-  finishQ: string | null;    // "Matte Black" | "Chrome" | "Brushed Brass"
-}
-
 // ── Troubleshooting Guide ──────────────────────────────────────────────
 export interface GuideStep {
   id: string;
@@ -243,52 +234,6 @@ export interface RecommendedProduct {
   installationParts?: Accessory[]; // Mandatory/recommended installation parts
 }
 
-export interface Addon {
-  id: string;
-  name: string;
-  desc: string;
-  price: number;
-}
-
-// ── Finish ─────────────────────────────────────────────────────────────
-export interface Finish {
-  name: string;
-  suffix: string;           // SKU suffix (B, C, BB, BN, GM, BBZ)
-  hex: string;              // CSS color/gradient for swatch
-}
-
-export const FINISHES: Finish[] = [
-  { name: 'Matte Black', suffix: 'B', hex: '#1A1A1A' },
-  { name: 'Chrome', suffix: 'C', hex: 'linear-gradient(135deg,#EDEDED,#B9BEC2)' },
-  { name: 'Brushed Brass', suffix: 'BB', hex: 'linear-gradient(135deg,#D8B57E,#A67C4E)' },
-  { name: 'Brushed Nickel', suffix: 'BN', hex: 'linear-gradient(135deg,#E2E0DA,#A9A6A0)' },
-  { name: 'Gunmetal', suffix: 'GM', hex: 'linear-gradient(135deg,#6E6A66,#332F2B)' },
-  { name: 'Brushed Bronze', suffix: 'BBZ', hex: 'linear-gradient(135deg,#C9A07A,#7C5A3E)' },
-];
-
-// ── Addons ─────────────────────────────────────────────────────────────
-export const DEFAULT_ADDONS: Addon[] = [
-  { id: 'ring', name: 'Liano II Basin Dress Ring', desc: 'Finish-matched trim ring for the wall basin.', price: 65 },
-  { id: 'rail', name: 'Liano Heated Towel Rail', desc: 'Matched towel rail in your chosen finish.', price: 399 },
-  { id: 'warranty', name: 'Caroma Care — 20-year warranty', desc: 'Extended cover across the full BOM.', price: 40 },
-];
-
-// ── Clarification questions ────────────────────────────────────────────
-export interface ClarifyQuestion {
-  id: keyof ClarifyAnswers;
-  title: string;
-  options: string[];
-}
-
-export const CLARIFY_QUESTIONS: ClarifyQuestion[] = [
-  { id: 'mode', title: 'Renovating, or building new?', options: ['Renovating', 'Building new', 'Replacing fixtures'] },
-  { id: 'scope', title: "What's in scope?", options: ['Just the shower', 'Shower + tapware', 'The whole bathroom'] },
-  { id: 'collection', title: 'Overall style?', options: ['Minimalist', 'Soft & curved', 'No preference'] },
-  { id: 'shower', title: 'Shower experience?', options: ['Rain overhead', 'Handheld on rail', 'Rail + overhead'] },
-  { id: 'finishQ', title: 'Finish?', options: ['Matte Black', 'Chrome', 'Brushed Brass'] },
-];
-
-// ── Dynamic questions (AI-driven) ─────────────────────────────────────
 export interface DynamicQuestion {
   id: string;
   title: string;
@@ -401,7 +346,6 @@ export interface JourneyState {
   /** Garments hung in the kit, each keeping its own design (AUG-31). */
   kit: KitItem[];
   messages: JourneyMessage[];
-  clarify: ClarifyAnswers;
   dynamicQuestions: DynamicQuestion[];
   dynamicAnswers: Record<string, string>;
   /** Questions whose number the customer kept after the card questioned it ("did you mean…?"), so it is not asked about again. */
@@ -410,19 +354,7 @@ export interface JourneyState {
   comparison?: ComparisonData | null;
   bundle?: BundleData | null;
   guideSteps: GuideStep[];
-  quoteTitle?: string;
-  customBom?: BOMLine[];
-  qty: number;
-  finish: string;
-  selectedAddons: string[];   // addon IDs
-  revealed: boolean;          // EasySwitch parts revealed
-  showToast: boolean;
-  orderId: string | null;
   isThinking: boolean;
-  jobId?: string;
-  installationSummary?: string;
-  warrantySummary?: string;
-  leadTimeSummary?: string;    // production window narrative (C6)
   serverQuote?: ServerQuote;   // authoritative quote (P0-04) — source of all money
   schoolResearch?: SchoolResearch;  // live brand research (AUG-48)
   /** The confirmed order, as the SERVER states it (P0-04). Read on return from
@@ -496,13 +428,6 @@ export interface CardInstance {
   beforeReply?: boolean;
 }
 
-/** Phases still rendered by a legacy React panel, not a card template.
- *  CardStage takes over every other phase once `state.cards` is non-empty. */
-export const LEGACY_CARD_PHASES: Phase[] = [
-  'configurator', 'teamRoster',
-  'teamPreview', 'spacePlanner',
-];
-
 export const INITIAL_STATE: JourneyState = {
   phase: 'intro',
   kit: [],
@@ -515,108 +440,14 @@ export const INITIAL_STATE: JourneyState = {
       text: "Welcome! I'm your personal consultant — whether you're exploring options, fixing a problem, or just looking for inspiration, I'm here to help. What brings you in today?",
     },
   ],
-  clarify: { mode: null, scope: null, collection: null, shower: null, finishQ: null },
   dynamicQuestions: [],
   dynamicAnswers: {},
   dynamicKept: {},
   recommendedProducts: [],
   guideSteps: [],
-  qty: 1,
-  finish: 'Matte Black',
-  selectedAddons: [],
-  revealed: false,
-  showToast: false,
-  orderId: null,
   isThinking: false,
   cards: [],
   working: null,
-};
-
-// ── Product data (from wireframe — real Caroma products) ───────────────
-export const SHOWER_OPTIONS: Record<string, Product> = {
-  'Rain overhead': {
-    key: 'shower',
-    name: 'Caroma 300mm Square Rain Shower',
-    price: 425,
-    spec: '300mm square overhead · single function',
-    category: 'Showers',
-  },
-  'Handheld on rail': {
-    key: 'shower',
-    name: 'Caroma Contura® II Hand Shower',
-    price: 569,
-    spec: 'Multi-function hand shower on rail',
-    category: 'Showers',
-  },
-  'Rail + overhead': {
-    key: 'shower',
-    name: 'Caroma Contura® II Rail Shower With Overhead',
-    price: 1063,
-    spec: 'Rail + 300mm overhead · with diverter',
-    category: 'Showers',
-  },
-};
-
-export const BASE_PARTS: Record<string, Product> = {
-  showerMixer: {
-    key: 'showerMixer',
-    name: 'Liano II Bath/Shower Mixer',
-    price: 349,
-    spec: 'WELS 6★ · round cover plate',
-    category: 'Tapware',
-  },
-  basin: {
-    key: 'basin',
-    name: 'Liano II Hand Wall Basin',
-    price: 360,
-    spec: 'Fine fire clay · thin rim · matte white',
-    sku: '853010MW',
-    category: 'Basins',
-  },
-  basinMixer: {
-    key: 'basinMixer',
-    name: 'Liano II Wall Basin/Bath Mixer',
-    price: 329,
-    spec: 'WELS 6★ · 4.5 L/min · lead-free · wall-mounted',
-    category: 'Tapware',
-  },
-  suite: {
-    key: 'suite',
-    name: 'Liano Cleanflush® WF Invisi Suite',
-    price: 690,
-    spec: 'Rimless Cleanflush® · GermGard® · gloss white',
-    sku: '766100W',
-    category: 'Toilet Suites',
-  },
-};
-
-export const AUTO_PARTS: Record<string, Product & { reason: string }> = {
-  esShower: {
-    key: 'esShower',
-    name: 'EasySwitch® Bath/Shower Mixer In-Wall Body',
-    price: 150,
-    spec: 'Universal in-wall body · lead-free',
-    sku: '99651F',
-    reason: 'Required for the shower mixer',
-    category: 'In-Wall',
-  },
-  esBasin: {
-    key: 'esBasin',
-    name: 'EasySwitch® Basin/Bath Mixer In-Wall Body',
-    price: 150,
-    spec: 'Universal in-wall body · install now, finish later',
-    sku: '99635F',
-    reason: 'Required for the wall basin mixer',
-    category: 'In-Wall',
-  },
-  plate: {
-    key: 'plate',
-    name: 'Invisi Series II® Round Flush Plate',
-    price: 130,
-    spec: 'Dual-flush plate + buttons · finish-matched',
-    reason: 'Finish-matched flush control for the suite',
-    category: 'Sanitaryware',
-  },
 };
 
 // ── Helpers ────────────────────────────────────────────────────────────

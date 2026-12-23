@@ -14,7 +14,7 @@
  * Remember: the runtime reads the PUBLISHED config. Save here, then Publish
  * (header) for the agent to actually switch.
  */
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Plug, Save, FlaskConical } from "lucide-react";
 import { projectApi, type Project } from "../lib/api";
 import { Connectors } from "./Connectors";

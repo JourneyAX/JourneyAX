@@ -291,48 +291,12 @@ async function runTests() {
   // Test 5: Server-Owned Cutover Routing Decisions & Deterministic Canary
   {
     console.log('Test 5: Authoritative Server-Owned Cutover Routing Decisions & Deterministic Canary');
-    const { resolveTenantRouting, computeCanaryBucket } = await import('../../journeyax-web/src/lib/routing/cutover');
-
-    // Case A: Unmigrated tenant without record fails closed to legacy commerce
-    const unmigratedRoute = await resolveTenantRouting('unknown_brand_999');
-    assert.equal(unmigratedRoute.cutoverState, 'unmigrated');
-    assert.equal(unmigratedRoute.useRuntime, false);
-
-    // Case B: Explicit tenant migration override via TENANT_CUTOVER_<TENANT>
-    process.env.TENANT_CUTOVER_CUSTOM_STORE = 'migrated';
-    const customRoute = await resolveTenantRouting('custom_store');
-    assert.equal(customRoute.cutoverState, 'migrated');
-    assert.equal(customRoute.useRuntime, true);
-    delete process.env.TENANT_CUTOVER_CUSTOM_STORE;
-
-    // Case C: Explicit tenant rollback pointer via TENANT_CUTOVER_<TENANT>
-    process.env.TENANT_CUTOVER_ROLLBACK_TENANT = 'rollback';
-    const rollbackRoute = await resolveTenantRouting('rollback_tenant');
-    assert.equal(rollbackRoute.cutoverState, 'rollback');
-    assert.equal(rollbackRoute.useRuntime, false);
-    delete process.env.TENANT_CUTOVER_ROLLBACK_TENANT;
-
-    // Case D: Global deliberate rollback pointer
-    process.env.RUNTIME_GLOBAL_ROLLBACK = 'true';
-    const globalRollbackRoute = await resolveTenantRouting('custom_store');
-    assert.equal(globalRollbackRoute.cutoverState, 'rollback');
-    assert.equal(globalRollbackRoute.useRuntime, false);
-    delete process.env.RUNTIME_GLOBAL_ROLLBACK;
-
-    // Case E: Deterministic canary bucketing (canaryPercentage > 0 does NOT route 100% of users)
-    const canaryPercentage = 25; // 25% canary
-    let selectedCount = 0;
-    const totalKeys = 100;
-    for (let i = 0; i < totalKeys; i++) {
-      const bucket = computeCanaryBucket(`user_session_${i}`);
-      assert.ok(bucket >= 0 && bucket < 100, 'Bucket must be in range 0 - 99');
-      if (bucket < canaryPercentage) {
-        selectedCount++;
-      }
-    }
-    // With 100 hash samples and 25% target, count should be reasonably distributed around 25%, not 0% or 100%!
-    assert.ok(selectedCount > 10 && selectedCount < 40, `Deterministic canary count (${selectedCount}) must not be 0 or 100`);
-
+    const { isInCanaryBucket } = await import('@journeyax/journey-core');
+    const { handleConfigFailure } = await import('../../journeyax-web/src/lib/config/configFailure');
+    assert.equal(handleConfigFailure('unknown_brand_999').status, 503);
+    const keys = Array.from({ length: 100 }, (_, i) => `user_session_${i}`);
+    const selected = keys.filter(key => isInCanaryBucket('tenant-ui-test', 'test', key, 25));
+    assert.ok(selected.length > 10 && selected.length < 40);
     console.log('✓ Server-owned cutover routing decisions & deterministic canary verified\n');
   }
 

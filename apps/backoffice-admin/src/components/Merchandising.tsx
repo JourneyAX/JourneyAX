@@ -22,7 +22,7 @@
  * hand-written in Business Rules) is rendered as a single read-only
  * "legacy rule" node so nothing silently disappears from the canvas.
  */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   applyNodeChanges,
   applyEdgeChanges,

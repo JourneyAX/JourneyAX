@@ -12,7 +12,7 @@
  * `onRosterReady` — fired once RosterPanel has successfully priced the roster
  * — stores the rows in journey state and moves to the 3D preview phase.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useJourney } from '@/context/JourneyContext';
 import RosterPanel, { Row } from '../studio/RosterPanel';
 import type { RosterRow } from '@/lib/types';

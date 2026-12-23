@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import type { Config } from "@puckeditor/core";
 import { primitives } from "@journeyax/ui-cards";
 import { LAYOUT_PRIMITIVE_NAMES, PrimitiveView } from "@journeyax/ui-cards/react";

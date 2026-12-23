@@ -53,7 +53,7 @@ export function validateProductionRegistry(
   }
 }
 
-// Platform-level domains are NOT tenant-scoped (no projectId in their URL).
+// Platform domains have their own URL form. Project detail routes are tenant-scoped.
 const PLATFORM_DOMAINS = new Set(['auth', 'organizations', 'projects']);
 // Tenant-scoped domains carry the projectId as the first path segment:
 //   /api/v1/:projectId/<domain>/... or /api/v1/:projectId/:environmentId/<domain>/...
@@ -70,12 +70,15 @@ export interface ParsedRoute {
  *   /api/v1/workweargroup/production/runtime/turn → { projectId: 'workweargroup', environmentId: 'production', domain: 'runtime' }
  *   /api/v1/workweargroup/runtime/turn            → { projectId: 'workweargroup', environmentId: 'production', domain: 'runtime' }
  *   /api/v1/caroma/commerce/chat                  → { projectId: 'caroma',        environmentId: 'production', domain: 'commerce' }
- *   /api/v1/projects/caroma/rules                 → { projectId: null,            environmentId: null,         domain: 'projects' }
+ *   /api/v1/projects/caroma/rules                 → { projectId: 'caroma',        environmentId: null,         domain: 'projects' }
  */
 export function parseRoute(path: string): ParsedRoute {
   const segs = path.split('?')[0].split('/').filter(Boolean); // ['api','v1',...]
   if (segs[0] !== 'api' || segs[1] !== 'v1' || !segs[2]) return { projectId: null, environmentId: null, domain: null };
   const s1 = segs[2], s2 = segs[3], s3 = segs[4];
+  if (s1 === 'projects' && s2 && s2 !== 'health' && s2 !== 'resolve') {
+    return { projectId: s2, environmentId: null, domain: s1 };
+  }
   if (PLATFORM_DOMAINS.has(s1)) return { projectId: null, environmentId: null, domain: s1 };
   if (s3 && PROJECT_DOMAINS.has(s3)) return { projectId: s1, environmentId: s2, domain: s3 };
   if (s2 && PROJECT_DOMAINS.has(s2)) return { projectId: s1, environmentId: 'production', domain: s2 };
@@ -120,4 +123,13 @@ export class TenantMiddleware implements NestMiddleware {
     }
     next();
   }
+}
+
+/** Legacy analytics requests carry the project in the query string. */
+export function requestedProject(path: string): string | null {
+  const route = parseRoute(path);
+  if (route.projectId) return route.projectId;
+  if (route.domain !== 'analytics') return null;
+  const query = new URL(path, 'http://gateway.local').searchParams;
+  return query.get('tenantId') || query.get('projectId');
 }

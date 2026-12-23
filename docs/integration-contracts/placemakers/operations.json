@@ -88,7 +88,7 @@
     },
     {
       "thing": "Account",
-      "meaning": "A verified customer business account across CRM, commerce and the explicitly labelled demonstration ERP.",
+      "meaning": "A verified customer business account across CRM, commerce and connected ERP sources.",
       "aliases": [],
       "group": "Operations",
       "status": "active",
@@ -113,7 +113,7 @@
         },
         {
           "kind": "account_number",
-          "system": "erp-demo",
+          "system": "journeyax",
           "evidence": "real_field",
           "caseRule": "as_is",
           "ready": true
@@ -357,15 +357,6 @@
       "meaning": "Commerce account status as recorded by its configured source.",
       "type": "text",
       "freshnessKind": "reference",
-      "allowStale": false
-    },
-    {
-      "fact": "Account.balance",
-      "thing": "Account",
-      "label": "Account balance",
-      "meaning": "Account balance as recorded by its configured source.",
-      "type": "money",
-      "freshnessKind": "credit",
       "allowStale": false
     },
     {
@@ -1069,36 +1060,6 @@
       }
     },
     {
-      "bindingId": "Account.balance@erp-demo.account_balance",
-      "target": {
-        "kind": "fact",
-        "fact": "Account.balance"
-      },
-      "system": "erp-demo",
-      "tool": "account_balance",
-      "args": {
-        "accountId": {
-          "from": "key",
-          "kind": "account_number"
-        }
-      },
-      "select": "record.balance",
-      "presence": "required",
-      "authority": "source_of_truth",
-      "freshnessKind": "credit",
-      "contract": {
-        "unit": "currency amount",
-        "currency": "from_record",
-        "tax": "unknown",
-        "asOf": "retrieved",
-        "counts": "not_applicable"
-      },
-      "selfTest": {
-        "fixtureId": "placemakers-operational-source-contract"
-      },
-      "currencyFrom": "record.currency"
-    },
-    {
       "bindingId": "Order.number@commercetools.get_order",
       "target": {
         "kind": "fact",
@@ -1739,7 +1700,6 @@
           "Account.name",
           "Account.owner",
           "Account.commerceStatus",
-          "Account.balance",
           "Account.crmPhone",
           "Account.crmEtag",
           "Account.crmRecordId",

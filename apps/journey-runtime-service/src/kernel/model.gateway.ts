@@ -368,6 +368,7 @@ export class ModelGateway {
     }
 
     if (routes.length === 0) {
+      if (!this.mockAgentExecutor) throw new ModelGatewayError('No configured model route is available', 'NO_MODEL_ROUTE');
       routes = [
         {
           policyId: req.policyRef || 'mock_agent_policy',

@@ -9,7 +9,7 @@
  * pastes one tag; the loader injects a floating launcher + an iframe of the AX
  * surface in embed mode (?project=<id>&embed=1), themed from published config.
  */
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Save, Code2, Copy, Check, MonitorSmartphone } from "lucide-react";
 import { projectApi, type Project } from "../lib/api";
 

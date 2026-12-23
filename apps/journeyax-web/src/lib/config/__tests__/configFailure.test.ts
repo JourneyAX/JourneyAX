@@ -25,29 +25,16 @@ function routeFiles(dir: string): string[] {
 async function main() {
   console.log('config failure');
 
-  await check('a tenant that has been moved to the canonical configuration fails closed with 503 and no fallback values', async () => {
-    process.env.TENANT_CUTOVER_PLACEMAKERS = 'migrated';
-    try {
-      const response = await handleConfigFailure('placemakers');
+  await check('all tenants fail closed when published configuration cannot be loaded', async () => {
+    for (const tenant of ['placemakers', 'someone-else']) {
+      const response = handleConfigFailure(tenant);
       assert.equal(response.status, 503);
-      const body: any = await response.json();
+      const body = await response.json();
       assert.equal(body.error, 'CanonicalConfigurationUnavailable');
-      assert.match(body.message, /Legacy fallback is prohibited after canonical activation/);
-      assert.equal(body.cutoverState, 'migrated');
+      assert.equal(body.tenantId, tenant);
       assert.equal(body.companyName, undefined);
       assert.equal(body.theme, undefined);
-    } finally { delete process.env.TENANT_CUTOVER_PLACEMAKERS; }
-  });
-
-  await check('a tenant explicitly not moved gets the legacy fallback as JSON, and an unknown tenant gets a plain one under its own id', async () => {
-    process.env.TENANT_CUTOVER_PLACEMAKERS = 'unmigrated';
-    try {
-      const response = await handleConfigFailure('placemakers');
-      assert.equal(response.status, 200);
-      assert.equal(response.headers.get('content-type'), 'application/json');
-      assert.equal(((await response.json()) as any).companyName, 'PlaceMakers (Fletcher Building)');
-    } finally { delete process.env.TENANT_CUTOVER_PLACEMAKERS; }
-    assert.equal(((await (await handleConfigFailure('someone-else')).json()) as any).projectId, 'someone-else');
+    }
   });
 
   await check('no route file exports anything but HTTP handlers and route settings (a production build refuses it)', () => {

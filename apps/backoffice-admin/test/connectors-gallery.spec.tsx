@@ -15,7 +15,7 @@ let passed = 0;
 function check(name: string, fn: () => void) { fn(); passed++; console.log(`  ✓ ${passed}. ${name}`); }
 
 const root = path.resolve(__dirname, '../../..');
-const draft = JSON.parse(readFileSync(path.join(root, 'docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.join(root, 'tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const project = { extensions: draft.extensions } as any;
 const render = (props: Record<string, unknown>) => renderToStaticMarkup(React.createElement(Connectors as any, props));
 
@@ -25,12 +25,12 @@ check('the project\'s connected systems are read as they are saved: name, switch
   const systems = readAssistantSystems(project);
   assert.equal(systems.length, draft.extensions.connectors.connectors.length);
   const salesforce = systems.find((s) => s.id === 'salesforce')!;
-  assert.deepEqual({ name: salesforce.name, enabled: salesforce.enabled, sample: salesforce.sample, tools: salesforce.tools, writes: salesforce.writes }, { name: 'Salesforce', enabled: true, sample: false, tools: 16, writes: 3 });
+  assert.deepEqual({ name: salesforce.name, enabled: salesforce.enabled, sample: salesforce.sample, tools: salesforce.tools, writes: salesforce.writes }, { name: 'Salesforce', enabled: true, sample: false, tools: 17, writes: 3 });
   assert.equal(systems.find((s) => s.id === 'zendesk')!.enabled, true);
   assert.equal(systems.find((s) => s.id === 'marketing-cloud')!.sample, true);
   assert.deepEqual(readAssistantSystems(null), []);
   assert.deepEqual(readAssistantSystems({ extensions: { connectors: { connectors: [null, { connectorId: '' }, { connectorId: 'a' }, { connectorId: 'a' }] } } }), [{ id: 'a', name: 'a', enabled: true, sample: false, tools: 0, writes: 0 }]);
-  assert.match(describeAssistantSystem(salesforce), /reaches this system directly \(real data, 16 tools, 3 that change data and ask first\)/);
+  assert.match(describeAssistantSystem(salesforce), /reaches this system directly \(real data, 17 tools, 3 that change data and ask first\)/);
   assert.match(describeAssistantSystem({ ...salesforce, enabled: false }), /switched off/);
   assert.match(describeAssistantSystem(undefined), /does not reach/);
 });
@@ -38,7 +38,7 @@ check('the project\'s connected systems are read as they are saved: name, switch
 check('Salesforce, which the platform has no working adapter for, is live for the assistant when the project has it switched on, and says why', () => {
   const html = render({ project });
   assert.ok(html.includes('Live for the assistant'));
-  assert.ok(html.includes('The assistant reaches this system directly (real data, 16 tools'));
+  assert.ok(html.includes('The assistant reaches this system directly (real data, 17 tools'));
   assert.ok(html.includes('The assistant uses the Salesforce tools enabled for this project.'));
 });
 

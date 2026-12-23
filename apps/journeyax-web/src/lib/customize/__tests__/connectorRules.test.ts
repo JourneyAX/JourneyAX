@@ -13,7 +13,7 @@ const STATES = ['allow', 'ask', 'blocked'] as const;
 let passed = 0;
 const check = (name: string, fn: () => void) => { fn(); passed++; console.log(`  ✓ ${name}`); };
 
-const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const ext = (): ConnectorsExtension => JSON.parse(JSON.stringify(draft.extensions.connectors));
 const TEAMS = ['Customer Service', 'Sales', 'Sales Managers', 'Branch', 'Finance', 'Marketing', 'Insights', 'Leadership'].map((name) => ({ id: name.toLowerCase().replace(/\s+/g, '-'), name }));
 const view = (e: ConnectorsExtension, id: string) => buildConnectorRules(e, TEAMS).find((v) => v.connectorId === id)!;

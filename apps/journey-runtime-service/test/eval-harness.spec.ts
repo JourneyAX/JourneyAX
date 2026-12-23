@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   classifyPrompt,
   extractExpectedSkus,
@@ -267,8 +270,14 @@ describe('Evaluation Harness & Validity Checks (Task S4)', () => {
       },
     };
 
-    const count = await loadPlacemakersCsvProducts(mockDb);
-    assert.ok(count > 30000, `Expected over 30,000 active products loaded, got ${count}`);
+    const dir = mkdtempSync(join(tmpdir(), 'catalogue-evaluation-'));
+    const csv = join(dir, 'catalogue.csv');
+    writeFileSync(csv, 'Item_SKU,Item_Name,Brand,Category,MSRP,Main_Image_URL,Status\nA,100 x 50 H3.2 Treated Timber,Fixture,Timber,12.50,https://example.test/a.png,Active\nB,Retired product,Fixture,Timber,2,,Discontinued\nC,Unpriced item,Fixture,Timber,,,Active\n');
+    let count: number;
+    try { count = await loadPlacemakersCsvProducts(mockDb, csv); }
+    finally { rmSync(dir, { recursive: true }); }
+    assert.equal(count, 2);
+    assert.equal(inserted.find(product => product.sku === 'C').priceUSD, undefined);
     assert.equal(inserted.length, count);
 
     // Verify discontinued exclusion

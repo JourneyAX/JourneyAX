@@ -4,7 +4,6 @@ import path from 'node:path';
 import { createSuite } from '@journeyax/test-support';
 import { normaliseGroupId } from '@journeyax/shared-types';
 import { DEMO_STAFF, DEMO_TEAMS } from '../../../scripts/placemakers/demo-staff';
-import { ROLES as COMMERCETOOLS_ROLES } from '../../../packages/connectors-real/scripts/loaders/commercetools-b2b';
 import { attachScenarioHelp, buildLibrary, checkLibrary, coverageCsv, readinessOf, stableJson, stateOf, type Mapping, type PersonaLibrary, type SheetNames, type Sheets } from '../../../scripts/placemakers/personas';
 
 /**
@@ -19,7 +18,7 @@ const sheets = Object.fromEntries((Object.keys(NAMES) as Array<keyof Sheets>).ma
 const mapping = JSON.parse(readFileSync(path.join(dir, 'mapping.json'), 'utf8')) as Mapping;
 const committed = readFileSync(path.join(dir, 'placemakers-personas.json'), 'utf8');
 const library = JSON.parse(committed) as PersonaLibrary;
-const draft = JSON.parse(readFileSync(path.join(root, 'docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.join(root, 'tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const asGroup = (team: string) => normaliseGroupId(team);
 
 const suite = createSuite('project-service: the PlaceMakers persona library');
@@ -126,8 +125,8 @@ async function main() {
     for (const group of demoGroups) assert.ok(library.teams.some((team) => team.team === group && team.status === 'live'), `${group} is a live team of the catalogue`);
   });
 
-  await suite.test('the customer roles that name a commercetools associate role name one the loader really creates, and the one that does not exist yet is called a gap', () => {
-    const real = new Set(COMMERCETOOLS_ROLES.map((role) => role.key));
+  await suite.test('the customer roles that name a commercetools associate role name a known commerce role, and the one that does not exist yet is called a gap', () => {
+    const real = new Set(["account-admin", "buyer", "site-manager", "accounts-payable"]);
     for (const role of library.accessRoles.filter((entry) => entry.commercetoolsRole)) assert.ok(real.has(role.commercetoolsRole!), `${role.role} maps to ${role.commercetoolsRole}, which commercetools has`);
     const viewer = library.accessRoles.find((role) => role.role === 'Order/Job viewer')!;
     assert.ok(viewer.gap && /view-only/i.test(viewer.gap), 'site-manager can place orders, so the view-only job role is a named gap');

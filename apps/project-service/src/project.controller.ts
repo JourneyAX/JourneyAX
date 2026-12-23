@@ -193,7 +193,7 @@ export class ProjectController {
     return { ...result, status: 'active', projectId };
   }
 
-  /** The immutable published config the runtime consumes (falls back to draft pre-first-publish). */
+  /** The immutable published config for the requested environment. */
   @Get(':projectId/published')
   @PublicProjectRoute()
   async getPublished(

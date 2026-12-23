@@ -1,6 +1,6 @@
 import { Injectable, NestMiddleware } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
-import { parseRoute } from './gateway.registry';
+import { parseRoute, requestedProject } from './gateway.registry';
 import { requiredPermission, can, permissionsFor, resolveServiceUrl } from '@journeyax/shared-types';
 
 /**
@@ -78,7 +78,8 @@ export class AuthGuard implements NestMiddleware {
       return next();
     }
 
-    const { projectId, domain } = parseRoute(path);
+    const { domain } = parseRoute(path);
+    const projectId = requestedProject(req.originalUrl);
 
     // ── Cross-Tenant Scope Isolation: URL target vs header mismatch ──
     if (projectId && req.headers['x-tenant-id']) {

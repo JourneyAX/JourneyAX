@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { OctagonAlert } from "lucide-react";
 import type { OkfReleaseMeta, OkfRevocationSummary } from "../../lib/api";
 import { revocationTone, splitRevocations } from "./okf-model";

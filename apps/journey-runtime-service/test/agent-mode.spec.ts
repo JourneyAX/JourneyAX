@@ -453,7 +453,7 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
   });
 
   test('the PlaceMakers draft opens a broad request with a welcome and a question card built from real options, and carries its skills as data', () => {
-    const draft = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+    const draft = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
     const prompt: string = draft.agents[0].systemPromptTemplate;
     const broad = prompt.slice(prompt.indexOf('- Broad request:'), prompt.indexOf('- Narrow request:'));
     assert.ok(broad.includes('browse_range') && broad.includes('Ask on a question card'), 'the broad-request rule points at the skills');
@@ -3617,8 +3617,9 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
     });
 
     test('PlaceMakers 33,600 product catalog speed test', async () => {
-      const csvPath = path.resolve('apps/journeyax-web/public/data/placemakers-products.csv');
-      if (!fs.existsSync(csvPath)) return; // Gracefully skip if CSV is not in local checkout
+      const csvPath = process.env.PLACEMAKERS_CATALOGUE_CSV;
+      if (!csvPath) return; // Optional full-catalogue benchmark with an explicit private source.
+      assert.ok(fs.existsSync(csvPath), 'Configured catalogue snapshot does not exist');
 
       const content = fs.readFileSync(csvPath, 'utf8');
       const lines = content.split('\n');

@@ -7,7 +7,7 @@
  * embedding) and `persona.systemPromptOverrides` via project-service. The agent
  * loads these per turn, so changes take effect on the next conversation.
  */
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Cpu, Save, Sparkles, Puzzle, Route, KeyRound } from "lucide-react";
 import { compileModelPolicy } from "@journeyax/business-pack";
 import { projectApi, LLM_OPTIONS, EMBEDDING_OPTIONS, CAPABILITY_CATALOG, type Project, type ContextDimension } from "../lib/api";

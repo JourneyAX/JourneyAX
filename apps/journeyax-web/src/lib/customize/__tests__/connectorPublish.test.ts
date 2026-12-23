@@ -13,7 +13,7 @@ import { readConnectorStatuses, statusUrlsFromEnv } from '../connectorStatus';
 let passed = 0;
 const check = async (name: string, fn: () => Promise<void> | void) => { await fn(); passed++; console.log(`  ✓ ${name}`); };
 
-const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const TEAMS = ['Customer Service', 'Sales', 'Branch', 'Finance'].map((name) => ({ id: name.toLowerCase().replace(/\s+/g, '-'), name }));
 
 function service(opts: { publish?: 'ok' | 'refuse' | 'down'; patch?: 'ok' | 'refuse' } = {}) {

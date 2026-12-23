@@ -599,9 +599,8 @@ export class ProjectService {
     if ((dto as any).intro) $set.intro = (dto as any).intro;
     // Sample-customer demo fixtures: replaced wholesale (profiles/orders/offers/
     // inventory are one coherent, fictional dataset — never merged piecemeal).
-    if ((dto as any).demoCustomers !== undefined) $set.demoCustomers = (dto as any).demoCustomers;
     // Product-matching config lists (hand-offs, purchase limits, storage guide):
-    // replaced wholesale, like intro/demoCustomers.
+    // replaced wholesale, like intro.
     for (const k of ['handoffs', 'purchaseLimits', 'storageGuide', 'scenarios']) {
       if ((dto as any)[k] !== undefined) $set[k] = (dto as any)[k];
     }
@@ -788,22 +787,14 @@ export class ProjectService {
     if (!draft) return null;
     const active = environmentId === 'production' ? (draft as any).activeVersion : (draft as any).environmentVersions?.[environmentId]?.version;
 
-    if (!active || !this.isConnected) {
-      if (environmentId !== 'production' || process.env.NODE_ENV === 'production') {
-        return null;
-      }
-      return { ...draft, published: false };
-    }
+    if (!active || !this.isConnected) return null;
 
     try {
       const snap = await this.versionsCol.findOne({ projectId: pid, version: active });
       if (snap && ((snap as any).environmentId || 'production') === environmentId) return { ...snap.config, published: true };
     } catch {}
 
-    if (environmentId !== 'production' || process.env.NODE_ENV === 'production') {
-      return null;
-    }
-    return { ...draft, published: false };
+    return null;
   }
 
   /** Version history (metadata only — the audit trail). */

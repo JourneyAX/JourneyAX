@@ -109,7 +109,7 @@ const PLAYBOOKS: Record<string, string> = {
 
 const PARKED = ['sap-commerce', 'mulesoft', 'salsify', 'bloomreach', 'uxcam', 'location'];
 
-const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const published = draft.extensions.connectors as ConnectorsExtension;
 const REAL = ['commercetools', 'salesforce', 'google-analytics', 'power-bi', 'zendesk'];
 /** The pack as published switches the real systems on one at a time, as each vendor account is ready. The table below is about who may do what once they are all on, so it works on a copy with the four real ones on. */

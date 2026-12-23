@@ -21,7 +21,7 @@ import {
   type CardType, type ThemeTokens, type UiTheme, type SavedTheme,
 } from "@journeyax/ui-cards";
 import { CardRenderer } from "@journeyax/ui-cards/react";
-import { cardsApi, projectApi, type Project, type CardListEntry } from "../lib/api";
+import { cardsApi, projectApi, publicationEnvironment, type Project, type CardListEntry } from "../lib/api";
 import { sampleStateFor } from "../lib/cardSampleState";
 import { CardPuckEditor } from "./CardPuckEditor";
 import { JsonSpecDesigner } from "./JsonSpecDesigner";
@@ -315,7 +315,8 @@ export function CardsTheme({ project, onSaved }: { project: Project; onSaved?: (
     finally { setBusy(false); }
   }
 
-  const hasUnpublished = (project.version || 0) !== (project.activeVersion || 0);
+  const activeVersion = publicationEnvironment === "production" ? project.activeVersion : project.environmentVersions?.[publicationEnvironment]?.version;
+  const hasUnpublished = !activeVersion || (project.version || 0) > activeVersion;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -334,7 +335,7 @@ export function CardsTheme({ project, onSaved }: { project: Project; onSaved?: (
               color: hasUnpublished ? "#8A6116" : "#1F8A4C",
             }}
           >
-            {hasUnpublished ? `Draft v${project.version} · Live v${project.activeVersion ?? 0}` : `Published v${project.activeVersion ?? 0}`}
+            {hasUnpublished ? `Draft v${project.version} · ${publicationEnvironment.toUpperCase()} active v${activeVersion ?? 0}` : `${publicationEnvironment.toUpperCase()} published v${activeVersion ?? 0}`}
           </span>
           <button type="button" onClick={publish} disabled={busy} className="btn y">
             {busy ? "Working…" : "Publish"}
@@ -608,7 +609,7 @@ function TokensTab({
       <div className="panel theme-preview" data-testid="theme-preview">
         <div className="theme-preview-head">
           <span className="theme-preview-pulse" aria-hidden />
-          Live preview
+          Template preview · example data
         </div>
         <div className="theme-preview-stage">
           <CardPreview cardType="products" spec={DEFAULT_TEMPLATES.products} tokens={mergedTokens} />

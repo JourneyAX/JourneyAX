@@ -10,7 +10,7 @@
  */
 import React, { useEffect, useState } from "react";
 import { UploadCloud, History, RotateCcw, X } from "lucide-react";
-import { projectApi, type Project, type ConfigVersionMeta } from "../lib/api";
+import { projectApi, publicationEnvironment, type Project, type ConfigVersionMeta } from "../lib/api";
 
 export function PublishControl({ project, onChanged }: { project: Project; onChanged: () => void }) {
   const [versions, setVersions] = useState<ConfigVersionMeta[]>([]);
@@ -19,7 +19,7 @@ export function PublishControl({ project, onChanged }: { project: Project; onCha
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = React.useCallback(async () => {
-    try { setVersions(await projectApi.versions(project.projectId)); } catch { setVersions([]); }
+    try { setVersions((await projectApi.versions(project.projectId)).filter(v => (v.environmentId || 'production') === publicationEnvironment)); } catch { setVersions([]); }
   }, [project.projectId]);
 
   useEffect(() => { load(); setMsg(null); }, [load]);
@@ -60,14 +60,14 @@ export function PublishControl({ project, onChanged }: { project: Project; onCha
       {msg && <span className="micro" style={{ color: msg.includes("failed") ? "#B7392D" : "var(--jx-gray-600)" }}>{msg}</span>}
       <span
         className="micro"
-        title={activeMeta ? `Runtime is on v${activeMeta.version} (published ${new Date(activeMeta.publishedAt).toLocaleString()})` : "Never published — runtime uses the draft"}
+        title={activeMeta ? `Runtime is on v${activeMeta.version} (published ${new Date(activeMeta.publishedAt).toLocaleString()})` : "No active published configuration found"}
         style={{
           padding: "3px 8px", borderRadius: 6, fontWeight: 700, fontSize: 10.5,
           background: dirty ? "rgba(255,214,0,0.25)" : "var(--jx-gray-100)",
           color: "var(--jx-gray-700)", border: "1px solid var(--jx-gray-200)", whiteSpace: "nowrap",
         }}
       >
-        {activeMeta ? `v${activeMeta.version}` : "draft"}{dirty ? " · unpublished changes" : " · live"}
+        {publicationEnvironment.toUpperCase()} · {activeMeta ? `v${activeMeta.version}` : "draft"}{dirty ? " · unpublished changes" : " · live"}
       </span>
       <button className="btn y" onClick={publish} disabled={busy}
         style={{ padding: "6px 12px", fontSize: 12 }} title="Snapshot the draft as an immutable version the runtime consumes">
@@ -86,12 +86,12 @@ export function PublishControl({ project, onChanged }: { project: Project; onCha
           boxShadow: "0 12px 34px rgba(0,0,0,0.16)", padding: 10,
         }}>
           <div className="between" style={{ marginBottom: 6 }}>
-            <b style={{ fontSize: 12.5, color: "var(--jx-black)" }}>Config versions — {project.projectId}</b>
+            <b style={{ fontSize: 12.5, color: "var(--jx-black)" }}>Config versions — {project.projectId} · {publicationEnvironment.toUpperCase()}</b>
             <button onClick={() => setOpen(false)} style={{ border: "none", background: "transparent", cursor: "pointer" }}><X size={14} /></button>
           </div>
           {versions.length === 0 && (
             <div className="micro" style={{ color: "var(--jx-gray-500)", padding: "6px 2px" }}>
-              Never published. The runtime is using the live draft — click Publish to pin a version.
+              No published configuration found. Publish a validated release before serving this configuration.
             </div>
           )}
           <div style={{ maxHeight: 260, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { SERVICE_REGISTRY, resolveService, parseRoute } from './gateway.registry';
+import { SERVICE_REGISTRY, resolveService, parseRoute, requestedProject } from './gateway.registry';
 import { GoogleAuth } from 'google-auth-library';
 import {
   signGatewayAssertion,
@@ -354,7 +354,7 @@ export class GatewayService {
     const segments = path.split(/[?#]/)[0].split('/').filter(Boolean);
     // parseRoute supplies a legacy production default even when no environment
     // appears in the URL. That default must not override deployment configuration.
-    if (route.projectId && segments[3] !== route.domain && route.environmentId) {
+    if (route.domain !== 'projects' && route.projectId && segments[3] !== route.domain && route.environmentId) {
       if (!['dev', 'test', 'staging', 'production'].includes(route.environmentId)) throw new Error('Unsupported route environment.');
       return route.environmentId;
     }
@@ -483,11 +483,8 @@ export class GatewayService {
       };
     }
 
-    const { projectId, domain } = parseRoute(path);
-    const queryMatch = path.match(/[?&]projectId=([^&]+)/);
-    const queryProjectId = queryMatch ? decodeURIComponent(queryMatch[1]) : null;
-    const effectiveProjectId = projectId || queryProjectId;
-    const tenantId = effectiveProjectId || String(headers['x-tenant-id'] || '');
+    const { domain } = parseRoute(path);
+    const tenantId = requestedProject(path) || String(headers['x-tenant-id'] || '');
 
     // ── Open sign-up: a plain customer in a real project, nothing else ───
     if (method.toUpperCase() === 'POST' && isRegistrationPath(path)) {
@@ -629,11 +626,8 @@ export class GatewayService {
     const downstreamUrl = `${resolved.baseUrl}${path}`;
     console.log(`[Gateway] Streaming → ${downstreamUrl}`);
 
-    const { projectId, domain } = parseRoute(path);
-    const queryMatch = path.match(/[?&]projectId=([^&]+)/);
-    const queryProjectId = queryMatch ? decodeURIComponent(queryMatch[1]) : null;
-    const effectiveProjectId = projectId || queryProjectId;
-    const tenantId = effectiveProjectId || String(headers['x-tenant-id'] || '');
+    const { domain } = parseRoute(path);
+    const tenantId = requestedProject(path) || String(headers['x-tenant-id'] || '');
 
     // ── Edge Validation ──────────────────────────────────────────────────
     if (domain !== 'auth' && domain !== 'projects' && domain !== 'organizations') {

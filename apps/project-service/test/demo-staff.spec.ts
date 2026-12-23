@@ -78,7 +78,7 @@ async function main() {
   });
 
   await suite.test('with the draft pack\'s access table the demo customer-service person opens on the customer-service agent and the sales rep on the quote desk', async () => {
-    const draft = JSON.parse((await import('node:fs')).readFileSync((await import('node:path')).resolve(__dirname, '../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+    const draft = JSON.parse((await import('node:fs')).readFileSync((await import('node:path')).resolve(__dirname, '../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
     const project = { agents: draft.agents, extensions: draft.extensions, defaultAgentId: draft.defaultAgentId };
     const teams = planDemoStaff('placemakers').teams;
     const opens = (audience: 'shopper' | 'staff', groups: string[]) => buildAccessPreview(project as any, teams, { audience, groups }).agents.find((a) => a.opensFirst)?.agentId;

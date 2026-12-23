@@ -22,7 +22,7 @@ const MAPPING_FILE = path.join(WORKTREE, 'docs/agent-instructions/jax-iq/account
 const raw = JSON.parse(readFileSync(MAPPING_FILE, 'utf8'));
 const mapping = parseKeyMapping(raw);
 const clone = <T>(value: T): T => structuredClone(value);
-const erpSeed = JSON.parse(readFileSync(path.join(WORKTREE, 'packages/connectors-sample/connectors/ace-erp/seed.json'), 'utf8'));
+const erpSeed = JSON.parse(readFileSync(path.join(WORKTREE, 'tests/fixtures/connector-contracts/connectors/ace-erp/seed.json'), 'utf8'));
 const readSource = (relative: string) => readFileSync(path.join(WORKTREE, relative), 'utf8');
 
 /** system, field, kind, use, evidence, ready: the plan's list, one row per field. */
@@ -141,15 +141,13 @@ async function main() {
     assert.deepEqual(normaliseKeyValue('ACC-1', number), { ok: false, reason: 'pattern' });
   });
 
-  await suite.test('the number is read from a description with the connector\'s own pattern, and from the description the loader writes', () => {
+  await suite.test('the number is read from a description with the connector\'s own pattern, and from the archived description', () => {
     const note = entryOf('salesforce', 'sf_account_note');
     const connector = /const NUMBER_NOTE = \/(.+)\/;/.exec(readSource('packages/connectors-real/src/connectors/salesforce.ts'));
     assert.ok(connector, 'the connector\'s NUMBER_NOTE pattern is still where it was');
     assert.equal(note.extract!.pattern, connector[1], 'the mapping uses the connector\'s pattern, character for character');
-    const loader = readSource('packages/connectors-real/scripts/loaders/salesforce.ts');
-    assert.ok(loader.includes('Account number ${account.accountId}.'), 'the loader writes the sentence the pattern reads');
     const written = 'Trade type: concreter. Tier: silver. Home branch: 224. Account manager: Hemi Ashworth. Credit limit: 10000. Terms: 20th of the month. Account number ACC-0001. commercetools unit acc-0001. Sample data.';
-    assert.ok(written.length < MAX_PATTERN_INPUT_LENGTH, 'a description the loader writes is within the limit');
+    assert.ok(written.length < MAX_PATTERN_INPUT_LENGTH, 'an archived description is within the limit');
     assert.deepEqual(extractNoteKey(written, note.extract!, note), { ok: true, value: 'ACC-0001' });
     assert.deepEqual(extractNoteKey('Account number acc-0007. later text', note.extract!, note), { ok: true, value: 'ACC-0007' }, 'read in the key kind\'s case');
   });
@@ -247,7 +245,7 @@ async function main() {
     const salesforce = readSource('packages/connectors-real/src/connectors/salesforce.ts');
     for (const field of ['accountId', 'Description']) assert.ok(salesforce.includes(field), `salesforce ${field}`);
     assert.ok(readSource('packages/connectors-real/src/connectors/zendesk.ts').includes('tags:${String(args.tag)}'), 'zendesk finds tickets by tag');
-    const erp = JSON.parse(readSource('packages/connectors-sample/connectors/ace-erp/connector.json'));
+    const erp = JSON.parse(readSource('tests/fixtures/connector-contracts/connectors/ace-erp/connector.json'));
     assert.ok(erp.tools.some((tool: any) => tool.name === 'account_balance'), 'the ERP tool that returns the whole row');
     const fields = new Set(Object.keys(erpSeed.collections.account_balances[0]));
     for (const entry of mapping.keys.filter((candidate) => candidate.system === 'ace-erp')) assert.ok(fields.has(entry.field), `the sample ERP row has ${entry.field}`);

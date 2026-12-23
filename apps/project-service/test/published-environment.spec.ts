@@ -50,3 +50,12 @@ test('anonymous published branding excludes credential headers recursively witho
   assert.equal(legacy.connectionRef, extra.connectionRef); assert.equal(legacy.secretRef, extra.secretRef);
   assert.equal(JSON.stringify(await db.collection('config_versions').findOne({ projectId: 'tenant-a', version: 1 })), before);
 });
+
+
+test('production with no active snapshot or missing version never serves the mutable draft', async () => {
+  const { db, projectService } = await fixture();
+  await db.collection('tenant_configs').updateOne({ projectId: 'tenant-a' }, { $set: { activeVersion: 99 } });
+  assert.equal(await projectService.getPublishedConfig('tenant-a'), null);
+  await db.collection('tenant_configs').updateOne({ projectId: 'tenant-a' }, { $unset: { activeVersion: '' } });
+  assert.equal(await projectService.getPublishedConfig('tenant-a'), null);
+});

@@ -9,7 +9,7 @@ import type { ReleaseVerificationFailureReason } from '@journeyax/business-pack'
 import { errorFor } from '../../connectors-real/src/http';
 import { RealConnectorServer } from '../../connectors-real/src/server';
 import { ToolError, type RealConnector } from '../../connectors-real/src/types';
-import { SampleConnectorServer } from '../../connectors-sample/src/server';
+import { SampleConnectorServer } from '../../../tests/fixtures/connector-contracts/src/server';
 import * as errorsModule from '../src/errors';
 import * as portsModule from '../src/ports';
 import { JAX_IQ_ERROR_CODES, JAX_IQ_ERROR_TABLE, classifyConnectorFailure, isJaxIqErrorCode } from '../src/errors';

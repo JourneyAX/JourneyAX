@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import { useRef } from "react";
 import { Download, Upload } from "lucide-react";
 import type { OkfReleaseMeta } from "../../lib/api";
 

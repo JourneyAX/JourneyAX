@@ -21,8 +21,9 @@
 import { readFileSync, writeFileSync } from 'fs';
 import path from 'path';
 
-const SRC = '/Users/mahaveer/Downloads/pmContentIndex-br-cronJob_20260821.jsonl';
-const OUT = path.resolve(__dirname, '../../public/data/placemakers-content-sitemap.xml');
+const SRC = process.argv[2];
+if (!SRC || !process.argv[3]) throw new Error('Supply an input file and a private output path.');
+const OUT = path.resolve(process.argv[3]);
 const BASE = 'https://www.placemakers.co.nz/online';
 
 function main() {

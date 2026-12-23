@@ -1,7 +1,7 @@
 "use client";
 
 /** Connector setup and the systems enabled for the selected project's assistant. */
-import React, { useState } from "react";
+import { useState } from "react";
 import { Globe, Plug } from "lucide-react";
 import type { Project } from "../lib/api";
 import { ASSISTANT_SYSTEM_OF_CARD, describeAssistantSystem, readAssistantSystems } from "../lib/assistantSystems";

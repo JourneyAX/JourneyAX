@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { projectApi, type Project } from "../lib/api";
 import { authedFetch } from "../lib/authed-fetch";
 

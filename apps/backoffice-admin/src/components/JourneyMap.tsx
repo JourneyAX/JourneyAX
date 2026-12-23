@@ -15,7 +15,7 @@
  * tenant-specific. A project whose guidance still carries numbered
  * "JOURNEY n — …" paragraphs (PlaceMakers) gets those listed too.
  */
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Route, Puzzle, Compass, MessageSquare, PencilLine, GitBranch, Shield, AlertTriangle, HelpCircle, Sparkles, Filter, ListChecks } from "lucide-react";
 import { CAPABILITY_CATALOG, SERVICES, type Project } from "../lib/api";
 
@@ -76,7 +76,6 @@ export function JourneyMap({ project, onEdit, onOpenBuilder }: { project: Projec
   const handoffs = (p.handoffs || []) as { label: string; match?: any }[];
   const limits = (p.purchaseLimits || []) as { maxQuantity: number; reason?: string; match?: any }[];
   const storageGuide = (p.storageGuide || []) as any[];
-  const demoProfiles = (p.demoCustomers?.profiles || []) as any[];
   const graphTools = new Set<string>((graph?.nodes || []).map((n: any) => n?.data?.capabilityId).filter(Boolean));
   const missingCaps = [...graphTools].filter((t) => !has(t));
 
@@ -116,7 +115,7 @@ export function JourneyMap({ project, onEdit, onOpenBuilder }: { project: Projec
       plugins: rulesByScope("conversation").map((r) => ({ text: `Rule · ${r.name}` })) },
     { id: "history", title: "Signed in — match past history", platform: "Own orders only, bound server-side; historical price kept distinct from today's.",
       plugins: [
-        { text: demoProfiles.length ? `Customer history tools · ${demoProfiles.length} sample profiles` : "Customer history tools", off: !has("customerHistory") },
+        { text: "Customer history tools", off: !has("customerHistory") },
         ...rulesByScope("escalation").map((r) => ({ text: `Rule · ${r.name}` })),
       ] },
     { id: "support", title: "Support & how-to, beside the loop", platform: "Answers from ingested guides and policies, never memory; every answer ends with one door back into buying.",

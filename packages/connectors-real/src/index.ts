@@ -10,7 +10,6 @@ export * from './types';
 export * from './server';
 export * from './validate';
 export { commercetools, salesforce, googleAnalytics, powerBi, zendesk, sapS4hana };
-export { mongoDemoErp, DEMO_ERP_COLLECTIONS } from './connectors/mongo-demo-erp';
 
 /** Every real connector, built from the given settings. A connector whose settings are missing is still in the list; it just says it is not connected. */
 export function createRealConnectors(env: Env = process.env, deps: Partial<Deps> = {}): RealConnector[] {

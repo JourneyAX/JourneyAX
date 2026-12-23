@@ -17,7 +17,7 @@ function check(name: string, fn: () => void) {
 
 console.log('🧪 Draft pack: every dashboard tool is readable by the team it is for');
 
-const pack = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const pack = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const setting = DashboardSchema.parse(pack.extensions.dashboard);
 const registry = pack.extensions.connectors;
 

@@ -15,7 +15,7 @@ import { buildAccessPreview } from '../src/access-preview';
  */
 const root = path.resolve(__dirname, '../../..');
 const dir = path.join(root, 'docs/agent-instructions/personas');
-const draft = JSON.parse(readFileSync(path.join(root, 'docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.join(root, 'tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const library = JSON.parse(readFileSync(path.join(dir, 'placemakers-personas.json'), 'utf8')) as PersonaLibrary;
 const file = JSON.parse(readFileSync(path.join(dir, 'test-cases.json'), 'utf8')) as { cases: Case[] };
 interface Case {

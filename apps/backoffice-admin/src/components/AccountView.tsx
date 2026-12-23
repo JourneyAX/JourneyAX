@@ -4,7 +4,7 @@
  * Account — the REAL signed-in user + this workspace's organization (B5).
  * User comes from the auth session; org from organization-service.
  */
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { UserRound, Building2 } from "lucide-react";
 import type { Project } from "../lib/api";
 

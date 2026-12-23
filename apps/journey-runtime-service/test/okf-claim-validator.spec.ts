@@ -50,7 +50,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const placemakersDraft = JSON.parse(
-  readFileSync(path.resolve(__dirname, '../../../docs/agent-instructions/placemakers-draft.json'), 'utf8')
+  readFileSync(path.resolve(__dirname, '../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8')
 );
 const packOptions = {
   locale: 'en-NZ',

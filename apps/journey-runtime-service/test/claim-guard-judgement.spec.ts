@@ -13,7 +13,7 @@ import { validateOkfGeneratedClaims, withholdUnsupportedClaims } from '../src/ke
 import { ConversationPolicySchema } from '@journeyax/business-pack';
 import { chooseWithheldFallback, needsRepair, DEFAULT_FOUND_MESSAGE, foundMessageOf } from '../src/agent/withheld-fallback';
 
-const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const packOptions = { locale: 'en-NZ', referrals: draft.conversationPolicy?.referrals, extraClaimPatterns: draft.conversationPolicy?.extraClaimPatterns };
 
 // What the tools returned in those chats: product titles and group names.

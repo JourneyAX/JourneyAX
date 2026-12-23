@@ -25,7 +25,7 @@
  * (`POST /api/v1/projects/:projectId/publish`, `projectApi.publish`) — there is
  * no separate "journey graph" publish/version concept.
  */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useNodesState,
   useEdgesState,

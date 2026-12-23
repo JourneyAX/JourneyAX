@@ -1,7 +1,7 @@
 "use client";
 
 /** Manage and preview the selected tenant’s authored business rules. */
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2, RefreshCw, ShieldCheck, PencilLine, X, Check, Eye } from "lucide-react";
 import { SERVICES } from "../lib/api";
 

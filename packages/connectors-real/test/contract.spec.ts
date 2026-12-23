@@ -7,9 +7,9 @@ import { suite } from './helpers';
 /**
  * The pack and the real servers must agree on what each connector can do. The pack decides who may use which tool and which tools ask
  * first; the server decides what the tool does. If they drift apart, a tool could change data with no ask-first card, or the pack could
- * promise a tool the server does not have. The sample connectors are checked against the same pack by packages/connectors-sample.
+ * promise a tool the server does not have. The native declarations are checked against the configured pack.
  */
-const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const registry = new Map<string, any>(draft.extensions.connectors.connectors.map((entry: any) => [entry.connectorId, entry]));
 const connectors = createRealConnectors({});
 

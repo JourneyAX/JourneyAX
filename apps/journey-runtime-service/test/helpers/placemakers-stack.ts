@@ -39,7 +39,7 @@ const readVariant = (variable: string, fallback: string) => {
   const file = process.env[variable];
   return file ? JSON.parse(readFileSync(path.resolve(file), 'utf8')) : read(fallback);
 };
-const agentDraft = readVariant('PLACEMAKERS_DRAFT_FILE', 'docs/agent-instructions/placemakers-draft.json');
+const agentDraft = readVariant('PLACEMAKERS_DRAFT_FILE', 'tests/fixtures/placemakers/agent-draft.json');
 const agentSettings = readVariant('PLACEMAKERS_SETTINGS_FILE', 'docs/agent-instructions/placemakers-agent-settings.json');
 export const ENVIRONMENT = 'test';
 /** The evaluation pack has no connector registry (its secrets name the production environment), so the plugins it carries name no connector. */

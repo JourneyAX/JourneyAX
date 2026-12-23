@@ -25,7 +25,7 @@
  * refuses cross-origin reads outright (403) and the model host sends no CORS
  * headers, so a direct fetch yields a tainted texture and a blank canvas.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';

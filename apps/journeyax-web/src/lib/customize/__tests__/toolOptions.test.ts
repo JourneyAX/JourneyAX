@@ -10,7 +10,7 @@ import { BUILT_IN_TOOL_IDS, buildToolOptions, connectorToolIds } from '../toolOp
 let passed = 0;
 const check = (name: string, fn: () => void) => { fn(); passed++; console.log(`  ✓ ${name}`); };
 
-const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const TEAMS = ['customer-service', 'sales', 'branch', 'finance', 'marketing'].map((id) => ({ id, name: id }));
 const options = buildToolOptions({ extensions: draft.extensions }, TEAMS);
 const byId = new Map(options.map((o) => [o.id, o]));

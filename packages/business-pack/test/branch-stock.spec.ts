@@ -29,7 +29,7 @@ check('a missing or odd connector or tool, an unknown field, a stray input name 
 });
 
 check('the draft pack\'s own setting passes, and a pack carrying it still validates its extensions', () => {
-  const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+  const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
   const setting = draft.extensions.branchStock;
   assert.equal(BranchStockSchema.safeParse(setting).success, true);
   const extensions = (BusinessPackContentSchema.shape.extensions as any);

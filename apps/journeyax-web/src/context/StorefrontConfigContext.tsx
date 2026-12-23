@@ -91,12 +91,7 @@ export interface StorefrontConfig {
   handoffs?: { match: { category?: string; titleContains?: string; skuPrefix?: string; collection?: string }; label: string; url: string; note?: string }[];
   /** What buyers often mention about a kind of product (pack extension buyerFeedback); the details panel shows the one that fits. */
   buyerFeedback?: { when: string[]; mentions: string[]; watchFor?: string[] }[];
-  /** Sample-customer demo picker (public profile list only; history is read server-side). */
-  demoCustomers?: {
-    label: string;
-    disclaimer: string;
-    profiles: { id: string; name: string; role: string; country: string | null; scenario: string | null; summary: string | null; tryAsking: string[] }[];
-  } | null;
+
 }
 
 export interface FulfilmentConfig {
@@ -107,7 +102,7 @@ export interface FulfilmentConfig {
 }
 
 const DEFAULT: StorefrontConfig = {
-  projectId: 'caroma',
+  projectId: '',
   companyName: 'JourneyAX',
   theme: {},
   labels: { items: 'Products', itemsSingular: 'Product', headerTitle: 'AI Configurator' },
@@ -124,7 +119,6 @@ const DEFAULT: StorefrontConfig = {
   fulfilment: null,
   quoteIntro: null,
   complianceBadge: null,
-  demoCustomers: null,
   handoffs: [],
   buyerFeedback: [],
 };
@@ -234,7 +228,7 @@ function applyCardTheme(uiTheme: UiTheme | null | undefined, legacyTheme: Storef
 }
 
 export function StorefrontConfigProvider({ children }: { children: React.ReactNode }) {
-  const [config, setConfig] = useState<StorefrontConfig>(DEFAULT);
+  const [config, setConfig] = useState<StorefrontConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -242,11 +236,15 @@ export function StorefrontConfigProvider({ children }: { children: React.ReactNo
     // Pass the page's query through so ?project=<id> selects the tenant
     // (multi-storefront routing); domain-based resolution happens server-side.
     fetch('/api/config' + (typeof window !== 'undefined' ? window.location.search : ''))
-      .then((r) => r.json())
+      .then(async (r) => {
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.message || 'Published storefront configuration is unavailable.');
+        return data;
+      })
       .then((c: any) => {
         if (!alive) return;
-        if (c.error) {
-          setError(c.message || 'Project does not exist.');
+        if (c.error || typeof c.projectId !== 'string' || !c.projectId) {
+          setError(c.message || 'Published storefront configuration is unavailable.');
           return;
         }
         setRebrand(c.brandOverlay?.remove, c.brandOverlay?.rename, c.brandOverlay?.people);
@@ -254,7 +252,7 @@ export function StorefrontConfigProvider({ children }: { children: React.ReactNo
         applyTheme(c.theme || {});
         applyCardTheme(c.uiTheme || null, c.theme || {});
       })
-      .catch(() => { /* keep defaults */ });
+      .catch((err) => { if (alive) setError(err instanceof Error ? err.message : 'Published storefront configuration is unavailable.'); });
     return () => { alive = false; };
   }, []);
 
@@ -269,5 +267,6 @@ export function StorefrontConfigProvider({ children }: { children: React.ReactNo
     );
   }
 
+  if (!config) return <div role="status" style={{ padding: '2rem', textAlign: 'center' }}>Loading storefront…</div>;
   return <Ctx.Provider value={config}>{children}</Ctx.Provider>;
 }

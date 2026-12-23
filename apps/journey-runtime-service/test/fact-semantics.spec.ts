@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { createSuite } from '@journeyax/test-support';
 import { TurnInterpreter, isAmbiguousMeasurementAnswer, isRecognisedMeasurement } from '../src/turn/interpret-event';
-import { formatCatalogPrice } from '../src/turn/price-format';
 import {
   isListFact,
   resolveFactRole,
@@ -87,14 +86,6 @@ async function main() {
     assert.deepEqual(custom.money.symbols, ['€']);
     assert.deepEqual(custom.promptRules, ['only json']);
     assert.deepEqual(custom.quantity, base.quantity);
-  });
-
-  await suite.test('prices are formatted in the declared currency and never assume a symbol', () => {
-    assert.equal(formatCatalogPrice(12.5, 'NZD', 'ask'), 'NZ$12.50');
-    assert.equal(formatCatalogPrice({ amountCents: 1999 }, 'eur', 'ask'), '€19.99');
-    assert.equal(formatCatalogPrice(10, undefined, 'ask'), '10.00');
-    assert.equal(formatCatalogPrice(null, 'NZD', 'ask'), 'ask');
-    assert.equal(formatCatalogPrice(0, 'NZD', 'ask'), 'ask');
   });
 
   await suite.test('measurement grammar is generic: units and compounds pass, bare or unknown-unit answers do not', () => {

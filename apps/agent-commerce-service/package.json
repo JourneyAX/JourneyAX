@@ -10,7 +10,6 @@
     "test:payment-recovery": "tsx --tsconfig tsconfig.json --test test/payment-recovery.spec.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.134.0",
     "@journeyax/business-pack": "*",
     "@journeyax/capability-sdk": "*",
     "@journeyax/database": "*",
@@ -23,7 +22,6 @@
     "dotenv": "^17.4.2",
     "google-auth-library": "^11.0.2",
     "mongodb": "^7.4.0",
-    "openai": "^6.45.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "stripe": "^22.3.2"

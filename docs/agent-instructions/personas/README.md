@@ -27,7 +27,7 @@ python3 -c "import csv,openpyxl,sys;wb=openpyxl.load_workbook(sys.argv[1],read_o
 ## What it feeds
 
 - **Demo logins** (`scripts/placemakers/demo-staff.ts`): each login names the persona it stands for; a test checks the team matches the catalogue.
-- **The pack draft** (`docs/agent-instructions/placemakers-draft.json`): the Branch and Finance teams' connector rules, and seven staff playbooks (on-demand skills, access rows for staff groups only).
+- **The pack draft** (`tests/fixtures/placemakers/agent-draft.json`): the Branch and Finance teams' connector rules, and seven staff playbooks (on-demand skills, access rows for staff groups only).
 - **Tests** (`apps/project-service/test/personas-library.spec.ts`, `personas-cases.spec.ts`, `persona-access.spec.ts`).
 
 The sheets say the personas and roles are proposed, not an export of real PlaceMakers logins.

@@ -50,3 +50,7 @@ test-*.ts
 Dockerfile.template
 cloudbuild.yaml
 cloudbuild-*.yaml
+
+artifacts/
+logs/
+.worktrees/

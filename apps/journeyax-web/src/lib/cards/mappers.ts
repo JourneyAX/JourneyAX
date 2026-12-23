@@ -24,7 +24,7 @@ const fmtMoney = (n: number | undefined | null, currency: string, symbol?: strin
 
 const stockLabel = (l: { inStock?: boolean; branchStock?: { status: string; clickAndCollectReady: boolean; collectionTimeframe: string } }) => {
   if (l.branchStock) return `${l.branchStock.status}${l.branchStock.clickAndCollectReady ? ` · ${l.branchStock.collectionTimeframe}` : ''}`;
-  return l.inStock === false ? 'Out of stock' : l.inStock === true ? 'In stock' : undefined;
+  return l.inStock === false ? 'Catalogue unavailable' : undefined;
 };
 
 /** A model occasionally puts a refusal ("I'm sorry, but I can't assist with
@@ -56,14 +56,14 @@ export function mapProductsCard(products: RecommendedProduct[], heading?: string
   // back to its icon (data-driven; no tenant URL pattern baked in here).
   // One tile per SKU — a duplicate row from retrieval also duplicated a React key.
   const seen = new Set<string>();
-  const list = products.filter((p) => { const k = String(p.sku || '').toUpperCase(); if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; });
+  const list = products.filter((p) => { const k = String(p.sku || '').trim().toUpperCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; });
   const urls = list.map((p) => p.imageUrl).filter(Boolean) as string[];
   const sharedPlaceholder = list.length > 1 && urls.length === list.length && new Set(urls).size === 1;
   return {
     heading,
     closing,
     products: list.map((p, i) => ({
-      sku: p.sku || `unsku-${i}`,
+      sku: p.sku!.trim(),
       title: p.name,
       description: usableReason(p.description, p.name),
       imageUrl: sharedPlaceholder ? null : usableImage(p.imageUrl),
@@ -135,8 +135,8 @@ export function mapQuoteCard(quote: ServerQuote, opts: {
   complianceBadge?: string | null;
 } = {}) {
   const branches = opts.fulfilment?.branches || [];
-  const readyCount = quote.lines.filter((l) => l.branchStock?.clickAndCollectReady ?? l.inStock).length;
-  const status = opts.selectedBranchName
+  const readyCount = quote.lines.filter((l) => l.branchStock?.clickAndCollectReady === true).length;
+  const status = opts.selectedBranchName && quote.lines.every((l) => l.branchStock)
     ? `Checked — ${readyCount} of ${quote.lines.length} item${quote.lines.length === 1 ? '' : 's'} ready for Click & Collect at ${opts.selectedBranchName}`
     : undefined;
   return {
@@ -148,7 +148,7 @@ export function mapQuoteCard(quote: ServerQuote, opts: {
     sub: opts.quoteIntro || (opts.closing === 'bag'
       ? 'Review what’s in your bag — prices and stock are checked live.'
       : 'Review your order below — I’ll re-validate and re-price as you go.'),
-    compliance: opts.closing === 'bag' ? (opts.complianceBadge || undefined) : (opts.complianceBadge || 'Compatibility validated'),
+    compliance: quote.validation.ok ? opts.complianceBadge || undefined : undefined,
     ctaLabel: opts.closing === 'bag' ? 'Checkout' : 'Approve & pay securely',
     linesLabel: opts.closing === 'bag' ? 'Items' : 'Bill of materials',
     lines: quote.lines.map((l) => ({
@@ -190,6 +190,9 @@ export function mapQuoteCard(quote: ServerQuote, opts: {
     notes: [
       quote.installationSummary ? { title: 'Installation', text: quote.installationSummary } : null,
       quote.warrantySummary ? { title: 'Warranty & compliance', text: quote.warrantySummary } : null,
+      quote.leadTimeSummary ? { title: 'Lead time', text: quote.leadTimeSummary } : null,
+      ...quote.validation.errors.map((text) => ({ title: 'Quote issue', text })),
+      ...quote.validation.warnings.map((text) => ({ title: 'Quote warning', text })),
     ].filter(Boolean) as { title: string; text: string }[],
     ordering: false,
   };
@@ -207,15 +210,17 @@ export function mapAccessoriesCard(items: AccessoryItem[]) {
     required: 'Required', recommended: 'Recommended', optional: 'Optional',
   };
   const byGroup: Record<string, AccessoryItem[]> = {};
-  for (const it of items) (byGroup[it.group] ||= []).push(it);
+  for (const it of items) {
+    if (it.sku?.trim()) (byGroup[it.group] ||= []).push(it);
+  }
   return {
     groups: (['required', 'recommended', 'optional'] as const)
       .filter((g) => byGroup[g]?.length)
       .map((g) => ({
         key: g,
         label: groupLabel[g],
-        items: byGroup[g].map((it, i) => ({
-          sku: it.sku || `${g}-${i}`,
+        items: byGroup[g].map((it) => ({
+          sku: it.sku!.trim(),
           title: it.name,
           imageUrl: usableImage(it.imageUrl),
           price: it.price ?? null,

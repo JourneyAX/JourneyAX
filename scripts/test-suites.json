@@ -9,7 +9,7 @@
       "public-path",
       "portfolio-migration-offline",
       "capability-sdk",
-      "connectors-sample",
+      "connector-contract-fixtures",
       "connectors-real",
       "jax-iq",
       "jax-iq-service",
@@ -51,7 +51,6 @@
       "tsc:business-pack",
       "tsc:knowledge",
       "tsc:capability-sdk",
-      "tsc:connectors-sample",
       "tsc:connectors-real",
       "tsc:jax-iq",
       "tsc:jax-iq-service",
@@ -202,7 +201,10 @@
     "portfolio-migration-offline": {
       "cwd": ".",
       "command": "node --import tsx scripts/portfolio-inventory.spec.ts",
-      "env": { "TEST_MONGODB_URI": "", "MONGODB_URI": "" }
+      "env": {
+        "TEST_MONGODB_URI": "",
+        "MONGODB_URI": ""
+      }
     },
     "tsc:canary": {
       "cwd": "packages/canary",
@@ -215,14 +217,6 @@
     "web-unit": {
       "cwd": ".",
       "command": "for f in $(find apps/journeyax-web/src -name '*.test.ts' | sort); do npx tsx --tsconfig apps/journeyax-web/tsconfig.json $f || exit 1; done"
-    },
-    "connectors-sample": {
-      "cwd": "packages/connectors-sample",
-      "command": "npm test"
-    },
-    "tsc:connectors-sample": {
-      "cwd": "packages/connectors-sample",
-      "command": "npx tsc --noEmit -p ."
     },
     "connectors-real": {
       "cwd": "packages/connectors-real",
@@ -386,6 +380,10 @@
     "dev-startup": {
       "cwd": ".",
       "command": "node --test scripts/dev/stack-config.test.mjs"
+    },
+    "connector-contract-fixtures": {
+      "cwd": ".",
+      "command": "node --import tsx tests/fixtures/connector-contracts/test/engine.spec.ts && node --import tsx tests/fixtures/connector-contracts/test/contract.spec.ts"
     }
   }
 }

@@ -36,7 +36,7 @@ const outFile = path.resolve(option('out') ?? path.join(base, 'placemakers-perso
 const coverageFile = option('coverage-csv') ? path.resolve(option('coverage-csv')!) : undefined;
 const casesFile = path.join(base, 'test-cases.json');
 const casesMdFile = path.resolve(option('cases-md') ?? path.join(base, 'TEST-CASES.md'));
-const draftFile = path.join(root, 'docs/agent-instructions/placemakers-draft.json');
+const draftFile = path.join(root, 'tests/fixtures/placemakers/agent-draft.json');
 const CHECK = flag('check');
 
 const NAMES: SheetNames = {

@@ -7,7 +7,7 @@
  * number id at runtime, so every project runs its own WhatsApp number/token —
  * no shared env, fully multi-tenant.
  */
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { MessageCircle, Save, Globe } from "lucide-react";
 import { projectApi, type Project } from "../lib/api";
 

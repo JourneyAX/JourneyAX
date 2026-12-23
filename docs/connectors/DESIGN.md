@@ -144,7 +144,7 @@ Some connectors are used with one shared sign-in for the whole shop (stock, prod
 
 `packages/connectors-sample` serves the 11 connectors of the plan (45 tools) from one process, one MCP endpoint per connector (`POST /mcp/<connector>`). The server code is generic (it knows nothing about any shop); each connector is data: a `connector.json` (its tools, each with a small declarative description of what it does to the records) and a `seed.json` (the records). A build script writes the seed files from the PlaceMakers data folder (read only); invented records carry `sample: true`. Each tenant the server is started for gets its own copy of the records, so a write by one is never seen by another. See `packages/connectors-sample/README.md` for how to run it and for the record counts, and each connector's README for which fields are real and which are made up.
 
-The pack's draft (`docs/agent-instructions/placemakers-draft.json`) declares all 11 as data under `extensions.connectors`: every read tool is allow, every tool that writes (`add_to_cart`, `create_case`, `send_message`) is ask first, for staff only. The two staff-facing agents in the draft name the three connector tools in their `allowedTools`.
+The pack's draft (`tests/fixtures/placemakers/agent-draft.json`) declares all 11 as data under `extensions.connectors`: every read tool is allow, every tool that writes (`add_to_cart`, `create_case`, `send_message`) is ask first, for staff only. The two staff-facing agents in the draft name the three connector tools in their `allowedTools`.
 
 ## 6. What is not needed
 

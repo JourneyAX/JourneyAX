@@ -85,7 +85,7 @@ export class JourneyCoordinator {
       sessionId,
       turnId,
       correlationId,
-      principalId: principalIdFor((request as any).verifiedIdentity, request.demoPrincipalId || request.customerId),
+      principalId: principalIdFor((request as any).verifiedIdentity, request.customerId),
       // The role and staff groups the gateway signed for this person; a request without a valid assertion is a shopper.
       principalRole: (request as any).verifiedIdentity?.role ?? 'customer',
       principalGroups: (request as any).verifiedIdentity?.groups,

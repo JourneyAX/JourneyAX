@@ -128,7 +128,7 @@ The ticket relationship is authored in `iq-retail-customer-access.json`. JAX IQ 
 
 Focused regression checks passed for dashboard schema and renderer (27 draft checks, 24 core checks, 15 runtime checks), event lookup (6), customer events (6), record-action UI (5), retail IQ identity (2), Zendesk (18), Salesforce (20), signed shopper scope (1), and SAP/identity candidate (41). Product evidence (22), publication source isolation (3), and package/app TypeScript checks passed. Real source reads and actual browser checks are separately recorded above. The private evidence files `customer-ticket-warranty-live.json` and `ticket-warranty-publication.json` are ignored by Git. Full monorepo acceptance and production deployment are outside this checkpoint.
 
-The V6 changes are committed in `308e23f` (SAP and IQ), `0f31307` (Salesforce schema compatibility), and `de9e182` (warranty and owned ticket history). The companion [enterprise map](journeyax-enterprise-map-v6.html) records G1–G17, connected data counts and the verified support flow.
+The V6 changes are committed in `308e23f` (SAP and IQ), `0f31307` (Salesforce schema compatibility), and `de9e182` (warranty and owned ticket history). The companion [enterprise map, carried forward in V7](journeyax-enterprise-map-v7.html) records G1–G17, connected data counts and the verified support flow.
 
 
 ## Salesforce relationship recovery follow-up — 23 December 2026

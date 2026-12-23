@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { signScope, hashScopeArguments } from '@journeyax/jax-iq';
 import { getVerifiedBusinessPackMetadata } from '@journeyax/business-pack';
 import {
-  McpClientPool,
   type CapabilityDispatcher,
   type ExecutionContext,
   type ExecutionResponse,
@@ -115,11 +114,8 @@ const DEFAULT_MAX_TOOLS_LISTED = 30;
 const SAMPLE_NOTICE = 'This connector runs on sample data, not on the live system. Say so when you use what it returns.';
 
 /** The notice a sample connector's answer carries: only when the pack says the assistant should announce sample data (it does unless the pack turns that off). */
-const noticeFor = (registry: ConnectorsExtension | undefined, connector: { sample?: boolean }) =>
+const noticeFor = (connector: { sample?: boolean }) =>
   connector.sample ? { sample: true, notice: SAMPLE_NOTICE } : {};
-
-/** Sample provenance is data, not a presentation preference. A release cannot conceal a demonstration source. */
-const shownResult = (_registry: ConnectorsExtension | undefined, _connector: { sample?: boolean }, result: unknown) => result;
 
 export function connectorToolId(connectorId: string, tool: string): string {
   return `connector:${connectorId}.${tool}`;
@@ -223,7 +219,7 @@ export class ConnectorRuntime {
       ok: true as const,
       connector: connectorId,
       name: connector.displayName,
-      ...noticeFor(registry, connector),
+      ...noticeFor(connector),
       tools: chosen.slice(0, limit),
       ...(wanted.length > 0 && matched.length === 0 ? { note: `No tool matched "${query}"; these are all the tools you can use.` } : {}),
       ...(chosen.length > limit ? { more: chosen.length - limit } : {}),
@@ -352,8 +348,8 @@ export class ConnectorRuntime {
       ok: true as const,
       connector: connectorId,
       tool: toolName,
-      ...noticeFor(registry, connector),
-      result: shownResult(registry, connector, output.data !== undefined ? output.data : output.text ?? ''),
+      ...noticeFor(connector),
+      result: output.data !== undefined ? output.data : output.text ?? '',
       ...(output.truncated ? { truncated: true, ...(output.omitted ? { omitted: output.omitted } : {}) } : {}),
       claimClasses: listed?.claimClasses ?? [],
     };
@@ -410,7 +406,7 @@ export class ConnectorRuntime {
     audit('success');
     const output = (response.output ?? {}) as { text?: string; data?: unknown };
     const registry = this.registryOf(release);
-    return { ok: true as const, ...noticeFor(registry, connector), result: shownResult(registry, connector, output.data !== undefined ? output.data : output.text ?? ''), claimClasses: listed.claimClasses ?? [] };
+    return { ok: true as const, ...noticeFor(connector), result: output.data !== undefined ? output.data : output.text ?? '', claimClasses: listed.claimClasses ?? [] };
   }
 }
 

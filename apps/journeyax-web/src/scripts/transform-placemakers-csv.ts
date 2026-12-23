@@ -29,8 +29,9 @@ import { createReadStream, createWriteStream } from 'fs';
 import readline from 'readline';
 import path from 'path';
 
-const SRC = '/Users/mahaveer/Downloads/ConsumerProductCatalog_20260620.jsonl';
-const OUT = path.resolve(__dirname, '../../public/data/placemakers-products.csv');
+const SRC = process.argv[2];
+if (!SRC || !process.argv[3]) throw new Error('Supply an input file and a private output path.');
+const OUT = path.resolve(process.argv[3]);
 
 const COLUMNS = [
   'Parent_SKU', 'Item_Name', 'Brand', 'Division', 'Item_Description', 'Category',

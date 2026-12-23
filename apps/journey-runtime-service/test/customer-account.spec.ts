@@ -10,8 +10,8 @@ import { AgentTurnLoop } from '../src/agent/agent-loop';
 import { CapabilityGateway } from '../src/kernel/capability.gateway';
 import { CompanyDirectory, cleanCompanies, type PersonCompany } from '../src/kernel/company-directory';
 import { CUSTOMER_ACCOUNT_TOOL_NAMES, executeCustomerAccountTool } from '../src/agent/customer-account';
-import { SampleConnectorServer } from '../../../packages/connectors-sample/src/server';
-import { loadConnectors } from '../../../packages/connectors-sample/src/loader';
+import { SampleConnectorServer } from '../../../tests/fixtures/connector-contracts/src/server';
+import { loadConnectors } from '../../../tests/fixtures/connector-contracts/src/loader';
 import { connectorPack, workspace } from './helpers/connector-pack';
 
 delete process.env.MONGODB_URI;

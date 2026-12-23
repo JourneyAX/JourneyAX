@@ -10,12 +10,12 @@ import { createRealConnectors } from '../../../packages/connectors-real/src/inde
  * pack's dashboard makes uses only inputs the real or sample tool declares. (The live pack is checked the same way before it is published.)
  */
 const ROOT = path.resolve(__dirname, '../../..');
-const draft = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 
 function declaredInputs(): Map<string, Set<string>> {
   const schemas = new Map<string, Set<string>>();
   for (const connector of createRealConnectors({} as any)) for (const tool of connector.tools) schemas.set(`${connector.connectorId}.${tool.name}`, new Set(Object.keys((tool.inputSchema as any)?.properties ?? {})));
-  const dir = path.join(ROOT, 'packages/connectors-sample/connectors');
+  const dir = path.join(ROOT, 'tests/fixtures/connector-contracts/connectors');
   for (const name of fs.readdirSync(dir)) {
     const file = path.join(dir, name, 'connector.json');
     if (!fs.existsSync(file)) continue;

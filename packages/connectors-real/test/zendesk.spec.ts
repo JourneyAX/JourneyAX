@@ -2,12 +2,9 @@ import assert from 'node:assert/strict';
 import { zendesk } from '../src/connectors/zendesk';
 import { RealConnectorServer } from '../src/server';
 import { hashScopeArguments } from '@journeyax/jax-iq';
-import { loadZendesk } from '../scripts/loaders/zendesk';
-import { plan as ticketPlan } from '../scripts/loaders/tickets';
-import { plan as story, STORY_TODAY } from '../scripts/loaders/story';
 import { callTool, leaks, listTools, mockVendor, realDeps, serverFor, suite, type Seen } from './helpers';
 
-const t = suite('connectors-real: Zendesk (the ticket desk), its sample tickets and how they follow the other systems');
+const t = suite('connectors-real: Zendesk (the ticket desk)');
 const deps = realDeps();
 const TOKEN = 'zd-api-token-very-private-4471';
 const EMAIL = 'agent@example.test';
@@ -306,102 +303,6 @@ async function main() {
       assert.ok(!leaks(result, TOKEN), `no token in the ${status} message`);
       await vendor.close();
     }
-  });
-
-  await t.test('the sample tickets are the same every time and follow the other systems: orders of the won deals, the service cases, the launch\'s leads', () => {
-    const a = ticketPlan();
-    assert.deepEqual(a.map((ticket) => ticket.externalId), ticketPlan().map((ticket) => ticket.externalId));
-    assert.equal(a.length, 36);
-    assert.equal(new Set(a.map((ticket) => ticket.externalId)).size, 36);
-    assert.ok(a.every((ticket) => /^PM-TKT-\d{4}$/.test(ticket.externalId) && ticket.subject.length >= 3 && ticket.description.length >= 3));
-    assert.ok(a.every((ticket) => ['new', 'open', 'pending', 'solved'].includes(ticket.status)));
-    assert.ok(a.every((ticket) => ticket.tags.every((tag) => /^[a-z0-9][a-z0-9_-]{0,59}$/.test(tag))), 'tags a search can use');
-    const s = story();
-    for (const deal of s.opportunities.filter((opportunity) => opportunity.stage === 'Closed Won')) {
-      const ticket = a.find((entry) => entry.tags.includes(deal.orderNumber.toLowerCase()));
-      assert.ok(ticket, `${deal.orderNumber} has a ticket`);
-      assert.ok(ticket!.tags.includes(deal.accountId.toLowerCase()), 'tagged with the account');
-      assert.equal(ticket!.requester.email, s.accounts.find((account) => account.accountId === deal.accountId)!.contactEmail);
-      assert.match(ticket!.subject, new RegExp(deal.orderNumber));
-    }
-    assert.equal(a.filter((ticket) => ticket.tags.includes('service-case')).length, 12);
-    assert.ok(a.filter((ticket) => ticket.tags.includes('quote')).every((ticket) => s.leads.some((lead) => lead.email === ticket.requester.email)), 'quote requests come from the leads');
-    for (const ticket of a) {
-      if (ticket.status === 'new') assert.equal(ticket.thread.length, 0, 'a new ticket has no reply yet');
-      if (ticket.status === 'solved') assert.ok(ticket.thread.some((m) => m.from === 'customer'), 'a solved ticket ends with the customer\'s thanks');
-      assert.ok(ticket.thread.every((m, i, all) => i === 0 || m.hoursAfter >= all[i - 1].hoursAfter), 'messages in time order');
-      assert.ok(ticket.thread.filter((m) => m.from === 'customer').every((m) => m.public), 'a customer message is never an internal note');
-    }
-    assert.ok(a.some((ticket) => ticket.thread.some((m) => !m.public)), 'there are internal notes too');
-    assert.equal(a.reduce((n, ticket) => n + 1 + ticket.thread.length, 0), 120);
-  });
-
-  await t.test('a dry run sends nothing; a load needs the sign-in settings', async () => {
-    const vendor = await mockVendor(() => undefined);
-    const logs: string[] = [];
-    const dry = await loadZendesk({ env: {}, deps, apply: false, log: (line) => logs.push(line) });
-    assert.equal(dry.tickets.created, 0);
-    assert.equal(vendor.seen.length, 0);
-    assert.match(logs[0], /Dry run\. Would load: 36 tickets \(13 solved, 10 open, 6 pending, 7 new\) from 32 customers/);
-    await assert.rejects(loadZendesk({ env: { ZENDESK_SUBDOMAIN: 'x' }, deps, apply: true }), /ZENDESK_CLIENT_ID, ZENDESK_CLIENT_SECRET/);
-    await vendor.close();
-  });
-
-  await t.test('a load imports each ticket with its dates and whole conversation (no e-mail, no trigger), makes the customers end users, and a second run creates nothing', async () => {
-    const zd = desk();
-    const vendor = await mockVendor(zd.answer);
-    const logs: string[] = [];
-    const first = await loadZendesk({ env: envFor(vendor.url), deps, apply: true, log: (line) => logs.push(line) });
-    assert.deepEqual(first.tickets, { created: 36, existing: 0 });
-    assert.equal(first.people, 32);
-    assert.equal(first.messages, 120);
-    assert.equal(zd.tickets.length, 36);
-    assert.equal(vendor.seen.filter((request) => request.method === 'POST' && request.path === '/api/v2/tickets.json').length, 0, 'the import endpoint only: ordinary ticket creation would send e-mail and run triggers');
-    assert.equal(zd.rejected.length, 0, 'every request was signed in');
-    assert.ok([...zd.users.values()].every((user) => user.role === 'end-user' && user.verified === true && /@example\.test$/.test(user.email)), 'sample customers, never e-mailed to verify');
-    const today = Date.parse(`${STORY_TODAY}T23:59:59Z`);
-    for (const ticket of zd.tickets) {
-      const [description, ...rest] = ticket.comments;
-      assert.equal(description.author_id, ticket.requester_id, 'the customer wrote the first message');
-      assert.ok(Date.parse(ticket.created_at) < today && Date.parse(ticket.created_at) === Date.parse(description.created_at));
-      assert.ok(rest.every((message: Rec, i: number) => Date.parse(message.created_at) >= Date.parse(i ? rest[i - 1].created_at : description.created_at)), 'in time order');
-      assert.ok(ticket.comments.every((message: Rec) => typeof message.public === 'boolean' && message.value));
-      assert.equal(ticket.updated_at, ticket.comments.at(-1).created_at);
-      if (ticket.status === 'solved') assert.equal(ticket.solved_at, ticket.updated_at);
-      else assert.equal(ticket.solved_at, undefined);
-      if (ticket.status === 'new') { assert.equal(ticket.assignee_id, undefined); assert.equal(ticket.comments.length, 1); } else assert.equal(ticket.assignee_id, 1);
-    }
-    assert.ok(!leaks(logs, TOKEN), 'the token is never in what is said');
-    const before = vendor.seen.filter((request) => request.method === 'POST' && request.path.endsWith('/imports/tickets.json')).length;
-    const again = await loadZendesk({ env: envFor(vendor.url), deps, apply: true });
-    assert.deepEqual(again.tickets, { created: 0, existing: 36 });
-    assert.equal(vendor.seen.filter((request) => request.method === 'POST' && request.path.endsWith('/imports/tickets.json')).length, before, 'nothing imported twice');
-    assert.equal(zd.tickets.length, 36);
-    await vendor.close();
-  });
-
-  await t.test('the loader signs in the same way as the connector: with an OAuth client it asks for a token, uses it as a Bearer credential, and loads the same tickets', async () => {
-    const zd = desk();
-    const vendor = await mockVendor(zd.answer);
-    const logs: string[] = [];
-    const summary = await loadZendesk({ env: oauthEnvFor(vendor.url), deps, apply: true, log: (line) => logs.push(line) });
-    assert.deepEqual(summary.tickets, { created: 36, existing: 0 });
-    assert.equal(zd.issued.length, 1, 'one token served the whole load');
-    assert.equal(zd.rejected.length, 0);
-    assert.ok(!leaks(logs, CLIENT_SECRET));
-    await assert.rejects(loadZendesk({ env: { ZENDESK_SUBDOMAIN: 'x', ZENDESK_CLIENT_ID: CLIENT_ID }, deps, apply: true }), /ZENDESK_CLIENT_ID, ZENDESK_CLIENT_SECRET/);
-    await vendor.close();
-  });
-
-  await t.test('a refusal from Zendesk during a load is said in plain words with no token in it', async () => {
-    const zd = desk({ canned: (request) => (request.path.endsWith('/imports/tickets.json') ? { status: 403, json: { error: 'Forbidden', description: `You do not have access to this page ${TOKEN}` } } : undefined) });
-    const vendor = await mockVendor(zd.answer);
-    await assert.rejects(loadZendesk({ env: envFor(vendor.url), deps, apply: true }), (error: any) => {
-      assert.match(String(error.message), /Zendesk does not allow this connection to do that/);
-      assert.ok(!String(error.message).includes(TOKEN));
-      return true;
-    });
-    await vendor.close();
   });
 
   t.finish();

@@ -15,7 +15,7 @@ import { buildOverview } from '../../../lib/customize/overview';
 let passed = 0;
 const check = (name: string, fn: () => void) => { fn(); passed++; console.log(`  ✓ ${name}`); };
 
-const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const pack = { packVersion: '1.3.40', agents: draft.agents, extensions: { ...draft.extensions, skills: draft.skills } };
 const builder = plusMenuModel(buildOverview('placemakers', pack, { canViewInstructions: true, canEdit: true }));
 const everyone = plusMenuModel(buildOverview('placemakers', pack, { canViewInstructions: false, canEdit: false }));

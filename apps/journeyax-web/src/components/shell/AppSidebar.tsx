@@ -7,7 +7,7 @@
  */
 import BrandLockup from '@/components/brand/BrandLockup';
 import { rebrandPerson } from '@/lib/brand/overlay';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useStorefrontConfig } from '@/context/StorefrontConfigContext';
@@ -36,11 +36,10 @@ export interface AppSidebarProps {
   /** Called after a navigation link is followed (closes the phone drawer). */
   onNavigate: () => void;
   embed: boolean;
-  footerExtra?: ReactNode;
 }
 
 export default function AppSidebar({
-  active, hidden, conversations, activeConversationId, onNewChat, onOpenConversation, onDeleteConversation, onToggle, onNavigate, embed, footerExtra,
+  active, hidden, conversations, activeConversationId, onNewChat, onOpenConversation, onDeleteConversation, onToggle, onNavigate, embed,
 }: AppSidebarProps) {
   const cfg = useStorefrontConfig();
   const { user, logout } = useAuth();
@@ -172,7 +171,6 @@ export default function AppSidebar({
       </div>
 
       <div className="ax-sidebar__footer" ref={menuRef}>
-        {footerExtra}
         {menuOpen && (
           <div className="ax-menu ax-menu--up" role="menu" aria-label="Account">
             <div className="ax-menu__who">

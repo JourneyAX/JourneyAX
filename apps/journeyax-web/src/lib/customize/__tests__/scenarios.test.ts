@@ -16,7 +16,7 @@ let passed = 0;
 const check = (name: string, fn: () => void) => { fn(); passed++; console.log(`  ✓ ${name}`); };
 
 const docs = path.resolve(__dirname, '../../../../../../docs/agent-instructions');
-const draft = JSON.parse(readFileSync(path.join(docs, 'placemakers-draft.json'), 'utf8'));
+const draft = JSON.parse(readFileSync(path.resolve(docs, '../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const library = JSON.parse(readFileSync(path.join(docs, 'personas/placemakers-personas.json'), 'utf8'));
 const pack = { packVersion: '1.3.40', agents: draft.agents, extensions: { ...draft.extensions, skills: draft.skills } };
 const TEAMS = ['Customer Service', 'Sales', 'Sales Managers', 'Branch', 'Finance', 'Marketing', 'Insights', 'Leadership'].map((name) => ({ id: name.toLowerCase().replace(/\s+/g, '-'), name }));

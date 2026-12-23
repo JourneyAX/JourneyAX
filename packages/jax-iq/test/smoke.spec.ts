@@ -7,7 +7,7 @@ import { createSuite } from '@journeyax/test-support';
 import { InProcessMcpTransport, McpClient, type McpRequestMeta } from '@journeyax/capability-sdk';
 import { ConnectorsSchema, connectorToolState } from '@journeyax/business-pack';
 import * as jaxIq from '@journeyax/jax-iq';
-import { SampleConnectorServer } from '../../connectors-sample/src/server';
+import { SampleConnectorServer } from '../../../tests/fixtures/connector-contracts/src/server';
 
 /**
  * The skeleton works end to end without touching anything outside the process: a sample connector answers in the same process, the real

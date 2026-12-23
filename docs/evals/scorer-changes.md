@@ -75,3 +75,7 @@ As of commit V6, the conversation evaluation scorer in `scripts/eval/run-convers
    - A documented entry in this file explaining the defect.
    - A side-by-side re-score showing impact across previous evaluation artifacts.
 3. All future evaluation runs (including the V9 real-model proof) MUST run against this frozen scorer without modification.
+
+## V7 catalogue snapshot input
+
+The scorer assertions are unchanged. The optional full-feed evaluation now requires an explicit private `PLACEMAKERS_CATALOGUE_CSV` file. The former public CSV asset was removed. Missing prices remain absent in the evaluation input.

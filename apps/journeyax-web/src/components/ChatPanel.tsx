@@ -21,7 +21,7 @@ import { startersFor } from '@/lib/shell/starters';
 import { takePrefill } from '@/lib/shell/prefill';
 import { parseConnectorList, readOff, toggled, writeOff, type ConnectorItem } from '@/lib/connectors/connectors';
 import SidePanelHost, { PanelNote, useShownPanelCard } from './shell/SidePanel';
-import { BagIcon, SidebarIcon, UserIcon } from './shell/icons';
+import { BagIcon, SidebarIcon } from './shell/icons';
 import CartDrawer from './CartDrawer';
 import ProjectPanel from './ProjectPanel';
 import { uiActionToCards } from '@/lib/cards/uiActionToCards';
@@ -328,16 +328,6 @@ async function streamChat(
   throw new Error('stream produced no output');
 }
 
-/** The configured greeting, addressed to the sample customer when one is
- *  picked: a "{name}" placeholder is filled; otherwise "Hi Alex — " leads. */
-function personaliseGreeting(greeting: string, name?: string | null): string {
-  const g = String(greeting || '');
-  if (!name) return g.replace(/\{name\}[,!—–-]?\s*/g, '').replace(/^\s*hi\s*[—–-]\s*/i, '').trim() || g;
-  if (/\{name\}/.test(g)) return g.replace(/\{name\}/g, name);
-  const body = g.replace(/^(hey|hi|hello)[!,.]?\s*/i, '');
-  return `Hi ${name}! ${body.charAt(0).toUpperCase()}${body.slice(1)}`;
-}
-
 export default function ChatPanel({ embed = false }: { embed?: boolean }) {
   const { state, dispatch, bom, cartOpen, setCartOpen, refreshCart } = useJourney();
   const cfg = useStorefrontConfig();
@@ -403,17 +393,6 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
   // Panel cards the customer asked to see inline in the thread as well ("Show here").
   const [inlineCardIds, setInlineCardIds] = useState<Set<string>>(() => new Set());
   const panelEnabled = !embed;
-  // Sample-customer demo (config-driven: cfg.demoCustomers). The chosen profile
-  // is remembered per project and sent with every turn; changing it starts a
-  // fresh conversation so one thread never mixes two identities.
-  const demoKey = (projectId?: string) => `jx:demo-principal:${projectId || 'default'}`;
-  const [demoPrincipalId, setDemoPrincipalId] = useState<string>('');
-  const demoPrincipalRef = useRef<string>('');
-  demoPrincipalRef.current = demoPrincipalId;
-  useEffect(() => {
-    try { setDemoPrincipalId(localStorage.getItem(demoKey(cfg.projectId)) || ''); } catch { setDemoPrincipalId(''); }
-  }, [cfg.projectId]);
-  const demoProfile = cfg.demoCustomers?.profiles.find((p) => p.id === demoPrincipalId) || null;
   // (A broken theme.logoUrl falls back to the text wordmark inside the sidebar — see shell/AppSidebar.)
   // sendToAI is a stable closure; reading convoId directly would pin whichever
   // thread was open when it was created.
@@ -683,7 +662,6 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
         // Sample-customer demo: the profile picked in the header binds the
         // server-side identity the history tools read by (a demo stand-in
         // for real sign-in; the agent never trusts an id typed into chat).
-        ...(demoPrincipalRef.current ? { demoPrincipalId: demoPrincipalRef.current } : {}),
         // The chat request cannot carry an agent id yet (lib/shell/capabilities); when it can, the picked agent rides along.
         ...(CHAT_REQUEST_ACCEPTS_AGENT_ID && pickedAgentRef.current ? { agentId: pickedAgentRef.current } : {}),
         // Try again / edit: the earlier message this one continues from, so the assistant reads only the conversation up to there.
@@ -800,7 +778,7 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
           } else if (action.name === 'clearCart') {
             dispatch({ type: 'CLEAR_QUOTE' });
           } else if (action.name === 'showItems') {
-            // Product recommendations — set them in state for ProductsPanel
+            // Product recommendations — map them into merchant-configured product cards
             const prods = action.arguments?.products || action.arguments?.items || [];
             dispatch({
               type: 'SET_RECOMMENDED_PRODUCTS',
@@ -905,7 +883,7 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
            * mid-design threw the customer back to an older phase (usually the
            * stale product list) while they were mid-edit. Leaving the phase
            * untouched is the only correct move: there is nothing newer to show. */
-        } else if (latestState.customBom && latestState.customBom.length > 0) {
+        } else if (latestState.serverQuote?.lines.length) {
           dispatch({ type: 'SET_PHASE', phase: 'quote' });
         } else if (latestState.guideSteps && latestState.guideSteps.length > 0) {
           dispatch({ type: 'SET_PHASE', phase: 'guide' });
@@ -1068,56 +1046,6 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
     void executeClarificationSubmit(pending.message, pending.fingerprint);
   }, [isLoading, state.isThinking, executeClarificationSubmit]);
 
-  // Called when user clicks "Build Quote" on ProductsPanel
-  const handleBuildQuote = useCallback(async (summary?: string) => {
-    /* Spell out WHAT to quote.
-     *
-     * The kit lives only in client state — the request carries just
-     * { message, sessionId } — so an agent asked to "build the quote for the
-     * items in my rack" cannot see the rack at all. It then guesses from the
-     * conversation and describes a quote instead of building one, which is the
-     * "nothing happens" the customer experiences. Send the actual style codes,
-     * quantities and designs so there is nothing left to infer.
-     *
-     * Quantity comes from the team size the customer already gave, so a 14-player
-     * order is quoted as 14, not 1. */
-    const kit = stateRef.current.kit || [];
-    const qty = stateRef.current.qty && stateRef.current.qty > 1 ? stateRef.current.qty : undefined;
-    const kitLines = kit
-      .filter((k) => k?.sku)
-      .map((k) => {
-        const bits = [k.title || k.name || k.sku, `SKU ${k.sku}`];
-        if (k.designLine) bits.push(`${k.designLine} design`);
-        const cols = [k.baseColor, k.accentColor].filter(Boolean).join(' / ');
-        if (cols) bits.push(cols);
-        if (qty) bits.push(`qty ${qty}`);
-        return `- ${bits.join(', ')}`;
-      });
-
-    const content = summary
-      || (kitLines.length
-        ? `Build my quote for the items on my rack:\n${kitLines.join('\n')}\n`
-          + `Please put these exact styles${qty ? ` at ${qty} each` : ''} on the quote.`
-        : 'Build my quote with the recommended products');
-    const userMsg = { role: 'user', content };
-    const newMessages = [...messages, userMsg];
-    setMessages(newMessages);
-
-    dispatch({ type: 'SET_PHASE', phase: 'validating' });
-    dispatch({ type: 'SET_THINKING', thinking: true });
-
-    await sendToAI(newMessages);
-
-    dispatch({ type: 'SET_THINKING', thinking: false });
-  }, [messages, sendToAI, dispatch]);
-
-  // Expose handleBuildQuote globally so ProductsPanel can call it
-  useEffect(() => {
-    (window as any).__handleBuildQuote = handleBuildQuote;
-    return () => { delete (window as any).__handleBuildQuote; };
-  }, [handleBuildQuote]);
-
-  // Expose handleUserMessage globally so GuidePanel can send arbitrary messages back to AI
   const handleUserMessage = useCallback(async (text: string, opts: { silent?: boolean } = {}) => {
     const userMsg = opts.silent ? { role: 'user', content: text, silent: true } : { role: 'user', content: text };
     const newMessages = [...messages, userMsg];
@@ -1151,11 +1079,6 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
 
     dispatch({ type: 'SET_THINKING', thinking: false });
   }, [messages, sendToAI, dispatch, isLoading, state.isThinking]);
-
-  useEffect(() => {
-    (window as any).__handleUserMessage = handleUserMessage;
-    return () => { delete (window as any).__handleUserMessage; };
-  }, [handleUserMessage]);
 
   // Back from checkout: once the order is confirmed paid (JourneyContext's
   // poll), the conversation continues on the agent's side — a thank-you with
@@ -1206,7 +1129,7 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
     .filter(m => m.text)
     // Multi-tenant greeting: the welcome bubble shows the project's configured
     // greeting (persona.greetingMessage) when set.
-    .map(m => (m.id === 'welcome' && cfg.greeting ? { ...m, text: personaliseGreeting(cfg.greeting, demoProfile?.name) } : m));
+    .map(m => (m.id === 'welcome' && cfg.greeting ? { ...m, text: fillGreeting(cfg.greeting, authUser?.fullName) || '' } : m));
 
   // Single ChatGPT/Claude-style thread (docs/v3-card-cms-architecture.md,
   // "PlaceMakers Conversation" mockup): cards render INLINE, at the point in
@@ -1263,17 +1186,13 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
   const dashboard = useDashboardState();
   const dashboardReady = isEmpty && panelEnabled && !!authUser && dashboard.status === 'ready' && !!dashboard.data;
   const dashboardPending = isEmpty && panelEnabled && !!authUser && (dashboard.status === 'idle' || dashboard.status === 'loading');
-  const personalGreeting = cfg.greeting ? personaliseGreeting(cfg.greeting, demoProfile?.name) : '';
+  const personalGreeting = cfg.greeting ? fillGreeting(cfg.greeting, authUser?.fullName) || '' : '';
   // The team's own welcome (pack `extensions.welcome`) when there is one, else the shop's headline.
   const welcomeHeadline = fillGreeting(welcome?.headline, authUser?.fullName);
   const hero = welcomeHeadline
     ? { title: welcomeHeadline, subtitle: fillGreeting(welcome?.subtitle, authUser?.fullName) ?? '' }
     : resolveHero({ headline: cfg.intro?.heroHeadline, subtitle: cfg.intro?.heroSubtitle, greeting: personalGreeting, name: displayName });
-  // What the empty chat offers: the demo customer's own questions, else the team's own (the ones this person may use), else a few taken
-  // from what this person may use (an adviser is offered cases and orders, marketing is offered campaigns), else the shop's own starters.
-  const starters = demoProfile?.tryAsking?.length
-    ? demoProfile.tryAsking.map((q) => ({ label: q, prompt: q }))
-    : welcomeOffer(welcome, connectorItems) ?? startersFor(connectorItems, introStarters);
+  const starters = welcomeOffer(welcome, connectorItems) ?? startersFor(connectorItems, introStarters);
 
   // Product details and comparisons open in the side panel; the thread keeps a one-line note where each one was.
   const shownPanelCard = useShownPanelCard(state.cards, panelEnabled);
@@ -1293,28 +1212,6 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
   const sidebarConvos = forSidebar(convos, convoId);
   const activeTitle = convos.find((c) => c.id === convoId)?.title;
 
-  const demoPicker = cfg.demoCustomers && cfg.demoCustomers.profiles.length > 0 ? (
-    <label className="ax-demo" title={cfg.demoCustomers.disclaimer}>
-      <UserIcon size={15} />
-      <select
-        aria-label={cfg.demoCustomers.label}
-        value={demoPrincipalId}
-        onChange={(e) => {
-          const id = e.target.value;
-          try { if (id) localStorage.setItem(demoKey(cfg.projectId), id); else localStorage.removeItem(demoKey(cfg.projectId)); } catch { /* best effort */ }
-          setDemoPrincipalId(id);
-          demoPrincipalRef.current = id;
-          startNewConversation();
-        }}
-      >
-        <option value="">{cfg.demoCustomers.label}</option>
-        {cfg.demoCustomers.profiles.map((p) => (
-          <option key={p.id} value={p.id}>{p.name}{p.country ? ` · ${p.country}` : ''}{p.role === 'staff_read_only' ? ' · Staff' : p.role === 'guest' && p.name.toLowerCase() !== 'guest' ? ' · Guest' : ''}</option>
-        ))}
-      </select>
-    </label>
-  ) : null;
-
   return (
     <AppShell
       className="chat-panel"
@@ -1325,7 +1222,6 @@ export default function ChatPanel({ embed = false }: { embed?: boolean }) {
       onNewChat={startNewConversation}
       onOpenConversation={openConversation}
       onDeleteConversation={handleDeleteConversation}
-      footerExtra={demoPicker}
     >
       <div className="chat-workspace">
         <div className="chat-main" data-empty={isEmpty ? 'true' : 'false'} data-home={dashboardReady ? 'true' : 'false'}>

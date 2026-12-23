@@ -229,10 +229,10 @@ async function main() {
       const db = { collection: (name: string) => ({ find: (query: any, options: any) => { asked[name] = { query, options }; const cursor = { sort: () => cursor, limit: () => cursor, toArray: async () => name === 'product_guides' ? [{ title: 'From the database' }] : [] }; return cursor; } }) };
       const live = new ProductGuideRepository(db);
       assert.equal((await live.findForProducts('test-tenant', ['P1', 'P1', ' P2 ']))[0].title, 'From the database');
-      assert.deepEqual(asked.product_guides.query, { tenantId: 'test-tenant', skus: { $in: ['P1', 'P2'] } }, 'guide reads name the tenant');
+      assert.deepEqual(asked.product_guides.query, { tenantId: 'test-tenant', skus: { $in: ['P1', 'P2'] }, $or: [{ environmentId: { $exists: false } }] }, 'guide reads name the tenant and exclude environment-scoped guides without an environment');
       assert.deepEqual(asked.product_guides.options.projection, { _id: 0 });
       assert.match(JSON.stringify(asked.documents.query), /test-tenant/, 'indexed PDF reads also name the tenant');
-      assert.deepEqual(asked.documents.query.$and[1].$or[0], { 'metadata.sku': { $in: ['P1', 'P2'] } });
+      assert.deepEqual(asked.documents.query.$and[2].$or[0], { 'metadata.sku': { $in: ['P1', 'P2'] } });
       assert.equal(asked.documents.options.projection.embedding, undefined, 'vectors are not loaded into model context');
       const broken = new ProductGuideRepository({ collection: () => ({ find: () => { throw new Error('down'); } }) });
       assert.deepEqual(await broken.findForProducts('test-tenant', ['P1']), []);

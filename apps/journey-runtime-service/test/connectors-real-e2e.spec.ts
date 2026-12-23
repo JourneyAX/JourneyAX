@@ -31,7 +31,7 @@ const COMMAND_SECRET = 'e2e-only-command-authority-over-32-characters';
 const CONNECTION_REF = 'e2e-real-source-connection';
 const oldCommandSecret = process.env.JAX_COMMAND_SIGNING_SECRET;
 const VENDOR_SECRET = 'vendor-client-secret-never-seen-by-the-model-77';
-const DRAFT = JSON.parse(readFileSync(path.resolve(__dirname, '../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const DRAFT = JSON.parse(readFileSync(path.resolve(__dirname, '../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 // The pack as published switches the real systems on one at a time, as each vendor account is ready. This test is about all four fitting
 // together, so it works on a copy of the draft's connectors with all four on.
 const REAL_IDS = ['commercetools', 'salesforce', 'google-analytics', 'power-bi'];

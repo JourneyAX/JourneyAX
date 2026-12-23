@@ -7,8 +7,6 @@
     "packages/*"
   ],
   "scripts": {
-    "clean": "rm -rf node_modules .turbo apps/*/node_modules apps/*/.next apps/*/dist packages/*/node_modules packages/*/dist apps/*/.venv packages/*/.venv",
-    "dev:all": "npm run clean && npm install && npm run build && turbo run dev --concurrency=30",
     "dev": "node scripts/dev/start.mjs",
     "build": "turbo run build",
     "start": "turbo run start --concurrency=30",
@@ -16,7 +14,6 @@
     "inventory:connectors": "tsx scripts/inventory-tenant-connectors.ts",
     "demo:e2e": "node scripts/run-all-tests.mjs --only public-path",
     "eval": "tsx scripts/eval.ts",
-    "cleanup:test-data": "tsx scripts/cleanup-v4-test-data.ts",
     "test": "node scripts/run-all-tests.mjs --group core+typecheck+guard",
     "test:core": "node scripts/run-all-tests.mjs --group core",
     "test:typecheck": "node scripts/run-all-tests.mjs --group typecheck",

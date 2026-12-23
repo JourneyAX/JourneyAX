@@ -10,7 +10,7 @@ import {
 } from '../src/freshness';
 import type { CacheKeyParts, CachedCall, FreshnessCache } from '../src/freshness';
 import type { JaxOntologyRelease, SettingDef } from '../src/model';
-import { SampleConnectorServer } from '../../connectors-sample/src/server';
+import { SampleConnectorServer } from '../../../tests/fixtures/connector-contracts/src/server';
 import { accountFixtureDictionary } from './fixtures/account.fixture.dictionary';
 import { minimalDictionary } from './fixtures/minimal.dictionary';
 

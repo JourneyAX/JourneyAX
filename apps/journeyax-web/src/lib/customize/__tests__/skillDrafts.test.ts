@@ -12,7 +12,7 @@ import { EMPTY_SKILL, draftFromSkill, draftToInput, fingerprintOfOverviewSkill, 
 let passed = 0;
 const check = (name: string, fn: () => void) => { fn(); passed++; console.log(`  ✓ ${name}`); };
 
-const draftPack = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../docs/agent-instructions/placemakers-draft.json'), 'utf8'));
+const draftPack = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../tests/fixtures/placemakers/agent-draft.json'), 'utf8'));
 const pack = { packVersion: '1.3.40', agents: draftPack.agents, extensions: { ...draftPack.extensions, skills: draftPack.skills } };
 const overview = buildOverview('placemakers', pack, { canViewInstructions: true, canEdit: true });
 

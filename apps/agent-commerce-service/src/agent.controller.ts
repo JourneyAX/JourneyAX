@@ -292,7 +292,7 @@ export class JourneyAXController {
     @Body() body: {
       message?: string;
       messages?: any[];
-      customerId?: string; demoPrincipalId?: string;
+      customerId?: string;
       state?: {
         phase?: string;
         bom?: any[];
@@ -334,7 +334,7 @@ export class JourneyAXController {
       const result = await this.agentService.processChat({
         message: body.message,
         messages: body.messages,
-        customerId: body.customerId, demoPrincipalId: body.demoPrincipalId,
+        customerId: body.customerId,
         state: body.state,
         tenantId,
         sessionId: body.sessionId,
@@ -411,7 +411,6 @@ export class JourneyAXController {
       sessionId?: string;
       imageBase64?: string;
       imageUrl?: string;
-      demoPrincipalId?: string;
       turnId?: string;
       correlationId?: string;
       workspaceId?: string;
@@ -481,7 +480,6 @@ export class JourneyAXController {
           message: body.message,
           messages: body.messages,
           customerId: body.customerId,
-          demoPrincipalId: body.demoPrincipalId,
           state: body.state,
           tenantId,
           sessionId: body.sessionId,
