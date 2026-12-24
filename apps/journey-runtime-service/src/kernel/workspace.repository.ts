@@ -3,7 +3,6 @@ import {
   WorkspaceReleasePins,
   EnvironmentId,
   FactsMap,
-  FactSource,
 } from '@journeyax/journey-core';
 import { ClientSession } from 'mongodb';
 import { WorkspaceStore } from '../workspace/workspace.store';
@@ -70,27 +69,5 @@ export class WorkspaceRepository {
 
     await this.store.commit(created);
     return created;
-  }
-
-  async appendFact(
-    tenantId: string,
-    environmentId: EnvironmentId,
-    workspaceId: string,
-    key: string,
-    value: unknown,
-    source: FactSource = 'external'
-  ): Promise<WorkspaceState> {
-    const ws = await this.load(tenantId, environmentId, workspaceId);
-    if (!ws) {
-      throw new Error(`Workspace not found: ${tenantId}:${environmentId}:${workspaceId}`);
-    }
-    ws.facts[key] = {
-      value,
-      source,
-      confidence: 1.0,
-      extractedAt: new Date().toISOString(),
-    };
-    await this.store.commit(ws);
-    return ws;
   }
 }

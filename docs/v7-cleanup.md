@@ -96,10 +96,8 @@ The V7 checkout contains no root `artifacts`, `scratch`, `data`, `demo-data`, `p
 - Persona generation check passed with existing authored source data. V6 remained clean at `c392280`.
 - No live connector mutations, production database writes, financial postings or deployments were performed in this cleanup. The prior scoped live source evidence and remaining connector acceptance are recorded in the enterprise map. The static dependency audit cannot prove all dynamically selected functions are unused.
 
-## Activepieces standalone plugin retirement
+## Activepieces retirement
 
-The root V7 DEV profile has no Activepieces configuration. A scoped read of the configured DEV runtime and project databases found one active release pointer, zero Activepieces flow bindings in active releases, zero Activepieces execution records, and zero active webhook subscriptions. The custom plugin was imported only by its own integration test and packaged by an optional Docker deployment. The canonical agent, JAX IQ and real connectors do not import it.
+V7 removed the standalone plugin, deployment, executor, signed callbacks, subscription discovery, notification dispatch, analytics and Studio setup routes. Native and MCP connector execution use the existing authorization and action-receipt paths. Recording an approval makes the exact command eligible for one scoped use by the requesting principal. The release validator rejects the retired executor.
 
-Removed the standalone plugin, its Docker deployment, the test-only workspace dependency and empty local script directories. Continued support for externally configured workflows in the existing release schema, dispatcher and signed runtime callback is retained for compatibility with historical releases. Runtime signature, replay, missing-secret, approval and subscription checks continue to run without the retired plugin. Production usage was not queried.
-
-Post-retirement verification: fresh build **25/25** and isolated regression **68/68**, run `2026-12-24T02-16-29-583Z`.
+The PlaceMakers DEV release **1.3.74** loaded with a verified checksum and its configured connection reference matched the DEV ownership record. Signed JAX IQ reads passed against the real commercetools catalogue, Salesforce Campaign API, Zendesk ticket count and SAP product master. Stripe authenticated in test mode. The configured commercetools catalogue returned 100 products and did not contain SKU 7853935. This SKU was verified separately in the JourneyAX catalogue and its mapped SAP material was verified again in this pass. The checks were read-only. Existing vendor and production release data were preserved.

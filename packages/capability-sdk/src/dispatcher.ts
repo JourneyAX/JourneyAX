@@ -1,5 +1,3 @@
-import { resolveServiceUrl } from '@journeyax/shared-types';
-import { createHmac, randomUUID } from 'crypto';
 import {
   ToolDefinition,
   ToolBinding,
@@ -13,9 +11,6 @@ import type { McpClientProvider } from './mcp/pool';
 import { actionIdentity, type ActionIdentity, type ActionLedger } from './action-ledger';
 
 export interface DispatcherOptions {
-  activepiecesApiUrl?: string;
-  activepiecesApiKey?: string;
-  activepiecesWebhookSecret?: string;
   validateConnectionOwnership?: (tenantId: string, environmentId: string, connectionRef: string) => Promise<boolean> | boolean;
   /** Where `mcp_tool` bindings get their client. Absent: an `mcp_tool` call fails closed. */
   mcpClients?: McpClientProvider;
@@ -114,17 +109,6 @@ export class CapabilityDispatcher {
             throw new Error(`No native capability handler registered for '${handlerKey}'`);
           }
           output = await handler.execute(request.input, effectiveCtx);
-          break;
-        }
-
-        case 'activepieces_flow': {
-          // Dispatches to external Activepieces flow
-          output = await this.invokeActivepiecesFlow(
-            executor.flowId!,
-            request.input,
-            effectiveCtx,
-            (executor as any).connectionRef
-          );
           break;
         }
 
@@ -228,110 +212,5 @@ export class CapabilityDispatcher {
     }
     const { isError: _isError, ...output } = result;
     return output;
-  }
-
-  private async invokeActivepiecesFlow(
-    flowId: string,
-    input: any,
-    ctx: ExecutionContext,
-    connectionRef?: string
-  ): Promise<any> {
-    // 1. Validate tenant, environment, and flow identifiers
-    const normTenant = (ctx.tenantId || '').trim();
-    const normEnv = (ctx.environmentId || '').trim();
-    const normFlow = (flowId || '').trim();
-
-    if (!normTenant) {
-      throw new Error('Activepieces dispatch failed: tenantId is required');
-    }
-    if (!normEnv) {
-      throw new Error('Activepieces dispatch failed: environmentId is required');
-    }
-    if (!normFlow || !/^[a-zA-Z0-9_\-]+$/.test(normFlow)) {
-      throw new Error(`Activepieces dispatch failed: invalid or missing flowId '${flowId}'`);
-    }
-
-    // 2. Validate connectionRef ownership (mandatory and fail-closed)
-    await this.assertConnectionOwned('Activepieces dispatch', connectionRef, normTenant, normEnv);
-
-    // 3. Require authenticated and HMAC-signed invocation (Fail Closed)
-    const apiKey = this.options.activepiecesApiKey || process.env.ACTIVEPIECES_API_KEY;
-    if (!apiKey || !apiKey.trim()) {
-      throw new Error(
-        'Activepieces configuration error: activepiecesApiKey is required for authenticated invocation; failing closed'
-      );
-    }
-
-    const webhookSecret = this.options.activepiecesWebhookSecret || process.env.ACTIVEPIECES_WEBHOOK_SECRET;
-    if (!webhookSecret || !webhookSecret.trim()) {
-      throw new Error(
-        'Activepieces configuration error: activepiecesWebhookSecret is required for HMAC signing; failing closed'
-      );
-    }
-
-    // 4. Require explicit Activepieces base URL in production (Fail Closed)
-    const rawBaseUrl = (this.options.activepiecesApiUrl || process.env.ACTIVEPIECES_API_URL || '').trim();
-    const isProduction =
-      normEnv.toLowerCase() === 'production' ||
-      (process.env.NODE_ENV || '').toLowerCase() === 'production';
-
-    if (isProduction) {
-      if (!rawBaseUrl) {
-        throw new Error(
-          'Activepieces configuration error: explicit Activepieces base URL (activepiecesApiUrl or ACTIVEPIECES_API_URL) is required in production; failing closed'
-        );
-      }
-    }
-    const baseUrl = rawBaseUrl || resolveServiceUrl('ACTIVEPIECES_API_URL', undefined, 'http://localhost:3010');
-
-    // 4. Payload carries connectionRef only - NEVER raw credentials or secrets
-    const payload = {
-      input,
-      context: {
-        ...ctx,
-        connectionRef: connectionRef ? connectionRef.trim() : undefined,
-      },
-    };
-    const bodyStr = JSON.stringify(payload);
-
-    // 5. Replay protection: timestamp, nonce, and idempotency key
-    const timestamp = Date.now().toString();
-    const nonce = randomUUID();
-    const idempotencyKey = (ctx.idempotencyKey || randomUUID()).trim();
-
-    const signature = createHmac('sha256', webhookSecret.trim())
-      .update(`${timestamp}.${nonce}.${bodyStr}`)
-      .digest('hex');
-
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey.trim()}`,
-      'X-Activepieces-Signature': signature,
-      'X-Activepieces-Timestamp': timestamp,
-      'X-Activepieces-Nonce': nonce,
-      'X-Idempotency-Key': idempotencyKey,
-      'X-Tenant-ID': normTenant,
-      'X-Environment-ID': normEnv,
-      'X-Workspace-ID': (ctx.workspaceId || '').trim(),
-      'X-Correlation-ID': (ctx.correlationId || '').trim(),
-    };
-
-    if (connectionRef) {
-      headers['X-Connection-Ref'] = connectionRef.trim();
-    }
-
-    const res = await fetch(`${baseUrl}/api/v1/webhooks/${normFlow}`, {
-      method: 'POST',
-      headers,
-      body: bodyStr,
-      signal: AbortSignal.timeout(15000),
-    });
-
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Activepieces flow error (${res.status}): ${text}`);
-    }
-
-    return await res.json().catch(() => ({ status: 'dispatched' }));
   }
 }

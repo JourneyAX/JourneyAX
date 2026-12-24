@@ -29,9 +29,6 @@ async function runJourneyConfigTests() {
     const schemas = capabilityService.listStandardToolSchemas();
 
     // Universal platform contracts must exist
-    assert.ok(schemas['workflow.invoke']);
-    assert.equal(schemas['workflow.invoke'].sideEffect, 'transactional');
-    assert.equal(schemas['workflow.invoke'].risk, 'medium');
 
     assert.ok(schemas['notification.send']);
     assert.equal(schemas['notification.send'].sideEffect, 'write');
@@ -81,7 +78,6 @@ async function runJourneyConfigTests() {
     const discovered = await capabilityService.discoverCapabilitiesForTenant('tenant_abc', 'production');
 
     // Universal platform contracts are discovered
-    assert.ok(discovered.some((d) => d.toolId === 'workflow.invoke'));
     assert.ok(discovered.some((d) => d.toolId === 'notification.send'));
 
     // Commerce tools are NOT automatically injected
@@ -99,12 +95,12 @@ async function runJourneyConfigTests() {
   // Test 5: Studio validation of tool bindings rejects raw secrets
   await test('5. validateToolBinding rejects raw secrets and requires secretRef', () => {
     const validBinding: any = {
-      toolId: 'workflow.invoke',
+      toolId: 'notification.send',
       tenantId: 'tenant_abc',
       environmentId: 'production',
       executor: {
-        type: 'activepieces_flow',
-        flowId: 'flow_123',
+        type: 'mcp_tool',
+        mcpServerName: 'salesforce',
         connectionRef: 'valid_secret_conn',
       },
     };
@@ -116,8 +112,8 @@ async function runJourneyConfigTests() {
       tenantId: 'tenant_abc',
       environmentId: 'production',
       executor: {
-        type: 'activepieces_flow',
-        flowId: 'flow_123',
+        type: 'mcp_tool',
+        mcpServerName: 'salesforce',
         connectionRef: 'missing_crm_secret',
       },
       policyOverrides: {
@@ -181,8 +177,8 @@ async function runJourneyConfigTests() {
           {
             toolId: 'undeclared_binding_tool', // Error: undeclared tool definition
             executor: {
-              type: 'activepieces_flow',
-              flowId: 'f1',
+              type: 'mcp_tool',
+              mcpServerName: 'salesforce',
               connectionRef: 'unconfigured_conn', // Error: connectionRef not in availableSecrets
             },
             policyOverrides: {
@@ -286,12 +282,12 @@ async function runJourneyConfigTests() {
   // Test 9: Validate connectionRef is rejected when available-secret list is empty
   await test('9. validateToolBinding and validateBusinessPackReferenceIntegrity reject connectionRef when availableSecrets is empty', () => {
     const bindingWithSecret: any = {
-      toolId: 'workflow.invoke',
+      toolId: 'notification.send',
       tenantId: 'tenant_abc',
       environmentId: 'production',
       executor: {
-        type: 'activepieces_flow',
-        flowId: 'flow_999',
+        type: 'mcp_tool',
+        mcpServerName: 'salesforce',
         connectionRef: 'any_secret_conn',
       },
     };
@@ -315,7 +311,7 @@ async function runJourneyConfigTests() {
         policies: [{ policyId: 'p1' }],
       },
       capabilities: {
-        toolDefinitions: [{ toolId: 'workflow.invoke' }],
+        toolDefinitions: [{ toolId: 'notification.send' }],
         toolBindings: [bindingWithSecret],
       },
     };
@@ -360,7 +356,7 @@ async function runJourneyConfigTests() {
         ],
       },
       capabilities: {
-        toolDefinitions: [{ toolId: 'workflow.invoke' }],
+        toolDefinitions: [{ toolId: 'notification.send' }],
       },
     };
 

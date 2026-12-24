@@ -6,7 +6,7 @@
  * Implements end-to-end analytics with ZERO hardcoded data:
  * - Journey funnel, stage conversions, drop-offs, abandonment, and p50/p95 completion times
  * - Agent/tool/model performance, latency, failures, cost and token usage
- * - Approval, notification, connector, and Activepieces execution health
+ * - Approval and notification execution health
  * - Business Pack/version comparisons and release impact verdicts
  * - Tenant/project/workspace scoped dashboards with real-time and historical filters
  * - Custom reports, filters, RFC 4180 CSV & JSON exports, alerts, and live evaluation
@@ -138,13 +138,6 @@ interface HealthData {
     failed: number;
     deliveryRate: number;
     channels: Record<string, { total: number; delivered: number; failed: number }>;
-  };
-  connectors: {
-    totalFlowRuns: number;
-    successRuns: number;
-    failureRuns: number;
-    successRate: number;
-    flows: Record<string, { runs: number; success: number; failure: number }>;
   };
 }
 
@@ -1101,11 +1094,6 @@ export function AnalyticsLive({ project }: { project: Project }) {
               <div className="l">Notifications Dispatched</div>
               <div className="s">{formatPercent(healthData?.notifications.deliveryRate)} delivery rate</div>
             </div>
-            <div className="stat">
-              <div className="v">{healthData?.connectors.totalFlowRuns ?? 0}</div>
-              <div className="l">Activepieces Flow Runs</div>
-              <div className="s">{formatPercent(healthData?.connectors.successRate)} flow success rate</div>
-            </div>
           </div>
 
           {/* Approvals Detail Panel */}
@@ -1191,41 +1179,6 @@ export function AnalyticsLive({ project }: { project: Project }) {
             </div>
           </div>
 
-          {/* Connectors & Activepieces Health */}
-          <div className="panel">
-            <div className="micro">ACTIVEPIECES CONNECTOR INTEGRATION STATUS</div>
-            <p className="fhelp" style={{ marginTop: 2, marginBottom: 12 }}>
-              Status of asynchronous flow runs and third-party webhook integrations.
-            </p>
-
-            <div className="tblwrap">
-              <div className="theadr" style={{ gridTemplateColumns: "2fr 1fr 1fr 1fr 1.5fr" }}>
-                <span>Flow Name / Connector</span>
-                <span>Total Runs</span>
-                <span>Successful</span>
-                <span>Failed</span>
-                <span>Success Rate</span>
-              </div>
-              {!healthData?.connectors.flows || Object.keys(healthData.connectors.flows).length === 0 ? (
-                <div className="trow" style={{ gridTemplateColumns: "1fr", padding: 20 }}>
-                  <span className="role">No Activepieces connector flow runs registered yet.</span>
-                </div>
-              ) : (
-                Object.entries(healthData.connectors.flows).map(([flow, stat]) => {
-                  const rate = stat.runs > 0 ? stat.success / stat.runs : 0;
-                  return (
-                    <div key={flow} className="trow" style={{ gridTemplateColumns: "2fr 1fr 1fr 1fr 1.5fr" }}>
-                      <span style={{ fontWeight: 600 }}>{flow}</span>
-                      <span>{stat.runs}</span>
-                      <span style={{ color: "var(--jx-success)" }}>{stat.success}</span>
-                      <span style={{ color: stat.failure > 0 ? "var(--jx-destructive)" : "inherit" }}>{stat.failure}</span>
-                      <span style={{ fontWeight: 600 }}>{formatPercent(rate)}</span>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
         </div>
       )}
 

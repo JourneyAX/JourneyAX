@@ -10,12 +10,6 @@ import {
   NotificationCallbackRecord,
   EnvironmentId,
 } from './types';
-import {
-  CapabilityDispatcher,
-  ToolDefinition,
-  ToolBinding,
-  ExecutionContext,
-} from '@journeyax/capability-sdk';
 
 export class WebhookSignatureValidator {
   /**
@@ -184,10 +178,8 @@ export class NotificationRateLimitError extends Error {
 
 export interface EmailChannelConfig {
   enabled: boolean;
-  provider?: 'sendgrid' | 'resend' | 'activepieces' | 'webhook';
+  provider?: 'sendgrid' | 'resend';
   apiKeyRef?: string;
-  connectionRef?: string;
-  flowId?: string;
   fromEmail?: string;
   fromName?: string;
   defaultRecipients?: string[];
@@ -232,31 +224,8 @@ export interface NotificationDispatchResult {
   }[];
 }
 
-export interface NotificationDispatcherOptions {
-  capabilityDispatcher?: CapabilityDispatcher;
-  validateConnectionOwnership?: (
-    tenantId: string,
-    environmentId: string,
-    connectionRef: string
-  ) => Promise<boolean> | boolean;
-}
-
 export class NotificationDispatcher {
-  private capabilityDispatcher?: CapabilityDispatcher;
-  private customConnectionValidator?: (
-    tenantId: string,
-    environmentId: string,
-    connectionRef: string
-  ) => Promise<boolean> | boolean;
-
-  constructor(private db: Db, options?: NotificationDispatcherOptions) {
-    if (options?.capabilityDispatcher) {
-      this.capabilityDispatcher = options.capabilityDispatcher;
-    }
-    if (options?.validateConnectionOwnership) {
-      this.customConnectionValidator = options.validateConnectionOwnership;
-    }
-  }
+  constructor(private db: Db) {}
 
   /**
    * Resolves a secret reference strictly scoped by tenantId + environmentId + secretRef.
@@ -277,29 +246,6 @@ export class NotificationDispatcher {
       return doc?.value || null;
     } catch {
       return null;
-    }
-  }
-
-  /**
-   * Validates whether a connectionRef is owned by the specified tenant and environment.
-   */
-  async validateConnectionOwnership(
-    tenantId: string,
-    environmentId: string,
-    connectionRef: string
-  ): Promise<boolean> {
-    if (this.customConnectionValidator) {
-      return this.customConnectionValidator(tenantId, environmentId, connectionRef);
-    }
-    try {
-      const doc = await this.db.collection('tenant_connections').findOne({
-        tenantId,
-        environmentId,
-        connectionRef,
-      });
-      return !!doc;
-    } catch {
-      return false;
     }
   }
 
@@ -482,108 +428,8 @@ export class NotificationDispatcher {
         if (suppressed) {
           status = 'failed';
           errorMsg = `Recipient '${recipient}' is actively suppressed for tenant '${tenantId}'`;
-        } else if (provider === 'activepieces') {
-          // Never treat connectionRef as a URL! Dispatch through CapabilityDispatcher
-          try {
-            const flowId = emailConfig.flowId || templateId || eventId;
-            const connectionRef = emailConfig.connectionRef;
-
-            const tool: ToolDefinition = {
-              toolId: 'notification.send',
-              version: '1.0.0',
-              displayName: 'Notification Dispatch',
-              description: 'Dispatch notification via Activepieces flow',
-              inputSchema: {},
-              outputSchema: {},
-              sideEffect: 'write',
-              risk: 'low',
-              timeoutPolicy: { timeoutMs: 10000, retryAttempts: 0 },
-              idempotencyPolicy: { required: false, ttlSeconds: 86400 },
-              approvalPolicy: { requiresApproval: false, ttlMinutes: 60 },
-              dataClassification: 'internal',
-            };
-
-            const binding: ToolBinding = {
-              toolId: 'notification.send',
-              tenantId,
-              environmentId: envId,
-              bindingVersion: '1.0.0',
-              executor: {
-                type: 'activepieces_flow',
-                flowId,
-                connectionRef,
-              },
-              enabled: true,
-              policy: {
-                requiredRole: 'customer',
-                requiresConfirmation: false,
-                idempotencyRequired: false,
-                timeoutMs: 10000,
-                retryAttempts: 0,
-              },
-            };
-
-            const execCtx: ExecutionContext = {
-              tenantId,
-              environmentId: envId,
-              workspaceId: `ws_notif_${tenantId}`,
-              sessionId: 'system_notification',
-              stageId: 'notification',
-              packVersionId: 'system',
-              correlationId: deliveryId,
-              idempotencyKey: deduplicationKey,
-            };
-
-            let dispatcher = this.capabilityDispatcher;
-            if (!dispatcher) {
-              const apApiUrl = process.env.ACTIVEPIECES_API_URL;
-              if (!apApiUrl || apApiUrl.trim() === '') {
-                throw new Error('Activepieces API URL is required: set ACTIVEPIECES_API_URL');
-              }
-              const apWebhookSecret = await this.resolveSecret(tenantId, envId, 'activepieces_webhook_secret');
-              if (!apWebhookSecret || apWebhookSecret.trim() === '') {
-                throw new Error(
-                  `Activepieces notification dispatch requires configured 'activepieces_webhook_secret' in tenant_secrets for tenant '${tenantId}'`
-                );
-              }
-              dispatcher = new CapabilityDispatcher({
-                activepiecesApiUrl: apApiUrl,
-                activepiecesApiKey: (await this.resolveSecret(tenantId, envId, 'activepieces_api_key')) || undefined,
-                activepiecesWebhookSecret: apWebhookSecret,
-                validateConnectionOwnership: async (tId, eId, cRef) => {
-                  return this.validateConnectionOwnership(tId, eId, cRef);
-                },
-              });
-            }
-
-            const res = await dispatcher.dispatch(
-              tool,
-              binding,
-              {
-                toolId: 'notification.send',
-                input: {
-                  tenantId,
-                  environmentId: envId,
-                  eventId,
-                  recipient,
-                  payload,
-                  deliveryId,
-                },
-                idempotencyKey: deduplicationKey,
-              },
-              execCtx
-            );
-
-            if (res.status === 'success') {
-              status = 'delivered';
-              providerDeliveryId = res.output?.deliveryId || res.output?.id || deliveryId;
-            } else {
-              throw new Error(`Activepieces notification dispatch failed: ${res.error || 'Unknown error'}`);
-            }
-          } catch (err: any) {
-            status = 'failed';
-            errorMsg = err.message || 'Activepieces notification dispatch failure';
-          }
+        } else if (provider !== 'sendgrid' && provider !== 'resend') {
+          errorMsg = 'Unsupported email provider';
         } else if (!effectiveApiKey) {
           // Strictly fail-closed when tenant secret reference is missing or unresolved
           status = 'failed';
@@ -687,8 +533,6 @@ export class NotificationDispatcher {
           payload,
           metadata: {
             apiKeyRef: emailConfig.apiKeyRef,
-            connectionRef: emailConfig.connectionRef,
-            flowId: emailConfig.flowId,
           },
           error: errorMsg,
           deliveredAt: status === 'delivered' ? new Date() : undefined,
@@ -1268,163 +1112,66 @@ export class NotificationDispatcher {
         newStatus = 'failed';
         errorMsg = `Recipient '${existing.recipient}' is actively suppressed for tenant '${existing.tenantId}'`;
       } else {
-        const emailProvider = normProvider;
         const apiKeyRef = channelsConfig?.email?.apiKeyRef || existing.metadata?.apiKeyRef;
 
         try {
-          if (emailProvider === 'activepieces') {
-            const flowId =
-              existing.metadata?.flowId || channelsConfig?.email?.flowId || existing.templateId || existing.eventId;
-            const connectionRef = channelsConfig?.email?.connectionRef || existing.metadata?.connectionRef;
-
-            const tool: ToolDefinition = {
-              toolId: 'notification.send',
-              version: '1.0.0',
-              displayName: 'Notification Dispatch',
-              description: 'Dispatch notification via Activepieces flow',
-              inputSchema: {},
-              outputSchema: {},
-              sideEffect: 'write',
-              risk: 'low',
-              timeoutPolicy: { timeoutMs: 10000, retryAttempts: 0 },
-              idempotencyPolicy: { required: false, ttlSeconds: 86400 },
-              approvalPolicy: { requiresApproval: false, ttlMinutes: 60 },
-              dataClassification: 'internal',
-            };
-
-            const binding: ToolBinding = {
-              toolId: 'notification.send',
-              tenantId: existing.tenantId,
-              environmentId: envId,
-              bindingVersion: '1.0.0',
-              executor: {
-                type: 'activepieces_flow',
-                flowId,
-                connectionRef,
-              },
-              enabled: true,
-              policy: {
-                requiredRole: 'customer',
-                requiresConfirmation: false,
-                idempotencyRequired: false,
-                timeoutMs: 10000,
-                retryAttempts: 0,
-              },
-            };
-
-            let dispatcher = this.capabilityDispatcher;
-            if (!dispatcher) {
-              const apApiUrl = process.env.ACTIVEPIECES_API_URL;
-              if (!apApiUrl || apApiUrl.trim() === '') {
-                throw new Error('Activepieces API URL is required: set ACTIVEPIECES_API_URL');
-              }
-              const apWebhookSecret = await this.resolveSecret(existing.tenantId, envId, 'activepieces_webhook_secret');
-              if (!apWebhookSecret || apWebhookSecret.trim() === '') {
-                throw new Error(
-                  `Activepieces notification dispatch requires configured 'activepieces_webhook_secret' in tenant_secrets for tenant '${existing.tenantId}'`
-                );
-              }
-              dispatcher = new CapabilityDispatcher({
-                activepiecesApiUrl: apApiUrl,
-                activepiecesApiKey: (await this.resolveSecret(existing.tenantId, envId, 'activepieces_api_key')) || undefined,
-                activepiecesWebhookSecret: apWebhookSecret,
-                validateConnectionOwnership: async (tId, eId, cRef) => {
-                  return this.validateConnectionOwnership(tId, eId, cRef);
-                },
-              });
-            }
-
-            const res = await dispatcher.dispatch(
-              tool,
-              binding,
-              {
-                toolId: 'notification.send',
-                input: {
-                  tenantId: existing.tenantId,
-                  environmentId: envId,
-                  eventId: existing.eventId,
-                  recipient: existing.recipient,
-                  payload: existing.payload,
-                  deliveryId,
-                  isRetry: true,
-                  retryAttempt: nextAttempts,
-                },
-                idempotencyKey: existing.deduplicationKey,
-              },
-              {
-                tenantId: existing.tenantId,
-                environmentId: envId,
-                workspaceId: `ws_notif_${existing.tenantId}`,
-                sessionId: 'system_notification',
-                stageId: 'notification',
-                packVersionId: 'system',
-                correlationId: deliveryId,
-                idempotencyKey: existing.deduplicationKey,
-              }
+          if (normProvider !== 'sendgrid' && normProvider !== 'resend') {
+            throw new Error('Unsupported email provider');
+          }
+          if (!apiKeyRef) {
+            throw new Error(`Email provider '${provider}' retry failed: no tenant apiKeyRef configured`);
+          }
+          const effectiveApiKey = await this.resolveSecret(existing.tenantId, envId, apiKeyRef);
+          if (!effectiveApiKey) {
+            throw new Error(
+              `Email provider '${provider}' retry failed: tenant secret reference '${apiKeyRef}' could not be resolved from tenant_secrets for tenant '${existing.tenantId}'`
             );
+          }
 
-            if (res.status === 'success') {
-              newStatus = 'delivered';
-              providerDeliveryId = res.output?.deliveryId || res.output?.id || deliveryId;
-            } else {
-              throw new Error(`Activepieces notification dispatch failed: ${res.error || 'Unknown error'}`);
+          if (provider === 'resend') {
+            const res = await fetch('https://api.resend.com/emails', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${effectiveApiKey}`,
+              },
+              body: JSON.stringify({
+                from: `JourneyAX Alerts <alerts@journeyax.com>`,
+                to: [existing.recipient],
+                subject: `[JourneyAX] Alert: ${existing.eventId} (Retry #${nextAttempts})`,
+                html: `<p><strong>Alert for ${existing.eventId} (Retry #${nextAttempts})</strong></p><pre>${JSON.stringify(existing.payload, null, 2)}</pre>`,
+              }),
+            });
+
+            if (!res.ok) {
+              const txt = await res.text();
+              throw new Error(`Resend API returned status ${res.status}: ${txt}`);
             }
+            const resData: any = await res.json().catch(() => ({}));
+            providerDeliveryId = resData.id || `resend_${randomUUID()}`;
+            newStatus = 'delivered';
           } else {
-            if (!apiKeyRef) {
-              throw new Error(`Email provider '${provider}' retry failed: no tenant apiKeyRef configured`);
-            }
-            const effectiveApiKey = await this.resolveSecret(existing.tenantId, envId, apiKeyRef);
-            if (!effectiveApiKey) {
-              throw new Error(
-                `Email provider '${provider}' retry failed: tenant secret reference '${apiKeyRef}' could not be resolved from tenant_secrets for tenant '${existing.tenantId}'`
-              );
-            }
+            // SendGrid
+            const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${effectiveApiKey}`,
+              },
+              body: JSON.stringify({
+                personalizations: [{ to: [{ email: existing.recipient }] }],
+                from: { email: 'alerts@journeyax.com', name: 'JourneyAX Alerts' },
+                subject: `[JourneyAX] Alert: ${existing.eventId} (Retry #${nextAttempts})`,
+                content: [{ type: 'text/plain', value: JSON.stringify(existing.payload, null, 2) }],
+              }),
+            });
 
-            if (provider === 'resend') {
-              const res = await fetch('https://api.resend.com/emails', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${effectiveApiKey}`,
-                },
-                body: JSON.stringify({
-                  from: `JourneyAX Alerts <alerts@journeyax.com>`,
-                  to: [existing.recipient],
-                  subject: `[JourneyAX] Alert: ${existing.eventId} (Retry #${nextAttempts})`,
-                  html: `<p><strong>Alert for ${existing.eventId} (Retry #${nextAttempts})</strong></p><pre>${JSON.stringify(existing.payload, null, 2)}</pre>`,
-                }),
-              });
-
-              if (!res.ok) {
-                const txt = await res.text();
-                throw new Error(`Resend API returned status ${res.status}: ${txt}`);
-              }
-              const resData: any = await res.json().catch(() => ({}));
-              providerDeliveryId = resData.id || `resend_${randomUUID()}`;
-              newStatus = 'delivered';
-            } else {
-              // SendGrid
-              const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${effectiveApiKey}`,
-                },
-                body: JSON.stringify({
-                  personalizations: [{ to: [{ email: existing.recipient }] }],
-                  from: { email: 'alerts@journeyax.com', name: 'JourneyAX Alerts' },
-                  subject: `[JourneyAX] Alert: ${existing.eventId} (Retry #${nextAttempts})`,
-                  content: [{ type: 'text/plain', value: JSON.stringify(existing.payload, null, 2) }],
-                }),
-              });
-
-              if (!res.ok && res.status !== 202) {
-                const txt = await res.text();
-                throw new Error(`SendGrid API returned status ${res.status}: ${txt}`);
-              }
-              providerDeliveryId = `sg_${randomUUID()}`;
-              newStatus = 'delivered';
+            if (!res.ok && res.status !== 202) {
+              const txt = await res.text();
+              throw new Error(`SendGrid API returned status ${res.status}: ${txt}`);
             }
+            providerDeliveryId = `sg_${randomUUID()}`;
+            newStatus = 'delivered';
           }
         } catch (err: any) {
           newStatus = nextAttempts >= existing.maxAttempts ? 'failed' : 'retrying';

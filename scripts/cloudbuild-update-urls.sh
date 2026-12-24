@@ -167,7 +167,7 @@ echo "🔧 Updating journey-runtime-service..."
 gcloud run services update journey-runtime-service \
   --region="${REGION}" --project="${PROJECT_ID}" \
   --update-env-vars="${RUNTIME_ENV}" \
-  --update-secrets="MONGODB_URI=MONGODB_URI:latest,JWT_SECRET=JWT_SECRET:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,CLAUDE_API_KEY=CLAUDE_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,INTERNAL_API_KEY=INTERNAL_API_KEY:latest,ACTIVEPIECES_WEBHOOK_SECRET=ACTIVEPIECES_WEBHOOK_SECRET:latest" 2>/dev/null || \
+  --update-secrets="MONGODB_URI=MONGODB_URI:latest,JWT_SECRET=JWT_SECRET:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,CLAUDE_API_KEY=CLAUDE_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,INTERNAL_API_KEY=INTERNAL_API_KEY:latest" 2>/dev/null || \
   echo "  ⚠️  journey-runtime-service not yet deployed – will get URLs on next deploy"
 
 echo ""

@@ -251,8 +251,8 @@ async function runConsolidationSuite() {
     bindingVersion: '1.0.0',
     enabled: true,
     executor: {
-      type: 'activepieces_flow',
-      flowId: 'flow-secret',
+      type: 'mcp_tool',
+      mcpServerName: 'salesforce',
       connectionRef: 'unauthorized_secret_connection',
     } as any,
     policy: {
@@ -277,7 +277,7 @@ async function runConsolidationSuite() {
     }
   );
   assert.equal(missingSecretExec.status, 'failure');
-  assert.ok(missingSecretExec.error?.includes('does not belong to tenant') || missingSecretExec.error?.includes('Activepieces'));
+  assert.ok(missingSecretExec.error?.includes('does not belong to tenant') || missingSecretExec.error?.includes('MCP dispatch'));
 
   // Also test unsupported executor type fails closed
   const unsupportedExecPack = JSON.parse(JSON.stringify(invalidSecretPack));

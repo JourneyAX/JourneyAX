@@ -573,30 +573,6 @@ async function runTests() {
     },
   ]);
 
-  // 6. Seed Activepieces Executions
-  const apCol = mockDb.collection('activepieces_executions');
-  await apCol.insertMany([
-    {
-      runId: 'ap_run_1',
-      tenantId: TENANT_A,
-      environmentId: 'production',
-      flowName: 'Order Sync to ERP',
-      status: 'success',
-      durationMs: 850,
-      createdAt: pastMinutes(40),
-    },
-    {
-      runId: 'ap_run_2',
-      tenantId: TENANT_A,
-      environmentId: 'production',
-      flowName: 'Quote Notification Flow',
-      status: 'failed',
-      durationMs: 1200,
-      error: 'HTTP 502 Bad Gateway from CRM webhook',
-      createdAt: pastMinutes(25),
-    },
-  ]);
-
   // ── Verification 1: Journey Funnel, Conversion, Abandonment & Completion Time ───
   console.log('▶ Test 1: Journey Funnel, Stage Conversion, Abandonment & Completion Time');
   const funnel = await analyticsService.getFunnelAnalytics(TENANT_A);
@@ -654,8 +630,8 @@ async function runTests() {
   assert.ok(perf.tools.some((t) => Object.keys(t.errorBreakdown).length > 0), 'Error breakdown captured grounded errors');
   console.log('  ✔ Model & tool performance grounded in true execution logs');
 
-  // ── Verification 3: Approval, Notification, Connector & Activepieces Health ──
-  console.log('▶ Test 3: Approval, Notification, Connector & Activepieces Health');
+  // ── Verification 3: Approval & Notification Health ──
+  console.log('▶ Test 3: Approval & Notification Health');
   const health = await analyticsService.getExecutionHealth(TENANT_A);
   assert.equal(health.projectId, TENANT_A);
 
@@ -674,13 +650,6 @@ async function runTests() {
   assert.equal(health.notifications.deliveryRate, 0.6667, '66.67% delivery rate');
   assert.ok(health.notifications.channels.email.total === 1, 'Email channel recorded');
   assert.ok(health.notifications.channels.whatsapp.total === 1, 'WhatsApp channel recorded');
-
-  // Activepieces / Connector Health
-  assert.equal(health.connectors.totalFlowRuns, 2, '2 Activepieces flow executions');
-  assert.equal(health.connectors.successRuns, 1, '1 successful run');
-  assert.equal(health.connectors.failureRuns, 1, '1 failed run');
-  assert.equal(health.connectors.successRate, 0.5, '50% success rate');
-  console.log('  ✔ Execution health covers approvals, notifications, connectors and Activepieces');
 
   // ── Verification 4: Business Pack / Version Comparisons & Release Impact ───────
   console.log('▶ Test 4: Business Pack / Version Comparisons & Release Impact');
@@ -902,7 +871,6 @@ async function runTests() {
   assert.equal(emptyHealth.approvals.totalRequests, 0);
   assert.equal(emptyHealth.approvals.approvalRate, 0);
   assert.equal(emptyHealth.notifications.totalDispatched, 0);
-  assert.equal(emptyHealth.connectors.totalFlowRuns, 0);
   console.log('  ✔ Streaming ingestion is durable & pristine tenants report zero fabricated metrics');
 
   console.log('\n✅ ALL 10 ENTERPRISE ANALYTICS REDESIGN REQUIREMENTS VERIFIED AND PASSED!\n');

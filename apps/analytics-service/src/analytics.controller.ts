@@ -197,7 +197,7 @@ export class AnalyticsController {
   }
 
   /**
-   * 3. Approval, notification, connector, and Activepieces execution health.
+   * 3. Approval and notification execution health.
    */
   @Get('execution-health')
   async getExecutionHealth(

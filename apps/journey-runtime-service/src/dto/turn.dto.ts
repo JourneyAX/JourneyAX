@@ -61,28 +61,3 @@ export const DecideApprovalRequestSchema = z.object({
 });
 
 export type DecideApprovalRequest = z.infer<typeof DecideApprovalRequestSchema>;
-
-export const AppendFactRequestSchema = z.object({
-  key: z.string().min(1, 'key is required').max(200),
-  value: z.any(),
-  source: z.enum(['customer', 'system', 'inference', 'tool', 'external']).optional(),
-});
-
-export type AppendFactRequest = z.infer<typeof AppendFactRequestSchema>;
-
-export const ActivepiecesWebhookSchema = z.object({
-  event: z.string().min(1),
-  tenantId: z.string().optional(),
-  environmentId: z.string().optional(),
-  workspaceId: z.string().optional(),
-  data: z.record(z.string(), z.any()),
-});
-
-export type ActivepiecesWebhookRequest = z.infer<typeof ActivepiecesWebhookSchema>;
-
-export const RegisterWebhookSubscriptionSchema = z.object({
-  event: z.string().min(1, 'event is required'),
-  webhookUrl: z.string().url('webhookUrl must be a valid URL'),
-});
-
-export type RegisterWebhookSubscriptionRequest = z.infer<typeof RegisterWebhookSubscriptionSchema>;

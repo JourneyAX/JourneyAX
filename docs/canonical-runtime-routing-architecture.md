@@ -97,7 +97,7 @@ A Business Pack contains the complete declarative tenant configuration:
 - `profile`: Company name, brand values, supported currencies, locales.
 - `conversationPolicy`: Fencing rules, prohibited topics, sentiment escalation thresholds.
 - `modelPolicy`: Priority candidate list of models (`custom`, `openai`, `anthropic`, `google`, `open-model`) with per-model residency and token budgets.
-- `capabilities & toolBindings`: Dynamic bindings mapping tool definitions to native capabilities or Activepieces flows with risk policies, timeouts, and idempotency guarantees.
+- `capabilities & toolBindings`: Dynamic bindings mapping tool definitions to native capabilities or MCP tools with risk policies, timeouts, and idempotency guarantees.
 
 ### 3.5 Frozen Legacy Compatibility (`AgentService`)
 `AgentService` in `apps/agent-commerce-service` is **frozen legacy compatibility**:

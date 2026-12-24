@@ -405,7 +405,7 @@ jobs:
           gcloud run services update journey-runtime-service \
             --region="${{ env.REGION }}" --project="${{ env.PROJECT_ID }}" \
             --update-env-vars="${RUNTIME_ENV}" \
-            --update-secrets="MONGODB_URI=MONGODB_URI:latest,JWT_SECRET=JWT_SECRET:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,CLAUDE_API_KEY=CLAUDE_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,INTERNAL_API_KEY=INTERNAL_API_KEY:latest,ACTIVEPIECES_WEBHOOK_SECRET=ACTIVEPIECES_WEBHOOK_SECRET:latest" || \
+            --update-secrets="MONGODB_URI=MONGODB_URI:latest,JWT_SECRET=JWT_SECRET:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,CLAUDE_API_KEY=CLAUDE_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,INTERNAL_API_KEY=INTERNAL_API_KEY:latest" || \
             echo "  ⚠️  journey-runtime-service not yet deployed"
 
       - name: Update auth-service

@@ -29,7 +29,7 @@ const unavailableIq: IqClient = { query: async () => { throw new Error('Isolated
 const unavailableConnectors: McpClientProvider = { getClient: async () => { throw new Error('Live connectors are unavailable during isolated publication evaluation.'); } };
 const localReads = new Set(['catalog.search', 'catalog-search', 'products', 'knowledge.search', 'installGuide']);
 
-/** An evaluation never gains an ambient HTTP/Activepieces/native business-write path from the pack it is checking. */
+/** An evaluation never gains an ambient HTTP/native business-write path from the pack it is checking. */
 class EvaluationCapabilities extends CapabilityGateway {
   override async executeCapability(release: BusinessPackRelease, toolId: string, payload: Record<string, any>, ctx: ExecutionContext, options = {}): Promise<ExecutionResponse> {
     const binding = release.capabilities.toolBindings.find(entry => entry.toolId === toolId && entry.enabled !== false && entry.tenantId === ctx.tenantId && entry.environmentId === ctx.environmentId);
@@ -63,7 +63,7 @@ export function createIsolatedEvaluationRuntime(release: BusinessPackRelease, is
   const outbox = new OutboxRepository({ explicitMemory: true });
   const application = new TurnApplicationService(
     new PackRepository(isolatedDb), new WorkspaceRepository(new WorkspaceStore({ explicitMemory: true })), new JourneyResolver(), new AgentRouter(), model, capabilities,
-    new ApprovalService(new ApprovalStore({ explicitMemory: true }), outbox), new ExecutionRepository({ explicitMemory: true }), outbox, new PresentationPort(model), knowledge,
+    new ApprovalService(new ApprovalStore({ explicitMemory: true })), new ExecutionRepository({ explicitMemory: true }), outbox, new PresentationPort(model), knowledge,
     new TurnTranscriptStore({ explicitMemory: true }), new KnowledgeGapRepository(isolatedDb), new ProductGuideRepository(isolatedDb), new ContentPageRepository(isolatedDb), new FormSubmissionRepository(isolatedDb),
     new CompanyDirectory({ baseUrl: () => undefined, headers: async () => ({}) }), {
       iqClient: ports.iqClient ?? unavailableIq,

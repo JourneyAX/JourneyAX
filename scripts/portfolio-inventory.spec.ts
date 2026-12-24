@@ -149,7 +149,6 @@ async function run(): Promise<void> {
       industry: 'Unknown',
       commerceMode: 'quote',
       externalConnectors: [],
-      activepiecesFlows: [],
       model: { provider: 'custom', model: 'unknown' },
       dataResidency: 'au',
     };
@@ -190,7 +189,6 @@ async function run(): Promise<void> {
       industry: 'Manufacturing',
       commerceMode: 'quote',
       externalConnectors: [],
-      activepiecesFlows: [],
       model: { provider: 'custom', model: 'test' },
       dataResidency: 'au',
     };

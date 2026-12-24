@@ -5,7 +5,7 @@ import { ChevronDown, Plus, Power } from 'lucide-react';
 import { projectApi, type Project } from '../lib/api';
 import { resolveConsoleSections, SECTION_GROUPS } from '../lib/console-sections';
 import { PublishControl } from '../components/PublishControl';
-import { IntegrationsConfig } from '../components/IntegrationsConfig';
+import { Connectors } from '../components/Connectors';
 import { BusinessProfileConfig } from '../components/BusinessProfileConfig';
 import { AgentEmbed } from '../components/AgentEmbed';
 import { DashboardLive } from '../components/DashboardLive';
@@ -249,8 +249,7 @@ export default function BackOfficeSPA() {
     status === 'active' ? 'p-active' : status === 'draft' ? 'p-draft' : 'p-inactive';
   const projectAgentIdentity = (p: Project) => {
     const toolCount = p.capabilities?.length ?? 0;
-    const platform = p.integrations?.platforms?.commerce || p.integrations?.platforms?.knowledge || 'standalone';
-    return `${toolCount} tool${toolCount === 1 ? '' : 's'} active · ${platform}`;
+    return `${toolCount} tool${toolCount === 1 ? '' : 's'} active`;
   };
   return (
     <div className="board">
@@ -470,8 +469,8 @@ export default function BackOfficeSPA() {
             <>
               <div className="crumb">JourneyAX / Integrations & Adapters</div>
               {currentProject
-                ? <IntegrationsConfig project={currentProject} onSaved={() => loadProjects(currentProject.projectId)} onNavigate={setActiveTab} />
-                : <div className="panel">Select a workspace to configure its integrations.</div>}
+                ? <Connectors project={currentProject} onNavigate={setActiveTab} />
+                : <div className="panel">Select a workspace to view its integrations.</div>}
             </>
           )}
 

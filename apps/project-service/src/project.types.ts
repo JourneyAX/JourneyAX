@@ -186,8 +186,7 @@ export interface WhatsAppConfig {
 export interface ShopifyConfig {
   enabled: boolean;
   shopDomain?: string;         // "my-store.myshopify.com"
-  connectionRef?: string;     // Activepieces connection reference
-  flowId?: string;            // Activepieces flow ID
+  connectionRef?: string;     // Tenant connection reference
   accessTokenRef?: string;    // Tenant-scoped secret reference
   /** @deprecated Legacy raw token. Kept for unmigrated record compatibility; not accepted in new configurations. */
   accessToken?: string;
@@ -195,9 +194,7 @@ export interface ShopifyConfig {
 export interface CommerceToolsConfig {
   enabled: boolean;
   projectKey?: string;
-  connectionRef?: string;     // Activepieces connection reference (e.g. ap_conn_commercetools_caroma)
-  flowId?: string;            // Activepieces flow ID for catalog sync / capability execution
-  pieceId?: string;           // Activepieces piece ID (default: '@activepieces/piece-commercetools')
+  connectionRef?: string;     // Tenant connection reference
   secretRef?: string;         // Tenant-scoped secret reference in tenant_secrets
   searchLocale?: string;      // e.g. "en-AU" — locale for product text search + names
   /** @deprecated Legacy raw credentials. Kept for unmigrated tenant records only; prohibited in modern packs and UI. */
@@ -213,7 +210,6 @@ export interface WooCommerceConfig {
   enabled: boolean;
   storeUrl?: string;
   connectionRef?: string;
-  flowId?: string;
   consumerKeyRef?: string;
   consumerSecretRef?: string;
   /** @deprecated Legacy raw credentials. Kept for unmigrated record compatibility. */
@@ -224,7 +220,6 @@ export interface WooCommerceConfig {
 export interface StripeConfig {
   enabled: boolean;
   connectionRef?: string;
-  flowId?: string;
   secretKeyRef?: string;
   publishableKey?: string;     // pk_… — safe to expose
   /** @deprecated Legacy raw secret. Kept for unmigrated record compatibility. */
@@ -236,16 +231,6 @@ export interface ProjectIntegrations {
   commercetools?: CommerceToolsConfig;
   woocommerce?: WooCommerceConfig;
   stripe?: StripeConfig;
-  /**
-   * Which platform backs each agent domain for THIS project — the runtime switch
-   * the adapter registry resolves (B3). Unset domain = 'standalone' (internal).
-   * e.g. { knowledge: 'commercetools' } → the agent's searchKnowledge hits the
-   * tenant's commercetools project instead of the internal product-service.
-   */
-  platforms?: {
-    knowledge?: 'standalone' | 'shopify' | 'commercetools';
-    commerce?: 'standalone' | 'shopify' | 'commercetools';
-  };
 }
 
 export interface ProjectChannels {

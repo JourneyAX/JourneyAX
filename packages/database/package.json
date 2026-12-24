@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@journeyax/business-pack": "*",
-    "@journeyax/capability-sdk": "*",
     "@journeyax/journey-core": "*",
     "@journeyax/shared-types": "*",
     "mongodb": "^7.4.0"

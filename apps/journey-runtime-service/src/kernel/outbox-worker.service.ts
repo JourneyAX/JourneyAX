@@ -3,7 +3,6 @@ import {
   connectToDatabase,
   OutboxRepository as DbOutboxRepository,
   NotificationDispatcher,
-  COLLECTION_TOOL_APPROVALS,
   COLLECTION_ANALYTICS_EVENTS,
   AnalyticsEventRecord,
   AnalyticsCategory,
@@ -11,23 +10,17 @@ import {
 } from '@journeyax/database';
 import {
   CapabilityDispatcher,
-  ToolDefinition,
-  ToolBinding,
-  ExecutionContext,
-  ExecutionRequest,
   McpClientPool,
   EnvMcpServerDirectory,
 } from '@journeyax/capability-sdk';
 import { MongoActionLedger } from '../infrastructure/mongo-action-ledger';
 import { PaidOrderDelivery } from '../commerce/paid-order-delivery';
 import { projectCaseProgress } from '../desks/case-progress';
-import { tryVerifyPersistedBusinessPackRelease, BusinessPackLoader, PackRepository } from '@journeyax/business-pack';
+import { BusinessPackLoader, PackRepository } from '@journeyax/business-pack';
 import { COLLECTION_OKF_RELEASES, GcsOkfArtifactStore, processOkfExport, type OkfArtifactStore } from '@journeyax/knowledge';
-import { hashToolInput } from '../approval/approval.store';
 import { OutboxRepository } from './outbox.repository';
 import { OutboxWorker, OutboxWorkerOptions } from './outbox.worker';
 import {
-  IConnectionOwnershipRepository,
   DurableConnectionOwnershipRepository,
 } from './connection-ownership.repository';
 
@@ -35,7 +28,6 @@ export interface ProductionHandlersOptions {
   db?: any;
   capabilityDispatcher?: CapabilityDispatcher;
   notificationDispatcher?: NotificationDispatcher;
-  ownershipRepository?: IConnectionOwnershipRepository;
   packRepo?: PackRepository;
   okfArtifactStore?: OkfArtifactStore;
   paymentPackLoader?: Pick<BusinessPackLoader, 'loadPinned'>;
@@ -59,13 +51,6 @@ export interface WorkerHealthResponse {
     leased: number;
     published: number;
     deadLetter: number;
-  };
-  features?: {
-    activepiecesDispatch: {
-      status: string;
-      cutoverReady: boolean;
-      notice: string;
-    };
   };
   timestamp: string;
 }
@@ -95,7 +80,7 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
    * Unimplemented event types are NOT registered so they fail closed.
    */
   registerProductionHandlers(options: ProductionHandlersOptions = {}): void {
-    const { db, capabilityDispatcher, notificationDispatcher, ownershipRepository } = options;
+    const { db, capabilityDispatcher, notificationDispatcher } = options;
     this.handlers.clear();
 
     this.registerHandler('commerce.order_paid', async (event) => {
@@ -239,504 +224,6 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
           providerDeliveryId: result.deliveries?.[0]?.providerDeliveryId,
         },
       });
-    });
-
-    // 3. Activepieces dispatch — invokes actual CapabilityDispatcher with Business-Pack definition and tenant credentials
-    this.registerHandler('activepieces.dispatch', async (event) => {
-      this.logger.log(
-        `[OutboxWorker] Handling activepieces.dispatch for tenant '${event.tenantId}' toolId '${(event as any).toolId}'`
-      );
-      const payload = event.payload || {};
-
-      if (!db) {
-        throw new Error("[OutboxWorker] Durable database is required to resolve execution context");
-      }
-
-      // Authoritative durable execution context resolution — top-level envelope fields are mandatory
-      const workspaceId = (event as any).workspaceId;
-      if (!workspaceId) {
-        throw new Error("[OutboxWorker] Missing mandatory top-level 'workspaceId' in outbox envelope (payload fallback prohibited)");
-      }
-
-      const targetSessionId = (event as any).sessionId;
-      if (!targetSessionId) {
-        throw new Error("[OutboxWorker] Missing mandatory top-level 'sessionId' in outbox envelope (payload fallback prohibited)");
-      }
-
-      const toolId = (event as any).toolId;
-      if (!toolId) {
-        throw new Error("[OutboxWorker] Missing mandatory top-level 'toolId' in outbox envelope (payload fallback prohibited)");
-      }
-
-      const workspaceDoc = await db.collection('workspaces').findOne({
-        tenantId: event.tenantId,
-        environmentId: event.environmentId,
-        workspaceId,
-      });
-      if (!workspaceDoc) {
-        throw new Error(
-          `[OutboxWorker] Durable workspace record not found for tenant '${event.tenantId}', env '${event.environmentId}', workspace '${workspaceId}'`
-        );
-      }
-
-      const stageId = workspaceDoc.currentStage || workspaceDoc.stageId;
-      const eventPackVersionId = (event as any).packVersionId;
-      const workspacePackVersionId = workspaceDoc.packVersionId;
-      if (
-        eventPackVersionId &&
-        workspacePackVersionId &&
-        eventPackVersionId !== workspacePackVersionId
-      ) {
-        throw new Error(
-          `[OutboxWorker] Event packVersionId '${eventPackVersionId}' does not match durable workspace packVersionId '${workspacePackVersionId}'`
-        );
-      }
-      const packVersionId = workspacePackVersionId || eventPackVersionId;
-      if (!stageId || !packVersionId) {
-        throw new Error(
-          `[OutboxWorker] Durable workspace record '${workspaceId}' lacks required currentStage or packVersionId`
-        );
-      }
-
-      const sessionDoc = await db.collection('sessions').findOne({
-        tenantId: event.tenantId,
-        environmentId: event.environmentId,
-        workspaceId,
-        sessionId: targetSessionId,
-      });
-      if (!sessionDoc) {
-        throw new Error(
-          `[OutboxWorker] Durable session record not found for session '${targetSessionId}' in workspace '${workspaceId}'`
-        );
-      }
-
-      const principalRole = sessionDoc.principalRole || sessionDoc.role;
-      const principalId = sessionDoc.principalId || sessionDoc.userId || sessionDoc.email;
-      if (!principalRole) {
-        throw new Error(
-          `[OutboxWorker] Durable session '${targetSessionId}' lacks required principalRole`
-        );
-      }
-
-      // New workspaces use the active pointer. Existing pinned workspaces use the
-      // immutable checksum captured at creation, so a later promotion cannot change
-      // the policy/tool definitions underneath an already-running journey.
-      let expectedChecksum = typeof workspaceDoc.pins?.packChecksum === 'string'
-        ? workspaceDoc.pins.packChecksum.trim()
-        : '';
-      if (!expectedChecksum) {
-        const pointer = await db.collection('business_pack_pointers').findOne({
-          tenantId: event.tenantId,
-          $or: [{ channel: event.environmentId }, { environmentId: event.environmentId }],
-        });
-
-        if (!pointer) {
-          throw new Error(
-            `[OutboxWorker] Active business pack pointer not found for tenant '${event.tenantId}' (${event.environmentId}); failing closed (fallback prohibited)`
-          );
-        }
-
-        const activeVersion = pointer.activeVersionId || pointer.activeVersion;
-        if (!activeVersion) {
-          throw new Error(
-            `[OutboxWorker] Active business pack pointer for tenant '${event.tenantId}' (${event.environmentId}) lacks activeVersionId; failing closed`
-          );
-        }
-
-        if (activeVersion !== packVersionId) {
-          throw new Error(
-            `[OutboxWorker] Workspace packVersionId '${packVersionId}' does not match active release pointer '${activeVersion}' for tenant '${event.tenantId}' (${event.environmentId})`
-          );
-        }
-
-        expectedChecksum = typeof pointer.checksum === 'string' ? pointer.checksum.trim() : '';
-        if (!expectedChecksum) {
-          throw new Error(
-            `[OutboxWorker] Active business pack pointer for tenant '${event.tenantId}' (${event.environmentId}) lacks mandatory checksum; failing closed`
-          );
-        }
-      }
-
-      // Load immutable published Business Pack release strictly for exact environment (NO environmentId='all')
-      const releaseDoc = await db.collection('business_pack_releases').findOne({
-        tenantId: event.tenantId,
-        environmentId: event.environmentId,
-        $or: [{ versionId: packVersionId }, { version: packVersionId }],
-        $and: [
-          {
-            $or: [
-              { status: { $in: ['published', 'active'] } },
-              { status: { $exists: false } },
-            ],
-          },
-        ],
-      });
-      if (!releaseDoc) {
-        throw new Error(
-          `[OutboxWorker] Published business pack release '${packVersionId}' not found for tenant '${event.tenantId}' with exact environment '${event.environmentId}'`
-        );
-      }
-
-      // Authoritative verifier: envelope (flattened or nested packData), read-only legacy normalization,
-      // full BusinessPackContentSchema, semantic validation, stored/recomputed/pointer checksum agreement
-      // and tenant/environment/version identity. Nothing below reads the raw release document.
-      const verification = tryVerifyPersistedBusinessPackRelease(releaseDoc, {
-        tenantId: event.tenantId,
-        environmentId: event.environmentId,
-        version: packVersionId,
-        pointerChecksum: expectedChecksum,
-      });
-      if (verification.ok === false) {
-        throw new Error(
-          `[OutboxWorker] Business pack release '${packVersionId}' for tenant '${event.tenantId}' (${event.environmentId}) failed verification; failing closed: ${verification.error.message}`
-        );
-      }
-      const releaseContent = verification.release.content;
-
-      // Fail closed when stageBindings is missing, the current stage binding is absent, or the tool is not explicitly allowed
-      const stageBindings = releaseContent.capabilities?.stageBindings;
-      if (!Array.isArray(stageBindings) || stageBindings.length === 0) {
-        throw new Error(
-          `[OutboxWorker] Published business pack release '${packVersionId}' lacks mandatory 'stageBindings'; failing closed`
-        );
-      }
-
-      const currentStageBinding = stageBindings.find((sb: any) => sb.stageId === stageId);
-      if (!currentStageBinding) {
-        throw new Error(
-          `[OutboxWorker] Stage binding for stage '${stageId}' is absent in published business pack release '${packVersionId}'; failing closed`
-        );
-      }
-
-      const isToolAllowedInStage = Array.isArray(currentStageBinding.tools) && currentStageBinding.tools.some((t: any) => t.toolId === toolId);
-      if (!isToolAllowedInStage) {
-        throw new Error(
-          `[OutboxWorker] Tool '${toolId}' is not allowed in stage '${stageId}' by published business pack release '${packVersionId}'`
-        );
-      }
-
-      // Resolve stage-scoped ToolDefinition from release (never trust payload for policy/risk/sideEffect)
-      const toolDefs: ToolDefinition[] = (releaseContent.capabilities?.toolDefinitions || []) as unknown as ToolDefinition[];
-      const toolDef = toolDefs.find((t: any) => t.toolId === toolId);
-      if (!toolDef) {
-        throw new Error(
-          `[OutboxWorker] Tool '${toolId}' is not defined in published business pack release '${packVersionId}'`
-        );
-      }
-
-      // Resolve ToolBinding from release strictly enforcing exact tenant/environment (NO environmentId='all')
-      const toolBindings: ToolBinding[] = (releaseContent.capabilities?.toolBindings || []) as unknown as ToolBinding[];
-      const toolBinding = toolBindings.find(
-        (b: any) =>
-          b.toolId === toolId &&
-          b.environmentId === event.environmentId &&
-          (!b.tenantId || b.tenantId === event.tenantId)
-      );
-      if (!toolBinding) {
-        throw new Error(
-          `[OutboxWorker] ToolBinding for '${toolId}' with exact environment '${event.environmentId}' not found in published business pack release '${packVersionId}'`
-        );
-      }
-      if (toolBinding.executor?.type !== 'activepieces_flow') {
-        throw new Error(
-          `[OutboxWorker] ToolBinding for '${toolId}' does not use 'activepieces_flow' executor (found '${toolBinding.executor?.type}')`
-        );
-      }
-
-      const boundFlowId = toolBinding.executor.flowId;
-      const boundConnectionRef = toolBinding.executor.connectionRef;
-      if (!boundFlowId || !boundConnectionRef) {
-        throw new Error(
-          `[OutboxWorker] ToolBinding for '${toolId}' lacks mandatory flowId or connectionRef`
-        );
-      }
-
-      // Validate that connection permits the configured flow and piece
-      const configuredPieceId = (toolBinding.executor as any)?.pieceId || (toolDef as any)?.pieceId || (toolBinding as any)?.pieceId;
-      const ownershipRepo = ownershipRepository || (db ? new DurableConnectionOwnershipRepository(() => db) : null);
-      if (!ownershipRepo) {
-        throw new Error(
-          `[OutboxWorker] Durable connection ownership repository required to validate connection for tenant '${event.tenantId}'`
-        );
-      }
-      const isConnectionPermitted = await ownershipRepo.validateOwnership(
-        event.tenantId,
-        event.environmentId,
-        boundConnectionRef,
-        {
-          flowId: boundFlowId,
-          pieceId: configuredPieceId,
-        }
-      );
-      if (!isConnectionPermitted) {
-        throw new Error(
-          `[OutboxWorker] Connection '${boundConnectionRef}' is not authorized for tenant '${event.tenantId}' (${event.environmentId}) or does not permit flow '${boundFlowId}'${configuredPieceId ? ` and piece '${configuredPieceId}'` : ''}; failing closed`
-        );
-      }
-
-      // Payload may carry only validated input / reference IDs, never executable policy
-      if (payload.flowId && payload.flowId !== boundFlowId) {
-        throw new Error(
-          `[OutboxWorker] Forged flowId in payload '${payload.flowId}' does not match pack binding '${boundFlowId}'`
-        );
-      }
-      if (payload.connectionRef && payload.connectionRef !== boundConnectionRef) {
-        throw new Error(
-          `[OutboxWorker] Forged connectionRef in payload '${payload.connectionRef}' does not match pack binding '${boundConnectionRef}'`
-        );
-      }
-
-      // Resolve tenant/environment-configured activepieces secrets — NO global fallbacks
-      const apApiKeyDoc = await db.collection('tenant_secrets').findOne({
-        tenantId: event.tenantId,
-        $or: [{ environmentId: event.environmentId }, { environmentId: 'all' }],
-        secretRef: 'activepieces_api_key',
-      });
-      const apWebhookDoc = await db.collection('tenant_secrets').findOne({
-        tenantId: event.tenantId,
-        $or: [{ environmentId: event.environmentId }, { environmentId: 'all' }],
-        secretRef: 'activepieces_webhook_secret',
-      });
-
-      if (!apApiKeyDoc?.value || !apWebhookDoc?.value) {
-        throw new Error(
-          `[OutboxWorker] Activepieces tenant secrets (activepieces_api_key / activepieces_webhook_secret) not configured for tenant '${event.tenantId}' (${event.environmentId}); failing closed (no global fallback)`
-        );
-      }
-
-      // Use tenant-specific CapabilityDispatcher unless a custom mock dispatcher is injected for testing
-      const isCustomMock =
-        capabilityDispatcher &&
-        typeof (capabilityDispatcher as any).dispatch === 'function' &&
-        capabilityDispatcher.constructor.name !== 'CapabilityDispatcher';
-
-      const capDispatcher = isCustomMock
-        ? capabilityDispatcher
-        : new CapabilityDispatcher({
-            actionLedger: new MongoActionLedger(async () => db),
-            activepiecesApiUrl: process.env.ACTIVEPIECES_API_URL,
-            activepiecesApiKey: apApiKeyDoc.value,
-            activepiecesWebhookSecret: apWebhookDoc.value,
-            validateConnectionOwnership: async (t, e, c) => {
-              if (ownershipRepository) {
-                return ownershipRepository.validateOwnership(t, e, c, {
-                  flowId: boundFlowId,
-                  pieceId: configuredPieceId,
-                });
-              }
-              if (db) {
-                const repo = new DurableConnectionOwnershipRepository(() => db);
-                return repo.validateOwnership(t, e, c, {
-                  flowId: boundFlowId,
-                  pieceId: configuredPieceId,
-                });
-              }
-              return false;
-            },
-          });
-
-      const ctx: ExecutionContext = {
-        workspaceId,
-        tenantId: event.tenantId,
-        environmentId: event.environmentId,
-        sessionId: targetSessionId,
-        stageId,
-        packVersionId,
-        correlationId: event.eventId,
-        idempotencyKey: event.eventId,
-        principalRole,
-        principalId,
-      };
-
-      // Side-effecting dispatch policy evaluation strictly based on Business-Pack definition
-      const isSideEffecting =
-        toolDef.sideEffect === 'write' ||
-        toolDef.sideEffect === 'transactional' ||
-        toolDef.risk === 'medium' ||
-        toolDef.risk === 'high' ||
-        toolDef.risk === 'critical' ||
-        toolBinding.policy?.requiresConfirmation === true ||
-        toolDef.approvalPolicy?.requiresApproval === true;
-
-      let userConfirmationConfirmed = false;
-      if (isSideEffecting) {
-        const approvalId = (event as any).approvalId;
-        if (!approvalId) {
-          throw new Error(
-            `[OutboxWorker] Side-effecting activepieces.dispatch for tool '${toolDef.toolId}' requires an authoritative top-level 'approvalId' in outbox envelope`
-          );
-        }
-
-        const now = new Date();
-        const approvalCol = db.collection(COLLECTION_TOOL_APPROVALS);
-        const approval = await approvalCol.findOne({
-          tenantId: event.tenantId,
-          environmentId: event.environmentId,
-          workspaceId,
-          toolId,
-          status: 'approved',
-          $and: [
-            { $or: [{ approvalRequestId: approvalId }, { approvalId }] },
-            {
-              $or: [
-                { eventId: event.eventId },
-                { executionReference: (event as any).executionReference },
-              ],
-            },
-          ],
-        } as any);
-
-        if (!approval) {
-          throw new Error(
-            `[OutboxWorker] Authoritative approval record '${approvalId}' not found for tenant '${event.tenantId}', env '${event.environmentId}', workspace '${workspaceId}', tool '${toolId}', event '${event.eventId}'`
-          );
-        }
-
-        // Validate expiry
-        if (!approval.expiresAt || new Date(approval.expiresAt) <= now) {
-          throw new Error(`[OutboxWorker] Approval record '${approvalId}' has expired`);
-        }
-
-        // Require exact immutable bindings: sessionId, stageId, packVersionId, principalRole, principalId, executionReference, inputHash
-        if (!approval.sessionId || approval.sessionId !== targetSessionId) {
-          throw new Error(
-            `[OutboxWorker] Approval '${approvalId}' sessionId '${approval.sessionId}' does not match target session '${targetSessionId}'`
-          );
-        }
-        if (!approval.stageId || approval.stageId !== stageId) {
-          throw new Error(
-            `[OutboxWorker] Approval '${approvalId}' stageId '${approval.stageId}' does not match workspace stage '${stageId}'`
-          );
-        }
-        if (!approval.packVersionId || approval.packVersionId !== packVersionId) {
-          throw new Error(
-            `[OutboxWorker] Approval '${approvalId}' packVersionId '${approval.packVersionId}' does not match workspace pack version '${packVersionId}'`
-          );
-        }
-        if (!approval.principalRole || approval.principalRole !== principalRole) {
-          throw new Error(
-            `[OutboxWorker] Approval '${approvalId}' principalRole '${approval.principalRole}' does not match session role '${principalRole}'`
-          );
-        }
-        if (!approval.principalId) {
-          throw new Error(
-            `[OutboxWorker] Approval '${approvalId}' lacks mandatory principalId binding`
-          );
-        }
-        if (!approval.executionReference || approval.executionReference !== (event as any).executionReference) {
-          throw new Error(
-            `[OutboxWorker] Approval '${approvalId}' executionReference '${approval.executionReference}' does not match event executionReference '${(event as any).executionReference}'`
-          );
-        }
-        if (!approval.inputHash) {
-          throw new Error(
-            `[OutboxWorker] Approval '${approvalId}' lacks mandatory inputHash binding`
-          );
-        }
-        const { correlationId: _cid, ...cleanPayload } = payload;
-        const candidateInputs = [
-          cleanPayload,
-          payload,
-          payload.input !== undefined ? payload.input : undefined,
-        ].filter((x) => x !== undefined);
-
-        const matchedHash = candidateInputs.some((candidate) => hashToolInput(candidate) === approval.inputHash);
-        if (!matchedHash) {
-          throw new Error(
-            `[OutboxWorker] Approval '${approvalId}' inputHash '${approval.inputHash}' does not match payload hash '${hashToolInput(cleanPayload)}'`
-          );
-        }
-
-        // Atomically consume/link the approval to this event (idempotent only for the same event)
-        const updateRes = await approvalCol.findOneAndUpdate(
-          {
-            _id: approval._id,
-            status: 'approved',
-            $or: [
-              { consumedByEventId: { $exists: false } },
-              { consumedByEventId: null },
-              { consumedByEventId: event.eventId },
-            ],
-          },
-          {
-            $set: {
-              consumedByEventId: event.eventId,
-              consumedAt: now,
-            },
-          },
-          { returnDocument: 'after' }
-        );
-
-        const updatedDoc = (updateRes && typeof updateRes === 'object' && 'value' in updateRes)
-          ? (updateRes as any).value
-          : updateRes;
-        if (!updatedDoc || (updatedDoc.consumedByEventId && updatedDoc.consumedByEventId !== event.eventId)) {
-          throw new Error(
-            `[OutboxWorker] Approval record '${approvalId}' has already been consumed by another execution; replay rejected`
-          );
-        }
-
-        userConfirmationConfirmed = true;
-      }
-
-      const request: ExecutionRequest = {
-        toolId: toolDef.toolId,
-        input: payload.input || {},
-        idempotencyKey: event.eventId,
-        userConfirmationConfirmed,
-      };
-
-      const dispatchResult = await capDispatcher.dispatch(
-        toolDef,
-        toolBinding,
-        request,
-        ctx
-      );
-
-      if (dispatchResult.status !== 'success') {
-        throw new Error(
-          `[OutboxWorker] Activepieces execution failed with status '${dispatchResult.status}': ${dispatchResult.error || 'Execution did not succeed'}`
-        );
-      }
-
-      if (db) {
-        await db.collection('activepieces_executions').updateOne(
-          { eventId: event.eventId },
-          {
-            $set: {
-              tenantId: event.tenantId,
-              environmentId: event.environmentId,
-              flowId: boundFlowId,
-              connectionRef: boundConnectionRef,
-              toolId,
-              output: dispatchResult.output,
-              status: 'success',
-              executedAt: new Date().toISOString(),
-            },
-            $setOnInsert: {
-              eventId: event.eventId,
-            },
-          },
-          { upsert: true }
-        );
-        await this.recordAnalyticsEvent(db, {
-          eventId: event.eventId,
-          tenantId: event.tenantId,
-          environmentId: event.environmentId,
-          workspaceId,
-          sessionId: targetSessionId,
-          toolId,
-          packVersionId,
-          category: 'tool',
-          eventName: 'tool_executed',
-          status: 'success',
-          durationMs: (dispatchResult as any)?.durationMs,
-          metadata: {
-            flowId: boundFlowId,
-            connectionRef: boundConnectionRef,
-          },
-        });
-      }
     });
 
     // 4. Order committed — persists side effect or throws
@@ -893,22 +380,16 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
       const capabilityDispatcher = new CapabilityDispatcher({
         mcpClients: new McpClientPool({ directory: new EnvMcpServerDirectory() }),
         actionLedger: new MongoActionLedger(async () => db),
-        activepiecesApiUrl: process.env.ACTIVEPIECES_API_URL,
         validateConnectionOwnership: (tenantId, environmentId, connectionRef) =>
           ownershipRepo.validateOwnership(tenantId, environmentId, connectionRef),
       });
-      const notificationDispatcher = new NotificationDispatcher(db, {
-        capabilityDispatcher,
-        validateConnectionOwnership: (tenantId, environmentId, connectionRef) =>
-          ownershipRepo.validateOwnership(tenantId, environmentId, connectionRef),
-      });
+      const notificationDispatcher = new NotificationDispatcher(db);
 
       // Register durable production handlers wired to the database before worker start
       this.registerProductionHandlers({
         db,
         capabilityDispatcher,
         notificationDispatcher,
-        ownershipRepository: ownershipRepo,
       });
 
       this.worker = new OutboxWorker(
@@ -1001,14 +482,6 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
         lastSuccessfulPoll: null,
         leaseStatus: { activeLeases: 0 },
         metrics: { pending: 0, leased: 0, published: 0, deadLetter: 0 },
-        features: {
-          activepiecesDispatch: {
-            status: 'handler_live_producer_wired',
-            cutoverReady: false,
-            notice:
-              'activepieces.dispatch handler is registered and wired to approved capability execution; full production cutover requires end-to-end live testing with production Activepieces cluster',
-          },
-        },
         timestamp: new Date().toISOString(),
       };
     }
@@ -1042,14 +515,6 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
         leaseDurationMs: state.leaseDurationMs,
       },
       metrics,
-      features: {
-        activepiecesDispatch: {
-          status: 'handler_live_producer_wired',
-          cutoverReady: false,
-          notice:
-            'activepieces.dispatch handler is registered and wired to approved capability execution; full production cutover requires end-to-end live testing with production Activepieces cluster',
-        },
-      },
       configurationFailure: null,
       timestamp: new Date().toISOString(),
     };

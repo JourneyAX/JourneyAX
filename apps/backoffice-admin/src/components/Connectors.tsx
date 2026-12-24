@@ -1,12 +1,12 @@
 "use client";
 
-/** Connector setup and the systems enabled for the selected project's assistant. */
+/** Systems enabled for the selected project's assistant. */
 import { useState } from "react";
 import { Globe, Plug } from "lucide-react";
 import type { Project } from "../lib/api";
 import { ASSISTANT_SYSTEM_OF_CARD, describeAssistantSystem, readAssistantSystems } from "../lib/assistantSystems";
 
-type ConnectorStatus = "live" | "setup" | "coming-soon" | "not-built" | "assistant";
+type ConnectorStatus = "live" | "not-enabled" | "not-built" | "assistant";
 
 type Connector = {
   id: string;
@@ -32,16 +32,15 @@ const CONNECTORS: Connector[] = [
     id: "commercetools",
     name: "commercetools",
     category: "Commerce",
-    status: "setup",
+    status: "not-enabled",
     logo: "/assets/connectors/commercetools.svg",
-    blurb: "Connection setup is available. The assistant uses the tools enabled for this project.",
-    navTarget: "integrations",
+    blurb: "The assistant uses the commercetools tools enabled for this project.",
   },
   {
     id: "shopify",
     name: "Shopify",
     category: "Commerce",
-    status: "coming-soon",
+    status: "not-enabled",
     logo: "/assets/connectors/shopify.svg",
     blurb: "No Shopify connector is configured here.",
   },
@@ -57,7 +56,7 @@ const CONNECTORS: Connector[] = [
     id: "salesforce",
     name: "Salesforce",
     category: "CRM",
-    status: "coming-soon",
+    status: "not-enabled",
     logo: "/assets/connectors/salesforce.svg",
     blurb: "The assistant uses the Salesforce tools enabled for this project.",
   },
@@ -65,9 +64,9 @@ const CONNECTORS: Connector[] = [
     id: "sap",
     name: "SAP",
     category: "ERP",
-    status: "not-built",
+    status: "not-enabled",
     logo: "/assets/connectors/sap.svg",
-    blurb: "Generic ERP representative — no adapter exists yet.",
+    blurb: "The assistant uses the SAP tools enabled for this project.",
   },
   {
     id: "whatsapp",
@@ -90,23 +89,20 @@ const CONNECTORS: Connector[] = [
 
 const STATUS_LABEL: Record<ConnectorStatus, string> = {
   live: "Live",
-  setup: "Connection setup",
-  "coming-soon": "Coming soon",
+  "not-enabled": "Not enabled",
   "not-built": "Not yet built",
   assistant: "Live for the assistant",
 };
 
 const STATUS_PILL: Record<ConnectorStatus, string> = {
   live: "p-active",
-  setup: "p-draft",
-  "coming-soon": "p-draft",
+  "not-enabled": "p-draft",
   "not-built": "p-offline",
   assistant: "p-active",
 };
 
 const STATUS_NOTE: Record<Exclude<ConnectorStatus, "live">, string> = {
-  setup: "Open connection settings.",
-  "coming-soon": "Integration unavailable here.",
+  "not-enabled": "This integration is not enabled for this project.",
   "not-built": "Not yet available.",
   assistant: "Available through this project's connected systems.",
 };
@@ -115,7 +111,7 @@ export function Connectors({ onNavigate, project }: { onNavigate?: (tab: "integr
   const [note, setNote] = useState<string | null>(null);
   const assistant = readAssistantSystems(project);
   const assistantOf = (cardId: string) => assistant.find((system) => system.id === ASSISTANT_SYSTEM_OF_CARD[cardId]);
-  // A card the platform has no adapter for, but whose system the assistant reaches (and has switched on), is live for the assistant.
+  // The project connector registry determines which systems the assistant can use.
   const statusOf = (c: Connector): ConnectorStatus => (c.status !== "live" && assistantOf(c.id)?.enabled ? "assistant" : c.status);
 
   function onCardClick(c: Connector) {
@@ -134,7 +130,7 @@ export function Connectors({ onNavigate, project }: { onNavigate?: (tab: "integr
         <span className="micro" style={{ color: "var(--jx-gray-500)" }}>{CONNECTORS.length} platforms</span>
       </div>
       <p className="micro" style={{ color: "var(--jx-gray-600)", margin: "0 0 4px", textTransform: "none", letterSpacing: 0, fontFamily: "inherit", fontSize: 12 }}>
-        Open a card with connection settings to configure it. The badge shows what is available for this project.
+        The badge shows which systems are enabled for this project.
       </p>
 
       <div

@@ -2,10 +2,8 @@ import {
   Controller,
   Post,
   Get,
-  Delete,
   Body,
   Param,
-  Headers,
   Query,
   Req,
   Res,
@@ -19,17 +17,14 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 import { RuntimeService } from './runtime.service';
-import { TurnCommand, TurnResult, WorkspaceState, FactSource, DuplicateTurnError, ChannelEvent, projectPublicTurnResult, publicEmitter } from '@journeyax/journey-core';
+import { TurnCommand, TurnResult, WorkspaceState, DuplicateTurnError, ChannelEvent, projectPublicTurnResult, publicEmitter } from '@journeyax/journey-core';
 import { ReleaseActivationRecord } from '@journeyax/database';
-import { RuntimeAuthGuard, InternalOnly, Public } from './auth/auth.guard';
+import { RuntimeAuthGuard, InternalOnly } from './auth/auth.guard';
 import { privateConversationId } from './auth/conversation-scope';
 import { CartRequestSchema, CartSessionSchema } from './commerce/cart-request';
 import {
   TurnCommandRequestSchema,
   DecideApprovalRequestSchema,
-  AppendFactRequestSchema,
-  ActivepiecesWebhookSchema,
-  RegisterWebhookSubscriptionSchema,
 } from './dto/turn.dto';
 
 @Controller(['api/v1/:tenantId/:environmentId/runtime', 'api/v1/:tenantId/runtime'])
@@ -309,35 +304,6 @@ export class RuntimeController {
     return this.runtimeService.getTranscript(req.authContext.tenantId, env, privateConversationId(workspaceId, req.authContext));
   }
 
-  @Post('workspaces/:workspaceId/facts')
-  @InternalOnly()
-  async appendFact(
-    @Param('tenantId') tenantId: string,
-    @Param('environmentId') environmentId: string | undefined,
-    @Param('workspaceId') workspaceId: string,
-    @Body() rawBody: unknown,
-    @Req() req: any
-  ) {
-    const parseResult = AppendFactRequestSchema.safeParse(rawBody);
-    if (!parseResult.success) {
-      throw new BadRequestException({
-        message: 'Invalid fact payload',
-        errors: parseResult.error.flatten(),
-      });
-    }
-    const dto = parseResult.data;
-    const env = (environmentId || req.authContext?.environmentId || 'production') as any;
-
-    return this.runtimeService.appendFact(
-      req.authContext.tenantId,
-      env,
-      workspaceId,
-      dto.key,
-      dto.value,
-      (dto.source || 'external') as FactSource
-    );
-  }
-
   @Post('workspaces/:workspaceId/approvals/:approvalRequestId/decide')
   @InternalOnly()
   async decideApproval(
@@ -368,98 +334,6 @@ export class RuntimeController {
       dto.reason
     );
     return { success, approvalRequestId, decision: dto.decision };
-  }
-
-  @Post('webhooks/activepieces')
-  @Public()
-  async handleActivepiecesWebhook(
-    @Param('tenantId') pathTenantId: string,
-    @Param('environmentId') pathEnvId: string | undefined,
-    @Headers('x-activepieces-signature') signature: string,
-    @Headers('x-activepieces-timestamp') timestamp: string,
-    @Headers('x-activepieces-nonce') nonce: string,
-    @Body() rawBody: unknown,
-    @Req() req: any
-  ) {
-    const parseResult = ActivepiecesWebhookSchema.safeParse(rawBody);
-    if (!parseResult.success) {
-      throw new BadRequestException({
-        message: 'Invalid Activepieces webhook payload',
-        errors: parseResult.error.flatten(),
-      });
-    }
-
-    const payload = parseResult.data;
-    payload.tenantId = pathTenantId;
-    payload.environmentId = pathEnvId || payload.environmentId || 'production';
-
-    const stringBody = typeof req.rawBody === 'string' ? req.rawBody : JSON.stringify(rawBody);
-    const result = await this.runtimeService.processActivepiecesWebhook(
-      signature,
-      timestamp,
-      nonce,
-      payload,
-      stringBody
-    );
-    if (result.status === 'rejected') {
-      throw new BadRequestException(result.error || 'Webhook verification rejected');
-    }
-    return result;
-  }
-
-  @Post('webhooks/subscriptions')
-  @InternalOnly()
-  async registerWebhookSubscription(
-    @Param('tenantId') tenantId: string,
-    @Param('environmentId') environmentId: string | undefined,
-    @Body() rawBody: unknown,
-    @Req() req: any
-  ) {
-    const parseResult = RegisterWebhookSubscriptionSchema.safeParse(rawBody);
-    if (!parseResult.success) {
-      throw new BadRequestException({
-        message: 'Invalid webhook subscription payload',
-        errors: parseResult.error.flatten(),
-      });
-    }
-    const env = environmentId || req.authContext?.environmentId || 'production';
-    return this.runtimeService.registerWebhookSubscription(
-      req.authContext.tenantId,
-      env,
-      parseResult.data.event,
-      parseResult.data.webhookUrl
-    );
-  }
-
-  @Delete('webhooks/subscriptions/:subscriptionId')
-  @InternalOnly()
-  async unregisterWebhookSubscription(
-    @Param('tenantId') tenantId: string,
-    @Param('environmentId') environmentId: string | undefined,
-    @Param('subscriptionId') subscriptionId: string,
-    @Req() req: any
-  ) {
-    const env = environmentId || req.authContext?.environmentId || 'production';
-    const success = await this.runtimeService.unregisterWebhookSubscription(
-      req.authContext.tenantId,
-      env,
-      subscriptionId
-    );
-    return { success, subscriptionId };
-  }
-
-  @Get('webhooks/subscriptions')
-  @InternalOnly()
-  async listWebhookSubscriptions(
-    @Param('tenantId') tenantId: string,
-    @Param('environmentId') environmentId: string | undefined,
-    @Req() req: any
-  ) {
-    const env = environmentId || req.authContext?.environmentId || 'production';
-    return this.runtimeService.listWebhookSubscriptions(
-      req.authContext.tenantId,
-      env
-    );
   }
 
   @Get('release-activation')

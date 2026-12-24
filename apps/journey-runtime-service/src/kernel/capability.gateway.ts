@@ -44,9 +44,6 @@ export interface CapabilityGatewayOptions {
   legacyKnowledgePortResolver?: LegacyKnowledgeRetrievalPortResolver;
   ownershipRepository?: IConnectionOwnershipRepository;
   db?: any;
-  activepiecesApiUrl?: string;
-  activepiecesApiKey?: string;
-  activepiecesWebhookSecret?: string;
   /** Where `mcp_tool` calls get their client. Default: a pool over the servers named in CONNECTOR_MCP_SERVERS / CONNECTOR_MCP_BASE_URL. */
   mcpClients?: McpClientProvider;
   /** Turns a connector's secret reference into the secret. Default: the development resolver (CONNECTOR_SECRET_<NAME>). */
@@ -72,10 +69,6 @@ export class CapabilityGateway {
     this.dispatcher = new CapabilityDispatcher({
       actionLedger: options.actionLedger ?? (process.env.NODE_ENV === 'test' && !process.env.MONGODB_URI ? new MemoryActionLedger() : new MongoActionLedger(options.db ? async () => options.db : undefined)),
       mcpClients,
-      activepiecesApiUrl: options.activepiecesApiUrl || process.env.ACTIVEPIECES_API_URL,
-      activepiecesApiKey: options.activepiecesApiKey || process.env.ACTIVEPIECES_API_KEY,
-      activepiecesWebhookSecret:
-        options.activepiecesWebhookSecret || process.env.ACTIVEPIECES_WEBHOOK_SECRET,
       validateConnectionOwnership: (tenantId, environmentId, connectionRef) =>
         this.ownershipRepository.validateOwnership(tenantId, environmentId, connectionRef),
     });

@@ -35,7 +35,7 @@ check('the project\'s connected systems are read as they are saved: name, switch
   assert.match(describeAssistantSystem(undefined), /does not reach/);
 });
 
-check('Salesforce, which the platform has no working adapter for, is live for the assistant when the project has it switched on, and says why', () => {
+check('Salesforce is available to the assistant when the project has it switched on', () => {
   const html = render({ project });
   assert.ok(html.includes('Live for the assistant'));
   assert.ok(html.includes('The assistant reaches this system directly (real data, 17 tools'));
@@ -46,13 +46,13 @@ check('with the system switched off the card goes back to its honest adapter bad
   const off = JSON.parse(JSON.stringify(draft.extensions)); off.connectors.connectors.filter((c: any) => ['salesforce', 'commercetools'].includes(c.connectorId)).forEach((c: any) => { c.enabled = false; });
   const html = render({ project: { extensions: off } });
   assert.ok(!html.includes('Live for the assistant'));
-  assert.ok(html.includes('Coming soon'));
+  assert.ok(html.includes('Not enabled'));
   assert.ok(html.includes('switched off'));
   const bare = render({});
   assert.ok(!bare.includes('Live for the assistant'));
   assert.ok(!bare.includes('The assistant reaches this system directly') && !bare.includes('The assistant does not reach'));
   assert.ok(bare.includes('lists no connected systems'));
-  assert.ok(bare.includes('Connection setup'));
+  assert.ok(!bare.includes('Connection setup'));
 });
 
 check('every connected system is listed under the grid with its switch, and the page points to where the rules are changed', () => {

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  ExecutorSchema,
   ToolDefinition,
   ToolBinding,
   BusinessPackRelease,
@@ -78,30 +79,6 @@ export const PLATFORM_TOOL_CONTRACTS: Record<string, {
   displayName: string;
   description: string;
 }> = {
-  'workflow.invoke': {
-    inputSchema: {
-      type: 'object',
-      properties: {
-        flowId: { type: 'string' },
-        payload: { type: 'object' },
-        idempotencyKey: { type: 'string' },
-      },
-      required: ['flowId'],
-    },
-    outputSchema: {
-      type: 'object',
-      properties: {
-        executionId: { type: 'string' },
-        status: { type: 'string' },
-      },
-    },
-    sideEffect: 'transactional',
-    risk: 'medium',
-    requiresApproval: false,
-    idempotencyRequired: true,
-    displayName: 'Workflow Invoke',
-    description: 'Domain-neutral workflow invocation contract via external Activepieces flows',
-  },
   'notification.send': {
     inputSchema: {
       type: 'object',
@@ -148,7 +125,7 @@ export class CapabilityRegistryService {
   }
 
   /**
-   * Dynamic capability discovery from authoritative Business Pack releases and installed Activepieces integrations.
+   * Dynamic capability discovery from authoritative Business Pack releases.
    * Scoped to tenantId, environmentId, and optional packVersion.
    * Commerce capabilities (catalog, pricing, order, cart, quote, configurator) come EXCLUSIVELY from Business Packs.
    */
@@ -220,35 +197,9 @@ export class CapabilityRegistryService {
         }
       }
 
-      // 2. Discover installed Activepieces integration subscriptions for this tenant
-      const activepiecesSubs = await db.collection('webhook_subscriptions').find({
-        tenantId,
-        environmentId,
-        status: 'active',
-      }).toArray();
-
-      for (const sub of activepiecesSubs) {
-        const flowToolId = `activepieces.${sub.event || 'flow'}`;
-        if (!discovered.some((d) => d.toolId === flowToolId)) {
-          discovered.push({
-            toolId: flowToolId,
-            version: '1.0.0',
-            displayName: `Activepieces ${sub.event || 'Flow'}`,
-            description: `Dynamically discovered Activepieces integration flow (${sub.subscriptionId})`,
-            inputSchema: { type: 'object' },
-            outputSchema: { type: 'object' },
-            sideEffect: 'write',
-            risk: 'medium',
-            timeoutPolicy: { timeoutMs: 15000, retryAttempts: 1 },
-            idempotencyPolicy: { required: true, ttlSeconds: 86400 },
-            approvalPolicy: { requiresApproval: false, ttlMinutes: 60 },
-            dataClassification: 'internal',
-          });
-        }
-      }
     }
 
-    // 3. Include universal domain-neutral platform contracts ONLY (workflow.invoke, notification.send)
+    // 3. Include universal domain-neutral platform contracts ONLY (notification.send)
     for (const [key, contract] of Object.entries(PLATFORM_TOOL_CONTRACTS)) {
       if (!discovered.some((d) => d.toolId === key)) {
         discovered.push({
@@ -288,8 +239,8 @@ export class CapabilityRegistryService {
     if (!binding.executor) {
       errors.push('binding.executor is required');
     } else {
-      if (binding.executor.type === 'activepieces_flow' && !binding.executor.flowId) {
-        errors.push('activepieces_flow executor requires flowId');
+      if (!ExecutorSchema.safeParse(binding.executor).success) {
+        errors.push('Invalid executor configuration');
       }
       if (binding.executor.connectionRef && availableSecrets !== undefined && !availableSecrets.includes(binding.executor.connectionRef)) {
         errors.push(`Referenced secret connection '${binding.executor.connectionRef}' is not configured for tenant '${binding.tenantId}'`);

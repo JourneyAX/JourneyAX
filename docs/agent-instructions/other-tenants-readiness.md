@@ -34,7 +34,7 @@ While **PlaceMakers** possesses complete agent specifications, calculators, OKF 
 | **OKF Taxonomy & Relationships** | 🟢 100% (`data/taxonomy/`) | 🔴 0% (No OKF release) | 🔴 0% (No OKF release) | 🔴 0% (No OKF release) |
 | **Dynamic Attribute Search** | 🟢 100% (`size`, `treatment`, `rValue`) | 🟡 30% (Feeds present, unindexed) | 🟡 30% (Feeds present, unindexed) | 🔴 10% (No local feeds) |
 | **Safe Formula Calculators** | 🟢 100% (Plasterboard/Decking) | 🔴 0% (No calculators) | ⚪ N/A (B2C apparel) | 🔴 0% (No waterflow calc) |
-| **Commerce / Action Handlers** | 🟢 100% (Quote & Cart) | 🟡 40% (Native stub, no B2B quote) | 🟡 50% (Native stub, cart only) | 🟡 40% (Activepieces stub) |
+| **Commerce / Action Handlers** | 🟢 100% (Quote & Cart) | 🟡 40% (Native stub, no B2B quote) | 🟡 50% (Native stub, cart only) | 🟡 40% (Unmigrated workflow) |
 | **Multi-Turn Evaluation Suite** | 🟢 100% (`placemakers-100.json`) | 🔴 15% (Single-turn legacy eval) | 🔴 15% (Single-turn legacy eval) | 🔴 15% (Single-turn legacy eval) |
 | **Overall Agent-Only Readiness** | **Not Measured** | **28% (High Effort Needed)** | **33% (Moderate Effort Needed)** | **26% (High Effort Needed)** |
 

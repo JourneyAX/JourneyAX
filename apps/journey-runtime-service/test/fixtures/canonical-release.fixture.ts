@@ -1,11 +1,7 @@
-import { BusinessPackContentSchema, computePackChecksum } from '@journeyax/business-pack';
 import { rawLegacyFixture } from '../../../../packages/business-pack/test/fixtures/legacy-pack.fixture';
 
 /**
- * Complete canonical Business Pack builders for outbox/worker tests.
- *
- * Releases handed to the OutboxWorker are verified by the authoritative persisted-release verifier,
- * so fixtures must be full BusinessPackContentSchema-valid packs (not `{ capabilities }` fragments).
+ * Complete canonical Business Pack fixture for runtime tests.
  */
 
 export interface CanonicalCapabilities {
@@ -29,7 +25,7 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
  * Fills the schema-required descriptive fields so call sites can stay terse
  * (`{ toolId, sideEffect, risk }`) while the stored release is still complete and canonical.
  */
-export function completeCapabilities(
+function completeCapabilities(
   caps: CanonicalCapabilities,
   tenantId: string,
   journeyId: string
@@ -93,29 +89,4 @@ export function buildCanonicalPackContent(options: CanonicalPackOptions): any {
     allowedTools: (agent.allowedTools ?? []).filter((t: string) => definedToolIds.has(t)),
   }));
   return pack;
-}
-
-/**
- * Wraps canonical content in a persisted storage envelope (flattened or nested `packData`).
- * Content is stored schema-parsed and the checksum is computed over that parsed content, exactly as
- * publishBusinessPack does. Deliberately schema-invalid content (negative tests) is stored as given.
- */
-export function buildStoredRelease(
-  content: any,
-  options: { shape?: 'flat' | 'nested'; envelope?: Record<string, unknown>; checksum?: string } = {}
-): any {
-  const parsed = BusinessPackContentSchema.safeParse(content);
-  const stored = parsed.success ? (parsed.data as any) : content;
-  const envelope = {
-    tenantId: stored.manifest.tenantId,
-    environmentId: stored.manifest.environmentId,
-    version: stored.manifest.version,
-    versionId: stored.manifest.version,
-    status: 'published',
-    checksum: options.checksum ?? computePackChecksum(stored),
-    publishedAt: new Date('2026-01-01T00:00:00Z'),
-    publishedBy: 'test-fixture',
-    ...(options.envelope ?? {}),
-  };
-  return options.shape === 'nested' ? { ...envelope, packData: stored } : { ...envelope, ...stored };
 }

@@ -3,7 +3,6 @@ import { OutboxRepository } from '../src/kernel/outbox.repository';
 import { OutboxWorker } from '../src/kernel/outbox.worker';
 import { OutboxWorkerService } from '../src/kernel/outbox-worker.service';
 import { HealthController } from '../src/health.controller';
-import { buildCanonicalPackContent, buildStoredRelease } from './fixtures/canonical-release.fixture';
 
 async function runWorkerLifecycleHealthTests() {
   console.log('--- Starting Worker Lifecycle, Crash Recovery, and Truthful Health Tests ---');
@@ -329,89 +328,10 @@ async function runWorkerLifecycleHealthTests() {
   // Section 6: Real Registered Events vs Unknown Event Acknowledgment
   await test('7. Real registered production events are delivered and acknowledged, whereas unknown events are never acknowledged', async () => {
     const repo = new OutboxRepository();
-    // Complete canonical Business Pack release (verified by the authoritative verifier in the worker)
-    const canonicalRelease = buildStoredRelease(
-      buildCanonicalPackContent({
-        tenantId: 'tenant-prod-test',
-        environmentId: 'production',
-        stageIds: ['stage_checkout'],
-        capabilities: {
-          toolDefinitions: [{ toolId: 'flow_ct_sync_01', sideEffect: 'read', risk: 'low' }],
-          toolBindings: [
-            {
-              toolId: 'flow_ct_sync_01',
-              environmentId: 'production',
-              executor: { type: 'activepieces_flow', flowId: 'flow_ct_sync_01', connectionRef: 'conn_ct_test' },
-            },
-          ],
-          stageBindings: [{ stageId: 'stage_checkout', tools: [{ toolId: 'flow_ct_sync_01' }] }],
-        },
-      })
-    );
     const mockDb = {
       collection: (name: string) => ({
         insertOne: async () => ({ insertedId: 'mock_1' }),
         updateOne: async () => ({ modifiedCount: 1 }),
-        findOne: async (query: any) => {
-          if (name === 'workspaces') {
-            return {
-              tenantId: query.tenantId,
-              environmentId: query.environmentId,
-              workspaceId: query.workspaceId,
-              currentStage: 'stage_checkout',
-              packVersionId: '1.0.0',
-            };
-          }
-          if (name === 'sessions') {
-            return {
-              tenantId: query.tenantId,
-              environmentId: query.environmentId,
-              workspaceId: query.workspaceId,
-              sessionId: query.sessionId,
-              principalRole: 'customer',
-              principalId: 'user_001',
-            };
-          }
-          if (name === 'approval_requests') {
-            return {
-              tenantId: query.tenantId,
-              environmentId: query.environmentId,
-              workspaceId: query.workspaceId,
-              status: 'approved',
-              expiresAt: new Date(Date.now() + 60000),
-            };
-          }
-          if (name === 'business_pack_pointers') {
-            return {
-              tenantId: query.tenantId,
-              environmentId: 'production',
-              activeVersionId: '1.0.0',
-              checksum: canonicalRelease.checksum,
-            };
-          }
-          if (name === 'business_pack_releases') {
-            return canonicalRelease;
-          }
-          if (name === 'tenant_connections') {
-            return {
-              tenantId: query.tenantId,
-              environmentId: 'production',
-              connectionRef: 'conn_ct_test',
-              status: 'active',
-              pieceId: '@activepieces/piece-commercetools',
-              allowedFlows: ['flow_ct_sync_01'],
-            };
-          }
-          if (name === 'tenant_secrets') {
-            return {
-              tenantId: query.tenantId,
-              environmentId: 'production',
-              secretRef: query.secretRef,
-              value: 'mock_secret_val',
-            };
-          }
-          return null;
-        },
       }),
     };
     const mockNotifDispatcher = {
@@ -446,24 +366,6 @@ async function runWorkerLifecycleHealthTests() {
       { deliveryId: 'del_456', provider: 'resend' }
     );
 
-    const activepiecesDispatchId = await repo.enqueueEvent(
-      'tenant-prod-test',
-      'production',
-      'activepieces.dispatch',
-      {
-        flowId: 'flow_ct_sync_01',
-        connectionRef: 'conn_ct_test',
-      },
-      undefined,
-      undefined,
-      {
-        workspaceId: 'ws_prod_001',
-        sessionId: 'sess_prod_001',
-        toolId: 'flow_ct_sync_01',
-        packVersionId: '1.0.0',
-      }
-    );
-
     // 2. Enqueue an unknown, unregistered event type
     const mysteryEventId = await repo.enqueueEvent(
       'tenant-prod-test',
@@ -483,20 +385,18 @@ async function runWorkerLifecycleHealthTests() {
     });
 
     const batchResult = await worker.processNextBatch();
-    assert.equal(batchResult.processed, 4);
-    assert.equal(batchResult.succeeded, 3, 'All 3 registered production events must succeed');
+    assert.equal(batchResult.processed, 3);
+    assert.equal(batchResult.succeeded, 2, 'Both registered production events must succeed');
     assert.equal(batchResult.failed, 1, 'The 1 unregistered event must fail');
 
     const events = repo.getEvents();
     const packEvent = events.find((e) => e.eventId === packPubId)!;
     const notifEvent = events.find((e) => e.eventId === notifDispatchId)!;
-    const apEvent = events.find((e) => e.eventId === activepiecesDispatchId)!;
     const mysteryEvent = events.find((e) => e.eventId === mysteryEventId)!;
 
     // Real production events delivered & acknowledged
     assert.equal(packEvent.status, 'published');
     assert.equal(notifEvent.status, 'published');
-    assert.equal(apEvent.status, 'published');
 
     // Unknown event MUST NOT be acknowledged/published
     assert.notEqual(mysteryEvent.status, 'published', 'Unknown event must NOT be acknowledged');

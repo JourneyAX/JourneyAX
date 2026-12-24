@@ -113,7 +113,8 @@ async function runArchitectureEnforcementTests() {
   // ── Test 3: Connector bindings require tenant and environment ownership validation ──
   await test('3. Connector bindings require tenant and environment ownership validation (fail-closed)', async () => {
     // 3a. Missing ownership validator throws fail-closed
-    const unvalidatedDispatcher = new CapabilityDispatcher();
+    const mcpClients = { getClient: async () => { throw new Error("Unexpected external call"); } };
+    const unvalidatedDispatcher = new CapabilityDispatcher({ mcpClients });
     const unvalidatedResult = await unvalidatedDispatcher.dispatch(
       {
         toolId: 'catalog.sync',
@@ -135,8 +136,8 @@ async function runArchitectureEnforcementTests() {
         environmentId: 'production',
         bindingVersion: '1.0.0',
         executor: {
-          type: 'activepieces_flow',
-          flowId: 'flow_ct_sync_01',
+          type: 'mcp_tool',
+          mcpServerName: 'commercetools',
           connectionRef: 'conn_ct_caroma_secret',
         },
         enabled: true,
@@ -158,6 +159,7 @@ async function runArchitectureEnforcementTests() {
 
     // 3b. Ownership validator rejects cross-tenant connection reference
     const verifiedDispatcher = new CapabilityDispatcher({
+      mcpClients,
       validateConnectionOwnership: (tId, envId, connRef) => {
         // Only allow conn_ct_caroma_secret for tenant_caroma in production
         return tId === 'tenant_caroma' && envId === 'production' && connRef === 'conn_ct_caroma_secret';
@@ -185,8 +187,8 @@ async function runArchitectureEnforcementTests() {
         environmentId: 'production',
         bindingVersion: '1.0.0',
         executor: {
-          type: 'activepieces_flow',
-          flowId: 'flow_ct_sync_01',
+          type: 'mcp_tool',
+          mcpServerName: 'commercetools',
           connectionRef: 'conn_ct_caroma_secret', // Cross-tenant theft attempt!
         },
         enabled: true,
@@ -207,20 +209,20 @@ async function runArchitectureEnforcementTests() {
     );
   });
 
-  // ── Test 4: Activepieces failure remains durable and retryable (never log-and-ack) ──
-  await test('4. Activepieces failure remains durable/retryable and never marks published', async () => {
+  // ── Test 4: Notification failure remains durable and retryable (never log-and-ack) ──
+  await test('4. Notification failure remains durable/retryable and never marks published', async () => {
     const mockRepo = new OutboxRepository();
     const outboxService = new OutboxWorkerService();
-    // Register real handler that throws when external Activepieces invocation fails
-    outboxService.registerHandler('activepieces.dispatch', async () => {
-      throw new Error('Activepieces service unavailable: HTTP 503 upstream connect timeout');
+    // Register real handler that throws when external Notification invocation fails
+    outboxService.registerHandler('notification.dispatch', async () => {
+      throw new Error('Notification service unavailable: HTTP 503 upstream connect timeout');
     });
 
     const eventId = await mockRepo.enqueueEvent(
       'tenant_caroma',
       'production',
-      'activepieces.dispatch',
-      { flowId: 'flow_sync', itemId: 'item_101' }
+      'notification.dispatch',
+      { deliveryId: 'delivery_101' }
     );
 
     const worker = new OutboxWorker(mockRepo, {
@@ -245,10 +247,10 @@ async function runArchitectureEnforcementTests() {
     const storedEvents = mockRepo.getEvents();
     const storedEvent = storedEvents.find((e) => e.eventId === eventId);
     assert.ok(storedEvent);
-    assert.equal(storedEvent.status, 'pending', 'Event MUST remain pending/retryable on Activepieces failure');
+    assert.equal(storedEvent.status, 'pending', 'Event MUST remain pending/retryable on Notification failure');
     assert.notEqual(storedEvent.status, 'published', 'Event must NEVER be marked published on failure');
     assert.equal(storedEvent.attempts, 1);
-    assert.match(storedEvent.error || '', /Activepieces service unavailable/i);
+    assert.match(storedEvent.error || '', /Notification service unavailable/i);
   });
 
   // ── Test 5: Grounded normalized retrieval stays tenant-scoped ───────────────────

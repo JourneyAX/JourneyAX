@@ -184,7 +184,6 @@ async function runInventoryValidationSuite() {
       industry: 'Retail',
       commerceMode: 'quote' as const,
       externalConnectors: [],
-      activepiecesFlows: [],
       model: { provider: 'custom', model: 'tenant_configured' },
       dataResidency: 'au',
     };

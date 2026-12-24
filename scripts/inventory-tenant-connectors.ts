@@ -217,13 +217,6 @@ export interface DiscoveredProject {
   industry: string;
   commerceMode: 'quote' | 'cart';
   externalConnectors: string[];
-  activepiecesFlows: {
-    toolId: string;
-    flowId: string;
-    connectionRef: string;
-    sideEffect: 'read' | 'write' | 'transactional';
-    risk: 'low' | 'medium' | 'high';
-  }[];
   model: { provider: string; model: string };
   dataResidency: string;
   packCandidate?: BusinessPackRelease;
@@ -250,7 +243,6 @@ export interface ComputedAuditResult {
   directUrlsCount: number;
   directUrlsList: string[];
   checksum: string;
-  activepiecesFlowsCount: number;
   connectionRefMappings: string[];
   parityResult: 'VERIFIED' | 'PARTIAL' | 'UNEVALUATED';
   immutableReleaseReadiness: 'READY' | 'NOT_READY';
@@ -406,7 +398,7 @@ export async function queryNonProductionDatabase(uri: string): Promise<DatabaseE
     const connections = await db
       .collection('tenant_connections')
       .find({})
-      .project({ _id: 0, connectionRef: 1, name: 1, pieceName: 1, pieceId: 1, provider: 1, status: 1, enabled: 1, allowedFlows: 1, tenantId: 1, environmentId: 1 })
+      .project({ _id: 0, connectionRef: 1, name: 1, provider: 1, status: 1, enabled: 1, tenantId: 1, environmentId: 1 })
       .sort({ tenantId: 1, connectionRef: 1 })
       .toArray();
     for (const c of connections) {
@@ -555,8 +547,8 @@ export async function discoverProjects(
         : { provider: 'custom', model: 'tenant_configured' };
 
       const externalConnectors: string[] = [];
-      if (loaded.capabilities?.toolBindings?.some((b) => b.executor?.type === 'activepieces_flow'))
-        externalConnectors.push('Activepieces Flows');
+      if (loaded.capabilities?.toolBindings?.some((b) => b.executor?.type === 'mcp_tool'))
+        externalConnectors.push('MCP Tools');
       if (loaded.capabilities?.toolBindings?.some((b) => b.executor?.type === 'native_capability'))
         externalConnectors.push('Native Capabilities');
 
@@ -568,15 +560,6 @@ export async function discoverProjects(
         industry: portfolioEntry?.industry ?? loaded.profile?.industry ?? 'Commercial Enterprise',
         commerceMode: portfolioEntry?.commerceMode ?? 'quote',
         externalConnectors,
-        activepiecesFlows: (loaded.capabilities?.toolBindings || [])
-          .filter((b) => b.executor?.type === 'activepieces_flow')
-          .map((b) => ({
-            toolId: b.toolId,
-            flowId: (b.executor as any).flowId,
-            connectionRef: (b.executor as any).connectionRef,
-            sideEffect: 'write' as const,
-            risk: 'medium' as const,
-          })),
         model: modelSpec,
         dataResidency: portfolioEntry?.dataResidency ?? (loaded as any).manifest?.dataResidency ?? loaded.modelPolicy?.policies?.[0]?.dataResidency ?? 'au',
         packCandidate: loaded,
@@ -606,10 +589,7 @@ export async function discoverProjects(
       classification,
       industry: portfolioEntry?.industry ?? releaseDoc.profile?.industry ?? 'Enterprise',
       commerceMode: portfolioEntry?.commerceMode ?? 'quote',
-      externalConnectors: ['Activepieces Flows'],
-      activepiecesFlows: (releaseDoc.capabilities?.toolBindings || [])
-        .filter((b: any) => b.executor?.type === 'activepieces_flow')
-        .map((b: any) => ({ toolId: b.toolId, flowId: b.executor.flowId, connectionRef: b.executor.connectionRef, sideEffect: 'write', risk: 'medium' })),
+      externalConnectors: [...new Set((releaseDoc.capabilities?.toolBindings || []).map((b: any) => b.executor?.type).filter(Boolean))] as string[],
       model: modelSpec,
       dataResidency: portfolioEntry?.dataResidency ?? (releaseDoc as any).manifest?.dataResidency ?? releaseDoc.modelPolicy?.policies?.[0]?.dataResidency ?? 'au',
       packCandidate: releaseDoc,
@@ -627,7 +607,6 @@ export async function discoverProjects(
         industry: entry.industry,
         commerceMode: entry.commerceMode,
         externalConnectors: [],
-        activepiecesFlows: [],
         model: { provider: 'custom', model: 'tenant_configured' },
         dataResidency: entry.dataResidency,
       });
@@ -647,7 +626,6 @@ export async function discoverProjects(
         industry: entry.industry,
         commerceMode: entry.commerceMode,
         externalConnectors: [],
-        activepiecesFlows: [],
         model: { provider: 'custom', model: 'tenant_configured' },
         dataResidency: entry.dataResidency,
       });
@@ -663,16 +641,7 @@ export async function discoverProjects(
       classification: 'SYNTHETIC_FIXTURE',
       industry: fix.industry,
       commerceMode: fix.commerceMode,
-      externalConnectors: ['Activepieces Flows'],
-      activepiecesFlows: [
-        {
-          toolId: `${fix.tenantId}.tool`,
-          flowId: `ap_flow_${fix.tenantId}`,
-          connectionRef: `conn_${fix.tenantId}`,
-          sideEffect: 'write',
-          risk: 'medium',
-        },
-      ],
+      externalConnectors: ['Native Capabilities'],
       model: { provider: 'custom', model: 'tenant_configured' },
       dataResidency: fix.dataResidency,
     });
@@ -743,7 +712,7 @@ function buildCandidatePack(spec: DiscoveredProject): BusinessPackRelease | null
       purpose: 'Advise customer on products and specifications',
       systemPromptTemplate: 'Ground all answers in authoritative catalog data.',
       modelPolicyRef: 'p1',
-      allowedTools: ['catalog.search', 'pricing.validate', 'order.commit', ...spec.activepiecesFlows.map((f) => f.toolId)],
+      allowedTools: ['catalog.search', 'pricing.validate', 'order.commit'],
       inputSchema: {},
       outputSchema: {},
       maxTurns: 10,
@@ -757,7 +726,7 @@ function buildCandidatePack(spec: DiscoveredProject): BusinessPackRelease | null
       initialStage: 'stage_discovery',
       stages: {
         stage_discovery: { stageId: 'stage_discovery', displayName: 'Discovery', requiredFacts: [], allowedCapabilities: ['catalog.search', 'knowledge.search'], nextDecisionPolicy: 'dependency-first', exitConditions: [{ nextStage: 'stage_checkout' }] },
-        stage_checkout: { stageId: 'stage_checkout', displayName: 'Checkout', requiredFacts: ['selected_items'], allowedCapabilities: ['pricing.validate', 'order.commit', ...spec.activepiecesFlows.map((f) => f.toolId)], nextDecisionPolicy: 'dependency-first', exitConditions: [] },
+        stage_checkout: { stageId: 'stage_checkout', displayName: 'Checkout', requiredFacts: ['selected_items'], allowedCapabilities: ['pricing.validate', 'order.commit'], nextDecisionPolicy: 'dependency-first', exitConditions: [] },
       },
     }],
     capabilities: {
@@ -766,17 +735,15 @@ function buildCandidatePack(spec: DiscoveredProject): BusinessPackRelease | null
         { toolId: 'catalog.search', version: '1.0.0', displayName: 'Catalog Search', description: 'Domain-neutral catalog search', inputSchema: { type: 'object' }, outputSchema: { type: 'object' }, sideEffect: 'read', risk: 'low', timeoutPolicy: { timeoutMs: 5000, retryAttempts: 0 }, idempotencyPolicy: { required: false, ttlSeconds: 60 }, approvalPolicy: { requiresApproval: false, ttlMinutes: 10 }, dataClassification: 'public' },
         { toolId: 'pricing.validate', version: '1.0.0', displayName: 'Pricing Validate', description: 'Domain-neutral pricing validation', inputSchema: { type: 'object' }, outputSchema: { type: 'object' }, sideEffect: 'read', risk: 'low', timeoutPolicy: { timeoutMs: 5000, retryAttempts: 0 }, idempotencyPolicy: { required: false, ttlSeconds: 60 }, approvalPolicy: { requiresApproval: false, ttlMinutes: 10 }, dataClassification: 'internal' },
         { toolId: 'order.commit', version: '1.0.0', displayName: 'Order Commit', description: 'Durable order commitment', inputSchema: { type: 'object' }, outputSchema: { type: 'object' }, sideEffect: 'transactional', risk: 'high', timeoutPolicy: { timeoutMs: 10000, retryAttempts: 0 }, idempotencyPolicy: { required: true, ttlSeconds: 3600 }, approvalPolicy: { requiresApproval: true, ttlMinutes: 30 }, dataClassification: 'confidential' },
-        ...spec.activepiecesFlows.map((f) => ({ toolId: f.toolId, version: '1.0.0', displayName: f.toolId, description: `Activepieces flow execution for ${f.toolId}`, inputSchema: { type: 'object' }, outputSchema: { type: 'object' }, sideEffect: f.sideEffect, risk: f.risk, timeoutPolicy: { timeoutMs: 15000, retryAttempts: 1 }, idempotencyPolicy: { required: f.sideEffect !== 'read', ttlSeconds: 300 }, approvalPolicy: { requiresApproval: f.risk === 'high', ttlMinutes: 15 }, dataClassification: 'internal' as const })),
       ],
       toolBindings: [
         { tenantId: spec.tenantId, environmentId: 'production', toolId: 'catalog.search', bindingVersion: '1.0.0', executor: { type: 'native_capability', nativeHandler: 'catalog.search' }, enabled: true, policy: { requiredRole: 'customer', requiresConfirmation: false, idempotencyRequired: false, timeoutMs: 5000, retryAttempts: 0 } },
         { tenantId: spec.tenantId, environmentId: 'production', toolId: 'pricing.validate', bindingVersion: '1.0.0', executor: { type: 'native_capability', nativeHandler: 'pricing.validate' }, enabled: true, policy: { requiredRole: 'customer', requiresConfirmation: false, idempotencyRequired: false, timeoutMs: 5000, retryAttempts: 0 } },
         { tenantId: spec.tenantId, environmentId: 'production', toolId: 'order.commit', bindingVersion: '1.0.0', executor: { type: 'native_capability', nativeHandler: 'order.commit' }, enabled: true, policy: { requiredRole: 'customer', requiresConfirmation: true, idempotencyRequired: true, timeoutMs: 10000, retryAttempts: 0 } },
-        ...spec.activepiecesFlows.map((f) => ({ tenantId: spec.tenantId, environmentId: 'production' as const, toolId: f.toolId, bindingVersion: '1.0.0', executor: { type: 'activepieces_flow' as const, flowId: f.flowId, connectionRef: f.connectionRef }, enabled: true, policy: { requiredRole: 'customer', requiresConfirmation: f.risk === 'high', idempotencyRequired: f.sideEffect !== 'read', timeoutMs: 15000, retryAttempts: 1 } })),
       ],
       stageBindings: [
         { journeyId: `${spec.tenantId}_journey`, stageId: 'stage_discovery', tools: [{ toolId: 'catalog.search' }] },
-        { journeyId: `${spec.tenantId}_journey`, stageId: 'stage_checkout', tools: [{ toolId: 'pricing.validate' }, { toolId: 'order.commit' }, ...spec.activepiecesFlows.map((f) => ({ toolId: f.toolId }))] },
+        { journeyId: `${spec.tenantId}_journey`, stageId: 'stage_checkout', tools: [{ toolId: 'pricing.validate' }, { toolId: 'order.commit' }] },
       ],
     },
     experience: {
@@ -834,7 +801,6 @@ export async function auditProject(
       directUrlsCount: 0,
       directUrlsList: [],
       checksum: 'NOT_EVALUATED',
-      activepiecesFlowsCount: 0,
       connectionRefMappings: [],
       parityResult: 'UNEVALUATED',
       immutableReleaseReadiness: 'NOT_READY',
@@ -876,7 +842,6 @@ export async function auditProject(
       directUrlsCount: 0,
       directUrlsList: [],
       checksum: 'NOT_AVAILABLE',
-      activepiecesFlowsCount: 0,
       connectionRefMappings: [],
       parityResult: 'UNEVALUATED',
       immutableReleaseReadiness: 'NOT_READY',
@@ -970,14 +935,14 @@ export async function auditProject(
     rawSecretsCount === 0 &&
     directUrlsCount === 0 &&
     (pack.capabilities?.toolBindings || []).every(
-      (b) => b.executor.type === 'native_capability' || (b.executor.type === 'activepieces_flow' && (b.executor as any).connectionRef)
+      (b) => b.executor.type === 'native_capability' || (b.executor.type === 'mcp_tool' && b.executor.mcpServerName)
     );
 
   if (!connectorBoundaryCompliant) blockers.push('Connector boundary compliance violated');
 
   const connectionRefMappings = (pack.capabilities?.toolBindings || [])
-    .filter((b) => b.executor.type === 'activepieces_flow' && (b.executor as any).connectionRef)
-    .map((b) => `${b.toolId} -> ${(b.executor as any).connectionRef}`);
+    .filter((b) => b.executor.type === 'mcp_tool' && b.executor.connectionRef)
+    .map((b) => `${b.toolId} -> ${b.executor.connectionRef}`);
 
   const envKey = tenantEnvKey(project.tenantId, 'production');
   const cutoverDoc = dbEvidence.cutovers.get(envKey);
@@ -1044,7 +1009,7 @@ export async function auditProject(
     industry: project.industry, commerceMode: project.commerceMode, schemaValid, schemaErrors, semanticValid, semanticErrors,
     referenceIntegrityValid, referenceIntegrityErrors, groundedRetrievalIsolated: isolationPassed, groundedRetrievalEvidence: isolationEvidence,
     connectorBoundaryCompliant, rawSecretsCount, rawSecretsList, directUrlsCount, directUrlsList,
-    checksum: pack.manifest?.checksum || computePackChecksum(pack), activepiecesFlowsCount: (pack.capabilities?.toolBindings || []).filter((b) => b.executor?.type === 'activepieces_flow').length,
+    checksum: pack.manifest?.checksum || computePackChecksum(pack),
     connectionRefMappings, parityResult, immutableReleaseReadiness, cutoverRecordState, rollbackEvidence, blockers, migrationStatus,
   };
 }

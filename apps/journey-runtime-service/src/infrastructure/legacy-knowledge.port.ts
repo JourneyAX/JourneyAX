@@ -8,7 +8,7 @@ import type {
  * Compatibility bridge for tenants whose published Business Pack does not yet
  * reference OKF. It talks only to JourneyAX's tenant-scoped product/knowledge
  * service. External platforms remain behind that service or an authenticated
- * Activepieces binding; the modern runtime never imports legacy connectors.
+ * workflow binding; the modern runtime never imports legacy connectors.
  */
 export function createLegacyKnowledgePortResolver(): LegacyKnowledgeRetrievalPortResolver {
   const baseUrl = resolveServiceUrl('PRODUCT_SERVICE_URL', process.env.PRODUCT_SERVICE_URL, 'http://localhost:8083');

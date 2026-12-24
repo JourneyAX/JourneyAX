@@ -32,7 +32,6 @@ executor "mcp_tool"  (packages/capability-sdk/src/mcp)
    v
 an MCP server
       today: the sample connector server (packages/connectors-sample), one MCP endpoint per connector
-      later: Activepieces, or our own service in front of Activepieces flows, with the same contract
 ```
 
 What the model gets back is a normal tool result (`ok`, `connector`, `tool`, `sample`, the data) or a plain refusal (`blocked`, `needs_approval`, `failed`) that it can explain to the person.
@@ -107,33 +106,14 @@ The state is passed on the request as `policyState`; it is set by server code on
 
 **What is not built:** the approval *card* in the web chat. The existing card system needs a new card type in `packages/ui-cards`, a renderer in `apps/journeyax-web`, and a button that calls the decide endpoint. That is a separate piece of work in the web app. The result of an ask-first call already carries everything the card needs (`approvalRequestId`, connector name, tool name, the arguments, the expiry), so adding the card changes no connector code.
 
-## 2. Reaching Activepieces over MCP (historical design)
-
-V7 retired the standalone custom piece and its local Docker deployment after checking DEV configuration and aggregate usage. Native MCP connectors and JAX IQ are the current enterprise integration path. The existing external-workflow executor is retained for published-release compatibility. The original approach is recorded below.
-
-**What I found.**
-
-- Activepieces' own pages describe a built-in MCP server: one project-level endpoint (turned on in Settings, OAuth sign-in) that offers its pieces as tools, and they say it is available on all plans including self-hosted. I could not confirm from their pages which release introduced it.
-- The dev stack here pins **Activepieces 0.39.1** (`deploy/activepieces/Dockerfile`, `docker-compose.yml`). I cannot say whether that release has the MCP server. `docs/` and `deploy/` contain no mention of an MCP server for Activepieces.
-- **Activepieces is not running on this machine.** The Docker daemon is stopped, and the node processes listening on ports 3010 and 8080 are the live app, not Activepieces. Nothing in this branch has been tried against a real Activepieces.
-- Today, Activepieces sits on the *outgoing* side only: the dispatcher's `activepieces_flow` executor posts to a flow's webhook, and the JourneyAX piece sends events out.
-
-**What I did about it.** The MCP face is **our own small service with the standard MCP contract**: `packages/connectors-sample`. The runtime's MCP client speaks only the standard protocol (JSON-RPC 2.0 over HTTP POST, the "streamable HTTP" transport in its plain-JSON form; `initialize`, `tools/list` with paging, `tools/call`). Nothing in the client or in the pack knows that the server is ours. So the same client works against:
-
-1. the sample connector server (today, fully tested here);
-2. Activepieces' own MCP server, if the version we run has it (a configuration change: point `mcpServerName` at its address and give it a secret reference; one open question is that it offers one flat list of tools for a whole project, while we address one connector per MCP endpoint, so a thin filter in front may be needed);
-3. our own service in front of Activepieces flows (each tool calls a flow by webhook, using the dispatcher code that already exists), which is the safer choice if the 0.39.1 image has no MCP server.
-
-The choice between 2 and 3 needs a running Activepieces to test, so it is left open. See "Open decisions".
-
-## 3. Connections: per person and per shop (references only)
+## 2. Connections: per person and per shop (references only)
 
 Some connectors are used with one shared sign-in for the whole shop (stock, product content); some need each person's own sign-in (a CRM where records belong to a salesperson). The registry records which with `connectionScope: "shop" | "person"` and an optional `connectionRef` (a name, never a credential).
 
 - `shop`: one `secretRef` for the whole tenant. This is what the sample connectors use.
 - `person`: the dispatcher passes the person's id and the `connectionRef` on every call (`X-Principal-ID`, `X-Connection-Ref`) and the existing connection-ownership check (`validateConnectionOwnership`) must accept it. The place that *stores* who signed in to what (the sign-in screens, the token store) is not built; the schema and the call path are ready for it. This is deliberately left as references only, as asked.
 
-## 4. Safety rules built into the path
+## 3. Safety rules built into the path
 
 - **Secrets by reference only.** The pack holds a reference. The pool resolves it at call time through an injected `SecretResolver` (the dev one reads an environment variable). The reference must carry the same tenant and environment as the call or the call is refused. Whatever the resolver returns is scrubbed from every result and error before it is returned. No secret ever enters the model's context or a trace.
 - **Size cap.** A result is capped (default 32 KB as text) before it goes to the model. Lists are cut to the first items that fit and marked `truncated`, with how many were left out.
@@ -142,22 +122,21 @@ Some connectors are used with one shared sign-in for the whole shop (stock, prod
 - **Lazy loading.** The prompt holds one line per connector. Tool lists are fetched when the model asks for a connector and cached for a few minutes.
 - **Audit without payloads.** One event per call: tenant, person, connector, tool, state, outcome, duration, error type, correlation id. Never the arguments or the result.
 
-## 5. The sample connectors
+## 4. The sample connectors
 
 `packages/connectors-sample` serves the 11 connectors of the plan (45 tools) from one process, one MCP endpoint per connector (`POST /mcp/<connector>`). The server code is generic (it knows nothing about any shop); each connector is data: a `connector.json` (its tools, each with a small declarative description of what it does to the records) and a `seed.json` (the records). A build script writes the seed files from the PlaceMakers data folder (read only); invented records carry `sample: true`. Each tenant the server is started for gets its own copy of the records, so a write by one is never seen by another. See `packages/connectors-sample/README.md` for how to run it and for the record counts, and each connector's README for which fields are real and which are made up.
 
 The pack's draft (`tests/fixtures/placemakers/agent-draft.json`) declares all 11 as data under `extensions.connectors`: every read tool is allow, every tool that writes (`add_to_cart`, `create_case`, `send_message`) is ask first, for staff only. The two staff-facing agents in the draft name the three connector tools in their `allowedTools`.
 
-## 6. What is not needed
+## 5. What is not needed
 
 - **No connector secrets in the chat.** The browser and the model never see a key or a token.
 - **No new database.** The registry is part of the pack. Sample data and writes are files and memory.
 - **No change for shoppers' chats today.** With no `extensions.connectors` in a pack, none of the three tools is offered and the prompt is unchanged. The draft pack declares the connectors for staff only.
 - **No OAuth screens, no connection store, no admin screen, no approval card, no "test this connector" button, no store for the audit events** in this branch. The audit hook exists (`connectorAudit` on the gateway) and a `connector_call` trace goes to the chat stream; nothing writes the events to a database yet.
 
-## 7. Open decisions for the owner
+## 6. Open decisions for the owner
 
-1. **Activepieces: its own MCP server or our service in front of flows?** Needs a running Activepieces to settle (and a look at whether 0.39.1 has the feature).
 2. **Strictest wins versus Claude's most-permissive-among-roles.** Built as asked (strictest). Say if you want Claude's way.
 3. **Should shoppers get any connector?** The draft gives connectors to staff only. Giving a shopper the sample product connectors would put made-up stock next to the real catalogue.
 4. **The approval card** in the web chat (needs the web app).

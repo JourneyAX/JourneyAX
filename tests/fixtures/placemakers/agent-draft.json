@@ -228,7 +228,7 @@
     "politeMessage": "I am connecting you with your local PlaceMakers branch team who can assist with this request directly.",
     "hotTransferChannels": [
       "TO CONFIRM: Phone transfer to 0800 PLACEMAKERS vs local branch DID",
-      "TO CONFIRM: Web chat agent queue via Salesforce Service Cloud or Activepieces"
+      "TO CONFIRM: Web chat agent queue via Salesforce Service Cloud or the configured support queue"
     ]
   },
   "approvalPolicy": {

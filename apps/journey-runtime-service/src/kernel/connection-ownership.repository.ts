@@ -1,20 +1,12 @@
 import { connectToDatabase } from '@journeyax/database';
 
-export interface ValidateOwnershipOptions {
-  pieceId?: string;
-  flowId?: string;
-}
-
 export interface TenantConnectionRecord {
   tenantId: string;
   environmentId: string;
   connectionRef: string;
   provider?: string;
-  pieceName?: string;
-  pieceId?: string;
   status?: 'active' | 'inactive' | 'revoked' | string;
   enabled?: boolean;
-  allowedFlows?: string[];
   createdAt?: string | Date;
 }
 
@@ -22,8 +14,7 @@ export interface IConnectionOwnershipRepository {
   validateOwnership(
     tenantId: string,
     environmentId: string,
-    connectionRef: string,
-    options?: ValidateOwnershipOptions
+    connectionRef: string
   ): Promise<boolean>;
 }
 
@@ -35,9 +26,9 @@ export interface IConnectionOwnershipRepository {
  * Rules:
  * 1. Fails closed if database is unavailable or inputs are missing/blank.
  * 2. Never infers ownership from connectionRef naming or substrings.
- * 3. Never treats arbitrary tenant_secrets as Activepieces connection ownership.
+ * 3. Never treats arbitrary tenant_secrets as connection ownership.
  * 4. Requires active lifecycle (status != 'revoked'/'inactive' and enabled != false).
- * 5. Requires valid piece/provider identification and respects flow bindings if declared.
+ * 5. Requires a declared provider.
  */
 export class DurableConnectionOwnershipRepository implements IConnectionOwnershipRepository {
   constructor(
@@ -67,8 +58,7 @@ export class DurableConnectionOwnershipRepository implements IConnectionOwnershi
   async validateOwnership(
     tenantId: string,
     environmentId: string,
-    connectionRef: string,
-    options?: ValidateOwnershipOptions
+    connectionRef: string
   ): Promise<boolean> {
     if (!tenantId || !environmentId || !connectionRef) {
       return false;
@@ -108,76 +98,11 @@ export class DurableConnectionOwnershipRepository implements IConnectionOwnershi
         return false;
       }
 
-      // Enforce valid piece or provider declaration
-      const piece =
-        connectionDoc.pieceId ||
-        connectionDoc.pieceName ||
-        connectionDoc.provider;
-      if (!piece || typeof piece !== 'string' || piece.trim() === '') {
-        return false;
-      }
-
-      // If a specific pieceId was requested, enforce exact canonical aliases (substring matching is strictly prohibited)
-      if (options?.pieceId) {
-        const canonicalAliases = this.getCanonicalPieceAliases(options.pieceId);
-        const actualPiece = piece.trim().toLowerCase();
-        if (!canonicalAliases.has(actualPiece)) {
-          return false;
-        }
-      }
-
-      // If a specific flowId was requested, fail closed when connection has no explicit allowedFlows binding
-      if (options?.flowId) {
-        if (!Array.isArray(connectionDoc.allowedFlows) || connectionDoc.allowedFlows.length === 0) {
-          return false;
-        }
-        if (!connectionDoc.allowedFlows.includes(options.flowId) && !connectionDoc.allowedFlows.includes('*')) {
-          return false;
-        }
-      }
-
+      const provider = connectionDoc.provider;
+      if (typeof provider !== 'string' || !provider.trim()) return false;
       return true;
     } catch {
       return false;
     }
-  }
-
-  private getCanonicalPieceAliases(pieceId: string): Set<string> {
-    const norm = pieceId.trim().toLowerCase();
-    const aliases = new Set<string>([norm]);
-    if (
-      norm === 'commercetools' ||
-      norm === '@activepieces/piece-commercetools' ||
-      norm === 'piece-commercetools'
-    ) {
-      aliases.add('commercetools');
-      aliases.add('@activepieces/piece-commercetools');
-      aliases.add('piece-commercetools');
-    } else if (
-      norm === 'shopify' ||
-      norm === '@activepieces/piece-shopify' ||
-      norm === 'piece-shopify'
-    ) {
-      aliases.add('shopify');
-      aliases.add('@activepieces/piece-shopify');
-      aliases.add('piece-shopify');
-    } else if (
-      norm === 'stripe' ||
-      norm === '@activepieces/piece-stripe' ||
-      norm === 'piece-stripe'
-    ) {
-      aliases.add('stripe');
-      aliases.add('@activepieces/piece-stripe');
-      aliases.add('piece-stripe');
-    } else if (
-      norm === 'sap' ||
-      norm === '@activepieces/piece-sap' ||
-      norm === 'piece-sap'
-    ) {
-      aliases.add('sap');
-      aliases.add('@activepieces/piece-sap');
-      aliases.add('piece-sap');
-    }
-    return aliases;
   }
 }

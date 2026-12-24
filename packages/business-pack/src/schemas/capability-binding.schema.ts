@@ -180,9 +180,8 @@ export const SecretRefSchema = z.string().superRefine((ref, ctx) => {
 });
 
 export const ExecutorSchema = z.object({
-  type: z.enum(['native_capability', 'activepieces_flow', 'approved_openapi', 'mcp_tool', 'specialist_agent']),
+  type: z.enum(['native_capability', 'approved_openapi', 'mcp_tool', 'specialist_agent']),
   nativeHandler: z.string().optional(),
-  flowId: z.string().optional(),
   connectionRef: z.string().optional(),
   secretRef: SecretRefSchema.optional(),
   openApiOpId: z.string().optional(),

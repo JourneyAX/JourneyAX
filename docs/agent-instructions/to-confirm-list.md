@@ -18,7 +18,7 @@ This document lists all pending operational, pricing, and business policy confir
 | Field | Placeholder Text in Pack | Stakeholder Question / Action Required | Neutral Fallback Behavior |
 |---|---|---|---|
 | `handoffPolicy.hotTransferChannels[0]` | `Phone transfer to 0800 PLACEMAKERS vs local branch DID` | Should phone escalations route to national customer support (0800 752 236) or directly to the customer's home branch phone number? | Provide branch lookup and national customer care contact. |
-| `handoffPolicy.hotTransferChannels[1]` | `Web chat agent queue via Salesforce Service Cloud or Activepieces` | Which live agent routing queue is active for human chat takeover (Salesforce Service Cloud Omni-Channel vs internal queue)? | Queue turn to standard human handoff outbox event. |
+| `handoffPolicy.hotTransferChannels[1]` | `Web chat agent queue via Salesforce Service Cloud or the configured support queue` | Which live agent routing queue is active for human chat takeover (Salesforce Service Cloud Omni-Channel vs internal queue)? | Queue turn to standard human handoff outbox event. |
 
 ---
 

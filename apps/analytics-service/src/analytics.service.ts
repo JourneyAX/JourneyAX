@@ -4,7 +4,7 @@
  * Implements end-to-end analytics scope:
  * - Journey funnel, stage conversion, abandonment, and completion time
  * - Agent/tool/model performance, latency, failures, cost and token usage
- * - Approval, notification, connector, and Activepieces execution health
+ * - Approval and notification execution health
  * - Business Pack/version comparisons and release impact
  * - Tenant/project/team/workspace dashboards
  * - Custom reports, filters, exports, alerts, and scheduled reports
@@ -514,7 +514,6 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     }
 
     const analyticsEventsCol = db.collection(COLLECTION_ANALYTICS_EVENTS);
-    const executionsCol = db.collection('activepieces_executions');
 
     const filter: Record<string, any> = { tenantId: projectId };
     if (options?.environmentId) filter.environmentId = options.environmentId;
@@ -593,7 +592,6 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
 
     // 2. Tool events
     const toolEvents = await analyticsEventsCol.find({ ...filter, category: 'tool' }).toArray();
-    const dbExecutions = await executionsCol.find({ tenantId: projectId }).toArray();
 
     const toolGroup = new Map<string, any>();
     const processTool = (toolId: string, status: string, durationMs?: number, errCode?: string) => {
@@ -622,12 +620,6 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     for (const ev of toolEvents) {
       if (ev.toolId) processTool(ev.toolId, ev.status, ev.durationMs, ev.errorCode || ev.errorMessage || ev.metadata?.error);
     }
-    for (const ex of dbExecutions) {
-      if (ex.toolId && !toolEvents.some((e) => e.eventId === ex.eventId)) {
-        processTool(ex.toolId, ex.status, ex.durationMs, ex.error);
-      }
-    }
-
     const tools = Array.from(toolGroup.values()).map((t) => {
       t.durations.sort((a: number, b: number) => a - b);
       const avgDurationMs =
@@ -679,7 +671,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // 4. Approval, Notification, Connector & Activepieces Execution Health
+  // 4. Approval & Notification Execution Health
   // ─────────────────────────────────────────────────────────────────────────────
   async getExecutionHealth(projectId: string, options?: AnalyticsFilterOptions): Promise<{
     projectId: string;
@@ -700,13 +692,6 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
       failed: number;
       deliveryRate: number;
       channels: Record<string, { total: number; delivered: number; failed: number }>;
-    };
-    connectors: {
-      totalFlowRuns: number;
-      successRuns: number;
-      failureRuns: number;
-      successRate: number;
-      flows: Record<string, { runs: number; success: number; failure: number }>;
     };
   }> {
     const db = await this.getDb();
@@ -730,13 +715,6 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
           failed: 0,
           deliveryRate: 0,
           channels: {},
-        },
-        connectors: {
-          totalFlowRuns: 0,
-          successRuns: 0,
-          failureRuns: 0,
-          successRate: 0,
-          flows: {},
         },
       };
     }
@@ -803,31 +781,6 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const totalDispatched = notifs.length;
     const deliveryRate = totalDispatched > 0 ? +(deliveredNotifs / totalDispatched).toFixed(4) : 0;
 
-    // 3. Connectors & Activepieces health
-    const executionsCol = db.collection('activepieces_executions');
-    const executions = await executionsCol.find({ tenantId: projectId }).toArray();
-
-    let successRuns = 0;
-    let failureRuns = 0;
-    const flows: Record<string, { runs: number; success: number; failure: number }> = {};
-
-    for (const ex of executions) {
-      const flowKey = ex.flowId || 'default_flow';
-      if (!flows[flowKey]) flows[flowKey] = { runs: 0, success: 0, failure: 0 };
-      flows[flowKey].runs++;
-
-      if (ex.status === 'success') {
-        successRuns++;
-        flows[flowKey].success++;
-      } else {
-        failureRuns++;
-        flows[flowKey].failure++;
-      }
-    }
-
-    const totalFlowRuns = executions.length;
-    const flowSuccessRate = totalFlowRuns > 0 ? +(successRuns / totalFlowRuns).toFixed(4) : 0;
-
     return {
       projectId,
       approvals: {
@@ -847,13 +800,6 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
         failed: failedNotifs,
         deliveryRate,
         channels,
-      },
-      connectors: {
-        totalFlowRuns,
-        successRuns,
-        failureRuns,
-        successRate: flowSuccessRate,
-        flows,
       },
     };
   }

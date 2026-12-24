@@ -53,16 +53,15 @@ async function runTypedConnectorOwnershipTests() {
       tenantId: 'tenant_caroma',
       environmentId: 'production',
       connectionRef: 'conn_ct_caroma_prod',
-      pieceName: '@activepieces/piece-commercetools',
+      provider: 'commercetools',
       status: 'active',
       enabled: true,
-      allowedFlows: ['flow_catalog_sync', 'flow_pricing_validate'],
     },
     {
       tenantId: 'tenant_caroma',
       environmentId: 'staging',
       connectionRef: 'conn_ct_caroma_staging',
-      pieceName: '@activepieces/piece-commercetools',
+      provider: 'commercetools',
       status: 'active',
       enabled: true,
     },
@@ -70,7 +69,7 @@ async function runTypedConnectorOwnershipTests() {
       tenantId: 'tenant_caroma',
       environmentId: 'production',
       connectionRef: 'conn_ct_revoked',
-      pieceName: '@activepieces/piece-commercetools',
+      provider: 'commercetools',
       status: 'revoked',
       enabled: false,
     },
@@ -78,18 +77,10 @@ async function runTypedConnectorOwnershipTests() {
       tenantId: 'tenant_caroma',
       environmentId: 'production',
       connectionRef: 'conn_ct_inactive',
-      pieceName: '@activepieces/piece-commercetools',
+      provider: 'commercetools',
       status: 'inactive',
       enabled: true,
     },
-    {
-      tenantId: 'tenant_shopify_user',
-      environmentId: 'production',
-      connectionRef: 'conn_shopify_prod',
-      pieceName: '@activepieces/piece-shopify',
-      status: 'active',
-      enabled: true,
-    }
   );
 
   secretsTable.push({
@@ -119,29 +110,6 @@ async function runTypedConnectorOwnershipTests() {
     assert.equal(isOwner, false, 'Staging connection must not be valid for production environment');
   });
 
-  // ── Test 3: Wrong pieceId is rejected ───────────────────────────────────────
-  await test('3. Connection registered for one piece is rejected when requested for another', async () => {
-    const isShopifyValidForCommercetools = await repo.validateOwnership(
-      'tenant_shopify_user',
-      'production',
-      'conn_shopify_prod',
-      { pieceId: '@activepieces/piece-commercetools' }
-    );
-    assert.equal(
-      isShopifyValidForCommercetools,
-      false,
-      'Shopify connection must not be valid for commercetools piece'
-    );
-
-    const isShopifyValidForShopify = await repo.validateOwnership(
-      'tenant_shopify_user',
-      'production',
-      'conn_shopify_prod',
-      { pieceId: '@activepieces/piece-shopify' }
-    );
-    assert.equal(isShopifyValidForShopify, true, 'Shopify connection must be valid for shopify piece');
-  });
-
   // ── Test 4: Inactive or revoked connection lifecycle fails closed ──────────
   await test('4. Revoked and inactive connections are rejected', async () => {
     const revokedValid = await repo.validateOwnership(
@@ -160,7 +128,7 @@ async function runTypedConnectorOwnershipTests() {
   });
 
   // ── Test 5: Arbitrary secret references are NOT treated as connections ─────
-  await test('5. Arbitrary tenant_secrets cannot masquerade as Activepieces connections', async () => {
+  await test('5. Arbitrary tenant_secrets cannot masquerade as connections', async () => {
     const isSecretTreatedAsConn = await repo.validateOwnership(
       'tenant_caroma',
       'production',
@@ -173,27 +141,6 @@ async function runTypedConnectorOwnershipTests() {
     );
   });
 
-  // ── Test 6: Active connection with flow binding succeeds ───────────────────
-  await test('6. Active connection succeeds and enforces allowed flow bindings', async () => {
-    // Permitted flow
-    const allowedFlowValid = await repo.validateOwnership(
-      'tenant_caroma',
-      'production',
-      'conn_ct_caroma_prod',
-      { flowId: 'flow_catalog_sync' }
-    );
-    assert.equal(allowedFlowValid, true, 'Permitted flow must be allowed');
-
-    // Forbidden flow
-    const unallowedFlowValid = await repo.validateOwnership(
-      'tenant_caroma',
-      'production',
-      'conn_ct_caroma_prod',
-      { flowId: 'flow_unauthorized_action' }
-    );
-    assert.equal(unallowedFlowValid, false, 'Flow not in allowedFlows must be rejected');
-  });
-
   // ── Test 7: Blank or missing inputs fail closed ────────────────────────────
   await test('7. Missing or whitespace inputs fail closed', async () => {
     assert.equal(await repo.validateOwnership('', 'production', 'conn_ct_caroma_prod'), false);
@@ -201,49 +148,13 @@ async function runTypedConnectorOwnershipTests() {
     assert.equal(await repo.validateOwnership('tenant_caroma', 'production', '  '), false);
   });
 
-  // ── Test 8: Substring piece name matching is strictly rejected ─────────────
-  await test('8. Substring piece names do not match canonical aliases', async () => {
-    // Seed a connection with an adversary/substring piece name
+  await test('Connection records require a declared provider and an exact reference', async () => {
     connectionsTable.push({
-      tenantId: 'tenant_caroma',
-      environmentId: 'production',
-      connectionRef: 'conn_ct_sub_exploit',
-      pieceName: '@activepieces/piece-commercetools-fake',
-      status: 'active',
-      enabled: true,
-      allowedFlows: ['flow_catalog_sync'],
+      tenantId: 'tenant_caroma', environmentId: 'production', connectionRef: 'missing_provider', status: 'active',
     });
-
-    const isMatch = await repo.validateOwnership(
-      'tenant_caroma',
-      'production',
-      'conn_ct_sub_exploit',
-      { pieceId: '@activepieces/piece-commercetools' }
-    );
-    assert.equal(isMatch, false, 'Substring piece name must not be accepted as canonical commercetools piece');
-  });
-
-  // ── Test 9: Missing allowedFlows fails closed when flowId is requested ──────
-  await test('9. Missing or empty allowedFlows fails closed when flowId is requested', async () => {
-    // conn_ct_caroma_staging has no allowedFlows defined
-    const hasFlowBinding = await repo.validateOwnership(
-      'tenant_caroma',
-      'staging',
-      'conn_ct_caroma_staging',
-      { flowId: 'flow_any_action' }
-    );
-    assert.equal(hasFlowBinding, false, 'Connection without explicit allowedFlows must fail closed when flowId is requested');
-  });
-
-  // ── Test 10: Wrong flowId fails closed ─────────────────────────────────────
-  await test('10. Wrong flowId fails closed against allowedFlows whitelist', async () => {
-    const isWrongFlowAllowed = await repo.validateOwnership(
-      'tenant_caroma',
-      'production',
-      'conn_ct_caroma_prod',
-      { flowId: 'flow_malicious_export' }
-    );
-    assert.equal(isWrongFlowAllowed, false, 'Unwhitelisted flowId must fail closed');
+    assert.equal(await repo.validateOwnership('tenant_caroma', 'production', 'missing_provider'), false);
+    assert.equal(await repo.validateOwnership('tenant_caroma', 'production', 'conn_ct_caroma'), false);
+    assert.equal(await repo.validateOwnership('tenant_caroma', 'production', 'conn_ct_caroma_prod'), true);
   });
 
   // ── Test 11: Real CapabilityDispatcher with PolicyGate handles requires_approval / denied ──
@@ -251,10 +162,7 @@ async function runTypedConnectorOwnershipTests() {
     const { CapabilityDispatcher } = await import('@journeyax/capability-sdk');
 
     const dispatcher = new CapabilityDispatcher({
-      activepiecesApiUrl: 'http://localhost:3010',
-      activepiecesApiKey: 'test_key',
-      activepiecesWebhookSecret: 'test_sec',
-      validateConnectionOwnership: async (t, e, c, opts) => repo.validateOwnership(t, e, c, opts),
+      validateConnectionOwnership: async (t, e, c) => repo.validateOwnership(t, e, c),
     });
 
     const toolDef = {
@@ -278,8 +186,8 @@ async function runTypedConnectorOwnershipTests() {
       toolId: 'commercetools.restricted_action',
       bindingVersion: '1.0.0',
       executor: {
-        type: 'activepieces_flow' as const,
-        flowId: 'flow_catalog_sync',
+        type: 'mcp_tool' as const,
+        mcpServerName: 'commercetools',
         connectionRef: 'conn_ct_caroma_prod',
       },
       enabled: true,

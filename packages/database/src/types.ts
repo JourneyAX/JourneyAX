@@ -261,7 +261,7 @@ export interface NotificationDeliveryRecord {
   environmentId?: EnvironmentId;
   eventId: string;
   channel: 'email' | 'webhook';
-  provider?: 'sendgrid' | 'resend' | 'activepieces' | 'webhook' | 'smtp' | string;
+  provider?: 'sendgrid' | 'resend' | 'webhook' | 'smtp' | string;
   recipient: string;
   routingDecision?: {
     channel: 'email' | 'webhook';
@@ -434,8 +434,7 @@ export type AnalyticsCategory =
   | 'tool'
   | 'approval'
   | 'notification'
-  | 'connector'
-  | 'activepieces';
+  | 'connector';
 
 export interface AnalyticsEventRecord {
   _id?: any;

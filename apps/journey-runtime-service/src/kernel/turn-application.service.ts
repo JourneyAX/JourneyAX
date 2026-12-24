@@ -87,9 +87,6 @@ export class TurnApplicationService {
       commerceStores?: { quotes: Map<string, any>; carts: Map<string, any>; products: readonly unknown[] };
     }
   ) {
-    if (this.approvalService && !this.approvalService.getOutboxRepo()) {
-      this.approvalService.setOutboxRepo(this.outboxRepo);
-    }
   }
 
   /**

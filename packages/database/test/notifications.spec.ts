@@ -31,13 +31,9 @@ async function runNotificationTests() {
   const secretsCollection: any[] = [
     { tenantId: 'tenant_abc', environmentId: 'production', secretRef: 'resend_secret_ref', value: 're_mock_12345' },
     { tenantId: 'tenant_abc', environmentId: 'production', secretRef: 'webhook_secret_ref', value: 'wh_mock_secret_key' },
-    { tenantId: 'tenant_abc', environmentId: 'production', secretRef: 'activepieces_webhook_secret', value: 'wh_ap_secret_key' },
     { tenantId: 'tenant_xyz', environmentId: 'production', secretRef: 'xyz_secret_ref', value: 'xyz_private_key' },
     { tenantId: 'tenant_abc', environmentId: 'staging', secretRef: 'staging_only_secret', value: 'staging_secret_val' },
     { tenantId: 'tenant_svix', environmentId: 'production', secretRef: 'svix_secret_ref', value: 'whsec_54B3p6e5a6r2h3v5a4s5b6c7d8e9f0a1b2c3d4e5f6g=' },
-  ];
-  const connectionsCollection: any[] = [
-    { tenantId: 'tenant_abc', environmentId: 'production', connectionRef: 'conn_ap_valid' },
   ];
 
   const mockDb: any = {
@@ -135,17 +131,6 @@ async function runNotificationTests() {
                 s.tenantId === query.tenantId &&
                 s.environmentId === query.environmentId &&
                 s.secretRef === query.secretRef
-            ) || null,
-        };
-      }
-      if (name === 'tenant_connections') {
-        return {
-          findOne: async (query: any) =>
-            connectionsCollection.find(
-              (c) =>
-                c.tenantId === query.tenantId &&
-                c.environmentId === query.environmentId &&
-                c.connectionRef === query.connectionRef
             ) || null,
         };
       }
@@ -325,46 +310,24 @@ async function runNotificationTests() {
     assert.equal(secret, null, 'Cross-tenant secret resolution must fail closed');
   });
 
-  // Test 6: Activepieces dispatch via CapabilityDispatcher (never treated as a URL)
-  await test('6. Activepieces notification dispatches via capability dispatcher with connection ownership', async () => {
-    let mockDispatcherInvoked = false;
-    const mockCapabilityDispatcher: any = {
-      dispatch: async (tool: any, binding: any, request: any, ctx: any) => {
-        mockDispatcherInvoked = true;
-        assert.equal(binding.tenantId, 'tenant_abc');
-        assert.equal(binding.executor.connectionRef, 'conn_ap_valid');
-        assert.equal(ctx.tenantId, 'tenant_abc');
-        return {
-          toolId: tool.toolId,
-          status: 'success',
-          output: { deliveryId: 'ap_run_789' },
-          provenance: { correlationId: ctx.correlationId },
-        };
-      },
-    };
-
-    const apDispatcher = new NotificationDispatcher(mockDb, {
-      capabilityDispatcher: mockCapabilityDispatcher,
-    });
-
-    const res = await apDispatcher.dispatch(
-      'tenant_abc',
-      'workflow.triggered',
-      { data: 'abc' },
-      {
-        email: {
-          enabled: true,
-          provider: 'activepieces',
-          connectionRef: 'conn_ap_valid',
-          defaultRecipients: ['lead@example.com'],
-        },
-      }
-    );
-
-    assert.equal(mockDispatcherInvoked, true);
-    assert.equal(res.success, true);
-    assert.equal(res.deliveries[0].status, 'delivered');
-    assert.equal(res.deliveries[0].providerDeliveryId, 'ap_run_789');
+  await test('Unsupported email providers fail before delivery or retry', async () => {
+    const originalFetch = globalThis.fetch;
+    let fetches = 0;
+    globalThis.fetch = async () => { fetches++; throw new Error('Unexpected provider request'); };
+    try {
+      const response = await dispatcher.dispatch('tenant_abc', 'provider.retired', {}, {
+        email: { enabled: true, provider: 'retired-provider' as any, apiKeyRef: 'resend_secret_ref', defaultRecipients: ['test@example.com'] },
+      });
+      assert.equal(response.success, false);
+      assert.match(response.deliveries[0]?.error || '', /Unsupported email provider/);
+      const saved = insertedDeliveries.find(delivery => delivery.eventId === 'provider.retired');
+      assert.ok(saved);
+      const retry = await dispatcher.retryDelivery('tenant_abc', 'production', 'retired-provider', saved.deliveryId);
+      assert.match(retry?.error || '', /Unsupported email provider/);
+      assert.equal(fetches, 0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   // Test 7: Negative Unsigned webhook rejected

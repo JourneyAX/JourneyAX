@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'crypto';
-import { Collection, ClientSession } from 'mongodb';
+import { Collection } from 'mongodb';
 import { connectToDatabase, COLLECTION_TOOL_APPROVALS, ToolApprovalRecord, EnvironmentId } from '@journeyax/database';
 import { ExecutionContext } from '@journeyax/capability-sdk';
 
@@ -159,14 +159,12 @@ export class ApprovalStore {
     approvalRequestId: string,
     decision: 'approved' | 'rejected',
     decidedBy: string,
-    reason?: string,
-    session?: ClientSession,
-    eventId?: string
+    reason?: string
   ): Promise<boolean> {
     const now = new Date();
     const col = await this.getCol(environmentId);
     if (col) {
-      const updateDoc: any = {
+      const updateDoc = {
         $set: {
           status: decision,
           reviewedBy: decidedBy,
@@ -174,9 +172,6 @@ export class ApprovalStore {
           reason,
         },
       };
-      if (decision === 'approved' && eventId) {
-        updateDoc.$set.eventId = eventId;
-      }
 
       const res = await col.updateOne(
         {
@@ -187,8 +182,7 @@ export class ApprovalStore {
           status: 'pending',
           expiresAt: { $gt: now },
         } as any,
-        updateDoc,
-        session ? { session } : undefined
+        updateDoc
       );
       return res.modifiedCount === 1;
     }
@@ -208,36 +202,8 @@ export class ApprovalStore {
     record.reviewedBy = decidedBy;
     record.reviewedAt = now;
     record.reason = reason;
-    if (decision === 'approved' && eventId) {
-      record.eventId = eventId;
-    }
     this.memory.set(approvalRequestId, record);
     return true;
-  }
-
-  async revertApprovalToPending(approvalRequestId: string, session?: ClientSession): Promise<void> {
-    const col = await this.getCol();
-    if (col) {
-      await col.updateOne(
-        {
-          $or: [{ approvalRequestId }, { approvalId: approvalRequestId }],
-        } as any,
-        {
-          $set: { status: 'pending' },
-          $unset: { reviewedBy: '', reviewedAt: '', reason: '', eventId: '' },
-        } as any,
-        session ? { session } : undefined
-      );
-    } else {
-      const record = this.memory.get(approvalRequestId);
-      if (record) {
-        record.status = 'pending';
-        delete record.reviewedBy;
-        delete record.reviewedAt;
-        delete record.reason;
-        delete record.eventId;
-      }
-    }
   }
 
   async consumeApproved(
@@ -257,6 +223,7 @@ export class ApprovalStore {
       sessionId: ctx.sessionId,
       stageId: ctx.stageId,
       packVersionId: ctx.packVersionId,
+      principalId: ctx.principalId,
       principalRole: ctx.principalRole,
       status: 'approved' as const,
       consumedAt: { $exists: false },
@@ -285,6 +252,7 @@ export class ApprovalStore {
       record.sessionId !== ctx.sessionId ||
       record.stageId !== ctx.stageId ||
       record.packVersionId !== ctx.packVersionId ||
+      record.principalId !== ctx.principalId ||
       record.principalRole !== ctx.principalRole ||
       record.status !== 'approved' ||
       record.consumedAt ||
