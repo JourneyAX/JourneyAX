@@ -405,7 +405,6 @@ export class ConnectorRuntime {
     }
     audit('success');
     const output = (response.output ?? {}) as { text?: string; data?: unknown };
-    const registry = this.registryOf(release);
     return { ok: true as const, ...noticeFor(connector), result: output.data !== undefined ? output.data : output.text ?? '', claimClasses: listed.claimClasses ?? [] };
   }
 }

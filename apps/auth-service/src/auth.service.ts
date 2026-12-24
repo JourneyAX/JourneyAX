@@ -110,7 +110,7 @@ export class AuthService {
    * The open sign-up: reachable without signing in, so it creates a plain customer (`buyer`) and nothing else. The role is not a
    * parameter and the document is built from the named fields only, so nothing the caller sends can choose a role, switch the account
    * off or on, or set a hash. The tenant must be a customer-facing project id, never one of the platform's own (see `checkSelfServiceTenant`).
-   * Staff and admin logins are made by the seed scripts (`seed-admin.ts`, `scripts/placemakers/seed-demo-staff.ts`), never through here.
+   * Staff and admin logins are made by the seed scripts and authorised staff provisioning, never through here.
    */
   async register(params: PublicRegistration): Promise<{ success: boolean; message: string; user?: Partial<User> }> {
     // The route has already checked the shape; the tenant rule is the one that must hold for every caller of this method.

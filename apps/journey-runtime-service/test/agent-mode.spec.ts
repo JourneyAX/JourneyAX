@@ -51,7 +51,7 @@ import { chooseCardSkus } from '../src/agent/auto-card';
 import { findForm, formsOf } from '../src/agent/forms';
 import { ABERCROMBIE_CATALOG_MAPPING } from './helpers/abercrombie-stack';
 import type { TurnCommand, WorkspaceState } from '@journeyax/journey-core';
-import { extractProductAttributes, FeedRowToProductConverter } from '@journeyax/ingestion';
+import { extractProductAttributes } from '@journeyax/ingestion';
 import { reindexProductAttributes } from '../../../scripts/reindex-product-attributes';
 
 // Helper fixtures for isolated tests
@@ -5112,23 +5112,6 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
         assert.equal(extracted.size, '100x50');
         assert.equal(extracted.treatment, 'H3.2');
         assert.equal(extracted.rValue, 'R2.2');
-      });
-
-      test('FeedRowToProductConverter extracts structured attributes at feed ingest time', async () => {
-        const converter = new FeedRowToProductConverter(PLACEMAKERS_ATTRIBUTE_DEFINITIONS);
-        const row = {
-          Parent_SKU: 'TIMBER-001',
-          Item_SKU: '1002835',
-          Item_Name: 'Radiata Framing Timber 100 x 50mm H3.2',
-          Item_Description: 'Outdoor framing timber treated H3.2 CCA',
-          Category: 'Timber',
-          MSRP: '15.50',
-        };
-
-        const product = await converter.convert(row);
-        assert.ok(product.attributes);
-        assert.equal(product.attributes.size, '100x50');
-        assert.equal(product.attributes.treatment, 'H3.2');
       });
 
       test('CatalogSearchHandler uses stored pre-extracted attribute fields directly', async () => {

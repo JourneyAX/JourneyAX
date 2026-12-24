@@ -1224,7 +1224,7 @@ export class CatalogSearchHandler implements NativeCapabilityHandler {
           }
         });
 
-        vectorResults.forEach(({ doc, score }, rank) => {
+        vectorResults.forEach(({ doc }, rank) => {
           const idPath = mapping.identifierPaths?.[0];
           const key = (idPath ? readPath(doc, idPath) : undefined) || doc.sku || String(doc._id);
           if (!docMap.has(key)) docMap.set(key, doc);

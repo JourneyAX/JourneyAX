@@ -4,9 +4,9 @@ import path from 'node:path';
 import { createSuite } from '@journeyax/test-support';
 import { ADMIN_GROUP, normaliseGroups } from '@journeyax/shared-types';
 import { connectorToolState, pluginGate, resolveSkillTiers, usableConnectors, type ConnectorsExtension } from '@journeyax/business-pack';
-import { DEMO_STAFF } from '../../../scripts/placemakers/demo-staff';
+import { DEMO_STAFF } from '../../../tests/fixtures/placemakers/demo-staff';
 import { buildAccessPreview } from '../src/access-preview';
-import { planDemoStaff } from '../../../scripts/placemakers/demo-staff';
+import { planDemoStaff } from '../../../tests/fixtures/placemakers/demo-staff';
 
 /**
  * Who may do what with each connector tool, written out as a plain table and checked against the real rule engine and the draft pack.

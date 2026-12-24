@@ -405,13 +405,3 @@ export function createSanitizedTestPack(options: TestPackOptions = {}): Business
   pack.checksum = computePackChecksum(pack);
   return pack;
 }
-
-export function getPlaceMakersTestPack(options: TestPackOptions = {}): BusinessPackRelease {
-  return createSanitizedTestPack({
-    tenantId: 'placemakers',
-    environmentId: options.environmentId || 'production',
-    version: options.version || '1.0.0',
-    modelPolicy: options.modelPolicy,
-    extensions: options.extensions,
-  });
-}

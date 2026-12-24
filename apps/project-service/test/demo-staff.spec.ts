@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createSuite } from '@journeyax/test-support';
 import { MemoryDb } from '@journeyax/test-support';
 import { principalFrom, normaliseGroups } from '@journeyax/shared-types';
-import { DEMO_STAFF, applyDemoStaff, planDemoStaff, removeDemoStaff } from '../../../scripts/placemakers/demo-staff';
+import { DEMO_STAFF, applyDemoStaff, planDemoStaff, removeDemoStaff } from '../../../tests/fixtures/placemakers/demo-staff';
 import { buildAccessPreview } from '../src/access-preview';
 
 const suite = createSuite('project-service: demo staff for trying who sees what');

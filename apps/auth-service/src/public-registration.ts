@@ -5,7 +5,7 @@ import { checkSelfServiceTenant } from '@journeyax/shared-types';
  *
  * There is deliberately no role here. Anyone can call the route, so it can only ever create a plain customer (`buyer`) in a real,
  * customer-facing project. Staff and admin logins are made another way, by people who already hold access to the database: the admin
- * seed (`seed-admin.ts`) and the staff scripts (`scripts/placemakers/seed-demo-staff.ts`). Nothing in the request body can reach the
+ * seed (`seed-admin.ts`) and authorised staff provisioning. Nothing in the request body can reach the
  * stored document except the four fields below.
  */
 export interface PublicRegistration {

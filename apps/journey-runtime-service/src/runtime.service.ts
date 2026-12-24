@@ -64,7 +64,6 @@ export class RuntimeService {
     return (await connectToDatabase(process.env.MONGODB_URI, process.env.MONGODB_DB_NAME || 'journeyx')).db;
   });
 
-  public setDeskPreparationStore(store: DeskPreparationStore): void { this.deskPreparation = store; }
   private caseIntake = new CaseIntakeStore(async () => {
     if (!process.env.MONGODB_URI) throw new Error('Durable case intake is not configured.');
     return (await connectToDatabase(process.env.MONGODB_URI, process.env.RUNTIME_MONGODB_DB_NAME || process.env.MONGODB_DB_NAME || 'journeyx')).db;

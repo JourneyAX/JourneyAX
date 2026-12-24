@@ -67,31 +67,6 @@ export type DocumentType =
   | 'pdf'
   | 'general';
 
-// ── Search types ───────────────────────────────────────────────────────
-export interface SearchOptions {
-  query: string;
-  brand?: string;
-  type?: DocumentType;
-  category?: string;
-  collection?: string;
-  limit?: number;
-}
-
-export interface SearchResult {
-  document: KnowledgeDocument;
-  score: number;
-}
-
-// ── Crawl types ────────────────────────────────────────────────────────
-// (Firecrawl removed — scraping is Playwright, in scripts/ingest-project.ts.)
-export interface CrawledPage {
-  url: string;
-  title: string;
-  markdown: string;
-  html?: string;            // raw HTML — needed to recover lazy-loaded product images
-  metadata?: Record<string, unknown>;
-}
-
 // ── Chunk types ────────────────────────────────────────────────────────
 export interface Chunk {
   text: string;
@@ -100,17 +75,4 @@ export interface Chunk {
   title: string;
   fullContent: string;
   metadata: DocumentMetadata;
-}
-
-// ── Ingestion status ───────────────────────────────────────────────────
-export interface IngestionStatus {
-  brand: string;
-  status: 'idle' | 'crawling' | 'processing' | 'embedding' | 'complete' | 'error';
-  totalPages: number;
-  processedPages: number;
-  totalChunks: number;
-  embeddedChunks: number;
-  error?: string;
-  startedAt?: Date;
-  completedAt?: Date;
 }

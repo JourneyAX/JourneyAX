@@ -316,7 +316,7 @@ export function casesMarkdown(library: PersonaLibrary, cases: TestCase[], logins
   const lines: string[] = [
     '# PlaceMakers test set: who to sign in as, what to type, what should happen',
     '',
-    `${cases.length} cases. Sign in as the login named in each case (the demo logins and passwords are in \`scripts/placemakers/demo-staff.ts\`), type the question, and read the answer against the lists below.`,
+    `${cases.length} cases. Sign in as the login named in each case (use the existing authorised DEV account), type the question, and read the answer against the lists below.`,
     'The "doors" (what is allowed, asked first or blocked for that person) are checked by `apps/project-service/test/personas-cases.spec.ts` with no model call. What the assistant says is for reading by eye: **no case has been run against a model yet.**',
     '',
   ];

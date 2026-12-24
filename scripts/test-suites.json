@@ -300,7 +300,7 @@
     },
     "control-plane-access-boundaries": {
       "cwd": ".",
-      "command": "node --import tsx --test test/control-plane-access.spec.ts apps/project-service/test/project-list-isolation.spec.ts"
+      "command": "node --import tsx --test tests/control-plane-access.spec.ts tests/placemakers-persona-access.spec.ts tests/space-planner.spec.ts apps/project-service/test/project-list-isolation.spec.ts"
     },
     "tsc:organization-service": {
       "cwd": "apps/organization-service",

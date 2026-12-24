@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createSuite } from '@journeyax/test-support';
 import { normaliseGroupId } from '@journeyax/shared-types';
-import { DEMO_STAFF, DEMO_TEAMS } from '../../../scripts/placemakers/demo-staff';
+import { DEMO_STAFF, DEMO_TEAMS } from '../../../tests/fixtures/placemakers/demo-staff';
 import { attachScenarioHelp, buildLibrary, checkLibrary, coverageCsv, readinessOf, stableJson, stateOf, type Mapping, type PersonaLibrary, type SheetNames, type Sheets } from '../../../scripts/placemakers/personas';
 
 /**

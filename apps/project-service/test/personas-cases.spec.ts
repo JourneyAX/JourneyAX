@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createSuite } from '@journeyax/test-support';
 import { ADMIN_GROUP, normaliseGroups } from '@journeyax/shared-types';
 import { connectorToolState, resolveSkillTiers, usableConnectors, type ConnectorsExtension } from '@journeyax/business-pack';
-import { DEMO_STAFF, planDemoStaff } from '../../../scripts/placemakers/demo-staff';
+import { DEMO_STAFF, planDemoStaff } from '../../../tests/fixtures/placemakers/demo-staff';
 import { casesMarkdown, type PersonaLibrary, type TestCase } from '../../../scripts/placemakers/personas';
 import { buildAccessPreview } from '../src/access-preview';
 

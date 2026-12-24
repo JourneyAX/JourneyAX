@@ -1,6 +1,6 @@
 # JourneyAX V7 cleanup
 
-23 December 2026. Branch `JourneyAX-Dev-V7` starts at V6 commit `c392280`.
+23 December 2026, updated after the second dependency audit. Branch `JourneyAX-Dev-V7` starts at V6 commit `c392280`.
 
 ## Removed
 
@@ -40,3 +40,59 @@ The source import review identified the privileged admin bootstrap, ingestion mo
 - Source-card regression checks prevent invented product identifiers, unsupported stock and compatibility badges, and recalculated quote money.
 
 V7 retains the V6 native integration evidence. No new vendor data, accounting postings or production release activation were performed for this cleanup. Remaining SAP and Salesforce dependencies are documented in [the V6 integration checkpoint](sap-v6-integration-checkpoint.md). The [current enterprise map](journeyax-enterprise-map-v7.html) carries all G1–G17 statuses forward.
+
+## Second dependency audit
+
+The follow-up reviewed source imports, route and service entry points, package manifests, dynamic registrations, operator commands, and 4,318 named function, method and class declarations across the 11 applications and 15 packages. TypeScript unused-symbol checks and import tracing identified candidates for removal. The review retains framework entry points, connector operations selectable by published configuration, and supported operator and interchange APIs.
+
+- Removed another 19 obsolete ingestion utilities, the unused knowledge classifier and Markdown loader, old catalogue lookups, duplicate demo-recording and benchmark clients, and direct historical account seeding scripts.
+- Removed the unused duplicate room catalogue, accessory lists, image URLs and fixed prices. The 3D planner resolves room components and classifications from the active configuration and product information from the catalogue. Removed the synthetic custom benchtop quote line, unconnected installation selector and client-calculated tax total. The quote engine confirms prices and totals. Missing product prices display as price on request.
+- Removed unused Studio card-editor controls and uncalled project/runtime methods. Retired the parallel ingestion converter and populator hierarchy, retaining the attribute extraction used by catalogue reindexing and evaluations.
+- Consolidated the root `test` directory into `tests`, retaining the active tenant/persona checks and source fixtures. Replaced obsolete layout checks with executed tests of the actual configured planner, and removed the generated duplicate OKF draft. The original draft and earlier evidence are recoverable from V6.
+- Removed shared demo provisioning passwords from current source. Existing DEV accounts and the ignored private connection files were preserved. The repository history predating this change is retained.
+
+### Remaining packages (15)
+
+| Package | Reason to keep |
+|---|---|
+| `activepieces-piece-journeyax` | External workflow triggers, signed callbacks and approval actions. The runtime can invoke configured Activepieces flows. |
+| `business-pack` | Tenant release schemas, immutable publication, activation, permissions and configuration. |
+| `cache` | Catalogue and Studio caching and invalidation. |
+| `canary` | Automated public-path acceptance checker and operator CLI. |
+| `capability-sdk` | Typed capability dispatch, connector calls and execution boundaries. |
+| `connectors-real` | Native SAP, Salesforce, commercetools, Zendesk and other configured source adapters. |
+| `database` | Shared MongoDB repositories, release pointers and durable execution storage. |
+| `ingestion` | Configured attribute extraction for reindexing and evaluation. The duplicate feed converter was removed. |
+| `jax-iq` | Ontology, source identity resolution and shared source query execution. |
+| `journey-core` | Shared turn, state, event and public response contracts. |
+| `knowledge` | OKF business knowledge ingestion, verification, retrieval, and interchange. |
+| `pack-eval` | Studio publication evaluations. Its result gates release publication. |
+| `shared-types` | Shared commerce, authentication, configuration and request contracts. |
+| `test-support` | Test isolation and safety helpers. |
+| `ui-cards` | Shared merchant-configured UI card schemas and templates. |
+
+The sample connector, design system, standalone integration adapter and former pack tooling workspaces have already been retired. Directory-based source snapshots and fixtures in `tests` are for regression or explicit offline authoring. Active merchant knowledge and configuration come from the database.
+
+### Remaining root folders
+
+| Folder | Use |
+|---|---|
+| `apps` | 11 active applications and services: Go, Studio, gateway, authentication, project, product, organization, analytics, journey runtime, commerce and JAX IQ service. |
+| `packages` | The 15 shared packages above. |
+| `scripts/dev` | Root `npm run dev` startup, service supervision and startup checks. |
+| `scripts/eval`, `scripts/canary` | Regression scoring and public-path acceptance. |
+| `scripts/integrations` | Offline candidate mapping of IQ identities and ticket references before authorised publication. |
+| `scripts/inventory`, `scripts/migration`, `scripts/okf`, `scripts/placemakers` | Explicit catalogue ingestion, knowledge authoring, inventory and tenant migration operators. |
+| `scripts` | Test runner, guard, index/reindex operators, deployment commands and the remaining evaluation helpers. |
+| `tests` and application/package tests | Automated regression, API and isolation coverage. |
+| `config`, `deploy`, `.github` | Deployment, tenant/service configuration and CI. |
+| `docs`, `skills` | Architecture, operational guidance, source integration contracts and retained acceptance evidence. |
+
+The V7 checkout contains no root `artifacts`, `scratch`, `data`, `demo-data`, `packs`, `marketing`, or singular `test` directory. Local dependency folders, compiled build output and test logs are ignored by Git.
+
+### Latest verification
+
+- Fresh production build from cleared generated output: **26/26 targets passed** (zero cached targets).
+- Complete isolated regression suite: **68/68 suites passed**, run `2026-12-24T01-44-48-105Z`. This includes the public path, tenant isolation, real connector contracts, quote and payment authority, IQ, runtime, Studio, Go and the hardcoding guard.
+- Persona generation check passed with existing authored source data. V6 remained clean at `c392280`.
+- No live connector mutations, production database writes, financial postings or deployments were performed in this cleanup. The prior scoped live source evidence and remaining connector acceptance are recorded in the enterprise map. The static dependency audit cannot prove all dynamically selected functions are unused.

@@ -1,0 +1,109 @@
+[
+  {
+    "email": "csr@placemakers.demo",
+    "fullName": "Demo Customer Service",
+    "role": "cs",
+    "persona": "B02",
+    "memberRole": "viewer",
+    "teams": [
+      "Customer Service"
+    ]
+  },
+  {
+    "email": "sales@placemakers.demo",
+    "fullName": "Demo Sales Rep",
+    "role": "rep",
+    "persona": "B01",
+    "memberRole": "viewer",
+    "teams": [
+      "Sales"
+    ]
+  },
+  {
+    "email": "sales.manager@placemakers.demo",
+    "fullName": "Demo Sales Manager",
+    "role": "rep",
+    "memberRole": "viewer",
+    "teams": [
+      "Sales Managers"
+    ]
+  },
+  {
+    "email": "branch@placemakers.demo",
+    "fullName": "Demo Branch Counter",
+    "role": "rep",
+    "persona": "B04",
+    "memberRole": "viewer",
+    "teams": [
+      "Branch"
+    ]
+  },
+  {
+    "email": "finance@placemakers.demo",
+    "fullName": "Demo Credit Controller",
+    "role": "rep",
+    "persona": "B14",
+    "memberRole": "viewer",
+    "teams": [
+      "Finance"
+    ]
+  },
+  {
+    "email": "marketing@placemakers.demo",
+    "fullName": "Demo Marketing Manager",
+    "role": "rep",
+    "persona": "B18",
+    "memberRole": "viewer",
+    "teams": [
+      "Marketing"
+    ]
+  },
+  {
+    "email": "insights@placemakers.demo",
+    "fullName": "Demo Insights Analyst",
+    "role": "rep",
+    "persona": "B19",
+    "memberRole": "viewer",
+    "teams": [
+      "Insights"
+    ]
+  },
+  {
+    "email": "exec@placemakers.demo",
+    "fullName": "Demo Executive",
+    "role": "rep",
+    "persona": "B24",
+    "memberRole": "viewer",
+    "teams": [
+      "Leadership"
+    ]
+  },
+  {
+    "email": "shopper@placemakers.demo",
+    "fullName": "Demo Shopper",
+    "role": "buyer",
+    "persona": "C02",
+    "teams": []
+  },
+  {
+    "email": "trade.admin@placemakers.demo",
+    "fullName": "Demo Trade Account Admin",
+    "role": "buyer",
+    "persona": "C04",
+    "teams": []
+  },
+  {
+    "email": "trade.buyer@placemakers.demo",
+    "fullName": "Demo Delegated Buyer",
+    "role": "buyer",
+    "persona": "C08",
+    "teams": []
+  },
+  {
+    "email": "trade.foreman@placemakers.demo",
+    "fullName": "Demo Site Foreman",
+    "role": "buyer",
+    "persona": "C07",
+    "teams": []
+  }
+]

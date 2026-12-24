@@ -3,12 +3,12 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { useJourney } from '@/context/JourneyContext';
 import { useStorefrontConfig } from '@/context/StorefrontConfigContext';
-import ThreeRoomViewer, { RoomPlacedItem } from './ThreeRoomViewer';
+import ThreeRoomViewer from './ThreeRoomViewer';
+import { formatMoney } from '../canvas/money';
 import {
-  type RoomType,
+  type RoomPlacedItem,
   type CabinetItem,
   type AccessoryItem,
-  ROOM_TYPES,
   validateRoomLayout,
   validateAccessorySafety,
 } from './space-planner-domain';
@@ -16,15 +16,6 @@ import {
   SpacePlannerExtension,
   calculateMaterialQuantityFromPack,
 } from '@journeyax/business-pack';
-
-export {
-  ROOM_TYPES,
-  type RoomType,
-  type CabinetItem,
-  type AccessoryItem,
-  validateRoomLayout,
-  validateAccessorySafety,
-};
 
 const CABINET_CATEGORY_THEME: Record<string, { icon: string; label: string; bg: string }> = {
   base: { icon: '🗄️', label: 'Base / Vanity Unit', bg: 'linear-gradient(135deg, #0B2A56, #071A38)' },
@@ -86,7 +77,6 @@ interface SpacePlannerPanelProps {
   initialRoomType?: string;
   initialWallWidthMm?: number;
   initialAreaM2?: number;
-  initialInstallType?: 'diy' | 'trade';
   initialFinishId?: string;
 }
 
@@ -94,7 +84,6 @@ export default function SpacePlannerPanel({
   initialRoomType,
   initialWallWidthMm,
   initialAreaM2,
-  initialInstallType,
   initialFinishId,
 }: SpacePlannerPanelProps) {
   const { dispatch } = useJourney();
@@ -114,36 +103,23 @@ export default function SpacePlannerPanel({
 
   // Active labels and presets from pack
   const labels = packPlanner?.plannerLabels || {};
-  const finishes = packPlanner?.defaults?.finishes || [
-    { id: 'white-gloss', name: 'White Gloss', hex: '#FFFFFF', desc: 'Modern high gloss reflective finish' },
-  ];
-  const benchtops = packPlanner?.defaults?.benchtops || [
-    { id: 'kordura-white', name: 'Solid Surface (20mm)', priceNzd: 420 },
-  ];
-  const handles = packPlanner?.defaults?.handles || [
-    { id: 'black-pull', name: 'Matte Black Bar Pulls' },
-  ];
+  const finishes = packPlanner?.defaults?.finishes || [];
+  const handles = packPlanner?.defaults?.handles || [];
 
   const primaryColor = cfg.theme?.primaryColor || '#002855';
   const accentColor = cfg.theme?.accentColor || '#E31E24';
 
-  const defaultRoomFromPack = packPlanner?.defaults?.defaultRoomType || packPlanner?.roomTypes?.[0]?.id || 'bathroom';
+  const defaultRoomFromPack = packPlanner?.roomTypes?.find((room) => room.id === packPlanner.defaults?.defaultRoomType)?.id || packPlanner?.roomTypes?.[0]?.id || '';
   const validRoomType: string =
     initialRoomType && packPlanner?.roomTypes?.some((r) => r.id === initialRoomType)
       ? initialRoomType
       : defaultRoomFromPack;
 
-  const validInstallType: 'diy' | 'trade' =
-    initialInstallType === 'trade' || initialInstallType === 'diy'
-      ? initialInstallType
-      : (packPlanner?.defaults?.defaultInstallType as 'diy' | 'trade') || 'diy';
-
   const validFinish =
-    finishes.find((f) => f.id === initialFinishId) || finishes[0];
+    finishes.find((f) => f.id === initialFinishId) || finishes.find((f) => f.id === packPlanner?.defaults?.defaultFinish) || finishes[0];
 
   // Wizard Discovery State
   const [showSurvey, setShowSurvey] = useState<boolean>(true);
-  const [surveyInstallType, setSurveyInstallType] = useState<'diy' | 'trade'>(validInstallType);
 
   // Space Settings
   const [roomType, setRoomType] = useState<string>(validRoomType);
@@ -155,7 +131,6 @@ export default function SpacePlannerPanel({
 
   // Finishes
   const [selectedFinish, setSelectedFinish] = useState(validFinish);
-  const [selectedBenchtop, setSelectedBenchtop] = useState(benchtops[0]);
   const [selectedHandle, setSelectedHandle] = useState(handles[0]);
 
   // Server quote states
@@ -164,7 +139,7 @@ export default function SpacePlannerPanel({
 
   // ── 2. DYNAMIC CATALOGUE RESOLUTION VIA RUNTIME CONNECTOR ───────────
   const [catalogMap, setCatalogMap] = useState<
-    Record<string, { sku: string; name: string; priceNzd: number; imageUrl?: string; inStock: boolean }>
+    Record<string, { sku: string; name: string; price: number | null; currency?: string; imageUrl?: string }>
   >({});
 
   const packSkus = useMemo(() => {
@@ -189,11 +164,11 @@ export default function SpacePlannerPanel({
   useEffect(() => {
     let active = true;
     async function fetchCatalog() {
-      if (packSkus.length === 0) {
+      if (!cfg.projectId || packSkus.length === 0) {
         return;
       }
       try {
-        const tenantId = (cfg.projectId || 'placemakers').toLowerCase();
+        const tenantId = cfg.projectId.toLowerCase();
         const res = await fetch('/api/products/batch', {
           method: 'POST',
           headers: {
@@ -206,15 +181,15 @@ export default function SpacePlannerPanel({
           const data = await res.json();
           const map: Record<
             string,
-            { sku: string; name: string; priceNzd: number; imageUrl?: string; inStock: boolean }
+            { sku: string; name: string; price: number | null; currency?: string; imageUrl?: string }
           > = {};
           for (const item of data.items || []) {
             map[item.sku] = {
               sku: item.sku,
               name: item.name || item.sku,
-              priceNzd: typeof item.price === 'number' ? item.price : 0,
+              price: typeof item.price === 'number' && Number.isFinite(item.price) ? item.price : null,
+              currency: item.currency,
               imageUrl: item.imageUrl,
-              inStock: item.inStock !== false,
             };
           }
           if (active) {
@@ -223,7 +198,6 @@ export default function SpacePlannerPanel({
         }
       } catch (err) {
         console.warn('[SpacePlannerPanel] Catalogue resolution error:', err);
-      } finally {
       }
     }
     fetchCatalog();
@@ -236,7 +210,7 @@ export default function SpacePlannerPanel({
   const getPackDefaultItems = useCallback(
     (rType: string): RoomPlacedItem[] => {
       if (!packPlanner) return [];
-      const rDef = packPlanner.roomTypes.find((r) => r.id === rType) || packPlanner.roomTypes[0];
+      const rDef = packPlanner.roomTypes.find((r) => r.id === rType);
       if (!rDef || !rDef.defaultComponents || rDef.defaultComponents.length === 0) {
         return [];
       }
@@ -247,7 +221,7 @@ export default function SpacePlannerPanel({
         const catItem = catalogMap[dc.sku];
         let qty = dc.quantity || 1;
         // Formula calculation: e.g. dynamic wet-wall area calculation
-        if (ref?.category === 'lining' && rType === 'bathroom') {
+        if (ref?.category === 'lining') {
           const rH = rDef.defaultDimensions?.heightMm || 2400;
           const rW = rDef.defaultDimensions?.widthMm || 1800;
           const area = typeof initialAreaM2 === 'number' && initialAreaM2 > 0
@@ -264,7 +238,8 @@ export default function SpacePlannerPanel({
             widthMm: ref?.dimensionsMm?.width || 600,
             heightMm: ref?.dimensionsMm?.height || 900,
             depthMm: ref?.dimensionsMm?.depth || 600,
-            priceNzd: catItem?.priceNzd ?? 0,
+            price: catItem?.price ?? null,
+            currency: catItem?.currency,
             sku: dc.sku,
             imageUrl: catItem?.imageUrl,
           },
@@ -272,7 +247,7 @@ export default function SpacePlannerPanel({
         };
       });
     },
-    [packPlanner, catalogMap]
+    [packPlanner, catalogMap, initialAreaM2]
   );
 
   // Placed modular layout
@@ -293,7 +268,8 @@ export default function SpacePlannerPanel({
             item: {
               ...p.item,
               name: live.name || p.item.name,
-              priceNzd: live.priceNzd ?? p.item.priceNzd,
+              price: live.price,
+              currency: live.currency,
               imageUrl: live.imageUrl || p.item.imageUrl,
             },
           };
@@ -331,18 +307,17 @@ export default function SpacePlannerPanel({
           widthMm: ref.dimensionsMm.width,
           heightMm: ref.dimensionsMm.height,
           depthMm: ref.dimensionsMm.depth,
-          priceNzd: catItem?.priceNzd ?? 0,
+          price: catItem?.price ?? null,
+          currency: catItem?.currency,
           sku: ref.sku,
-          description: catItem?.name || ref.componentId || '',
           imageUrl: catItem?.imageUrl || '',
-          roomTypes: ref.compatibleRoomTypes as any,
         };
       });
   }, [packPlanner, roomType, catalogMap]);
 
   // Layout isolation validation
   const layoutErrors = useMemo(
-    () => validateRoomLayout(placedItems, roomType as any, packPlanner),
+    () => validateRoomLayout(placedItems, roomType, packPlanner),
     [placedItems, roomType, packPlanner]
   );
 
@@ -359,10 +334,6 @@ export default function SpacePlannerPanel({
   const widthRemainingMm = wallWidthMm - totalBaseWidthMm;
   const isWidthExceeded = widthRemainingMm < 0;
 
-  const hasPlumbingItem = placedItems.some(
-    (p) => p.item.category === 'tub' || (roomType === 'bathroom' && p.item.category === 'base')
-  );
-
   // Suggested accessories dynamically filtered by pack classifications
   const suggestedAccessories = useMemo(() => {
     if (!packPlanner) return [];
@@ -377,18 +348,19 @@ export default function SpacePlannerPanel({
       for (const sku of c.skuPatternsOrIds) {
         if (!sku || sku.includes('*')) continue;
         const cat = catalogMap[sku];
+        if (!cat) continue;
         const acc: AccessoryItem = {
           id: `acc-${sku}`,
-          name: cat?.name || `Sanitary / System Consumable (${sku})`,
+          name: cat.name,
           sku,
-          priceNzd: cat?.priceNzd ?? 0,
+          price: cat?.price ?? null,
+          currency: cat?.currency,
           reason: c.classificationId.replace(/_/g, ' '),
           category: 'all',
-          systemType: c.systemType as any,
-          compatibleRooms: c.compatibleRoomTypes as any,
+          systemType: c.systemType,
         };
 
-        const safety = validateAccessorySafety(acc, roomType as any, packPlanner);
+        const safety = validateAccessorySafety(acc, roomType, packPlanner);
         if (safety.safe) {
           list.push(acc);
         }
@@ -413,31 +385,6 @@ export default function SpacePlannerPanel({
       return next;
     });
   };
-
-  const accessoriesTotalNzd = useMemo(
-    () =>
-      suggestedAccessories
-        .filter((a) => selectedAccessoryIds.has(a.id))
-        .reduce((sum, a) => sum + (catalogMap[a.sku]?.priceNzd ?? a.priceNzd), 0),
-    [suggestedAccessories, selectedAccessoryIds, catalogMap]
-  );
-
-  // Subtotal incorporates actual quantities & dynamic prices
-  const subtotalNzd = useMemo(() => {
-    const cabinetTotal = placedItems.reduce((sum, p) => {
-      const unitPrice = catalogMap[p.item.sku]?.priceNzd ?? p.item.priceNzd;
-      return sum + unitPrice * (p.quantity && p.quantity > 0 ? p.quantity : 1);
-    }, 0);
-    const benchtopTotal =
-      roomType !== 'bathroom' &&
-      baseItems.some((p) => p.item.id !== 'laundry-kit-600' && p.item.category === 'base')
-        ? selectedBenchtop.priceNzd || 0
-        : 0;
-    return cabinetTotal + benchtopTotal + accessoriesTotalNzd;
-  }, [placedItems, selectedBenchtop, baseItems, accessoriesTotalNzd, roomType, catalogMap]);
-
-  const gstNzd = subtotalNzd * 0.15;
-  const totalNzd = subtotalNzd + gstNzd;
 
   const effectiveAreaM2 = useMemo(() => {
     if (typeof initialAreaM2 === 'number' && initialAreaM2 > 0) return initialAreaM2;
@@ -490,6 +437,10 @@ export default function SpacePlannerPanel({
 
   // Export to Server-Authoritative Quote Engine
   const handleExportQuote = async () => {
+    if (!cfg.projectId) {
+      setQuoteError('Storefront configuration is unavailable.');
+      return;
+    }
     if (layoutErrors.length > 0) {
       setQuoteError(layoutErrors[0]);
       return;
@@ -507,20 +458,10 @@ export default function SpacePlannerPanel({
         quoteItems.push({
           sku: p.item.sku,
           quantity: p.quantity && p.quantity > 0 ? p.quantity : 1,
-          reason: `${p.item.name} (${selectedFinish.name})`,
+          reason: selectedFinish ? `${p.item.name} (${selectedFinish.name})` : p.item.name,
           required: true,
         });
       });
-
-    // Custom benchtop if modular base is used in non-bathroom room
-    if (selectedBenchtop && baseItems.length > 1 && roomType !== 'bathroom') {
-      quoteItems.push({
-        sku: 'BENCH-CUST',
-        quantity: 1,
-        reason: `${selectedBenchtop.name} - Cut to ${totalBaseWidthMm}mm`,
-        required: true,
-      });
-    }
 
     // Selected accessories
     suggestedAccessories
@@ -534,7 +475,7 @@ export default function SpacePlannerPanel({
         });
       });
 
-    const tenantId = (cfg.projectId || 'placemakers').toLowerCase();
+    const tenantId = cfg.projectId.toLowerCase();
 
     try {
       const res = await fetch(`/api/kit/quote?project=${encodeURIComponent(tenantId)}`, {
@@ -735,7 +676,7 @@ export default function SpacePlannerPanel({
             <div>
               <span style={{ color: '#78350f', fontWeight: 700 }}>1. Standard Wall Run:</span>
               <div style={{ display: 'flex', gap: '4px', marginTop: '4px' }}>
-                {[1800, 2400, 3000].map((w) => (
+                {Array.from(new Set(packPlanner.roomTypes.map((room) => room.defaultDimensions.widthMm))).map((w) => (
                   <button
                     key={w}
                     type="button"
@@ -757,43 +698,7 @@ export default function SpacePlannerPanel({
             </div>
 
             <div>
-              <span style={{ color: '#78350f', fontWeight: 700 }}>2. Installation Route:</span>
-              <div style={{ display: 'flex', gap: '4px', marginTop: '4px' }}>
-                <button
-                  type="button"
-                  onClick={() => setSurveyInstallType('diy')}
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: '4px',
-                    border: surveyInstallType === 'diy' ? '1px solid #b45309' : '1px solid #fde68a',
-                    background: surveyInstallType === 'diy' ? '#b45309' : '#fff',
-                    color: surveyInstallType === 'diy' ? '#fff' : '#78350f',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  DIY + Tool Checklist
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSurveyInstallType('trade')}
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: '4px',
-                    border: surveyInstallType === 'trade' ? '1px solid #b45309' : '1px solid #fde68a',
-                    background: surveyInstallType === 'trade' ? '#b45309' : '#fff',
-                    color: surveyInstallType === 'trade' ? '#fff' : '#78350f',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Certified Trade
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <span style={{ color: '#78350f', fontWeight: 700 }}>3. Finish &amp; Materials:</span>
+              <span style={{ color: '#78350f', fontWeight: 700 }}>Finish &amp; Materials:</span>
               <div style={{ display: 'flex', gap: '4px', marginTop: '4px', flexWrap: 'wrap' }}>
                 {finishes.map((f) => (
                   <button
@@ -807,9 +712,9 @@ export default function SpacePlannerPanel({
                       gap: '4px',
                       padding: '2px 8px',
                       borderRadius: '4px',
-                      border: selectedFinish.id === f.id ? '1px solid #b45309' : '1px solid #fde68a',
-                      background: selectedFinish.id === f.id ? '#b45309' : '#fff',
-                      color: selectedFinish.id === f.id ? '#fff' : '#78350f',
+                      border: selectedFinish?.id === f.id ? '1px solid #b45309' : '1px solid #fde68a',
+                      background: selectedFinish?.id === f.id ? '#b45309' : '#fff',
+                      color: selectedFinish?.id === f.id ? '#fff' : '#78350f',
                       fontWeight: 700,
                       cursor: 'pointer',
                     }}
@@ -891,10 +796,9 @@ export default function SpacePlannerPanel({
             <ThreeRoomViewer
               wallWidthMm={wallWidthMm}
               placedItems={placedItems}
-              finishHex={selectedFinish.hex}
-              finishName={selectedFinish.name}
-              benchtopPrice={selectedBenchtop.priceNzd || 0}
-              handleStyle={selectedHandle.name}
+              finishHex={selectedFinish?.hex || '#ffffff'}
+              finishName={selectedFinish?.name || ''}
+              handleStyle={selectedHandle?.name || ''}
               onRemoveItem={removeItem}
             />
           ) : (
@@ -980,7 +884,8 @@ export default function SpacePlannerPanel({
             {placedItems.map((p) => {
               const qty = p.quantity && p.quantity > 0 ? p.quantity : 1;
               const isLining = p.item.category === 'lining';
-              const unitPrice = catalogMap[p.item.sku]?.priceNzd ?? p.item.priceNzd;
+              const unitPrice = catalogMap[p.item.sku]?.price ?? p.item.price;
+              const coverage = packPlanner.calculationFormulas?.find((f) => f.targetCategory === p.item.category)?.unitCoverageM2;
               return (
                 <div
                   key={p.uid}
@@ -1005,7 +910,7 @@ export default function SpacePlannerPanel({
                       </div>
                       <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
                         SKU: {p.item.sku} · {p.item.widthMm}mm Width
-                        {isLining && ` · ${qty} panel(s) covers ~${(qty * 2.88).toFixed(2)} m²`}
+                        {isLining && coverage && ` · ${qty} panel(s) covers ~${(qty * coverage).toFixed(2)} m²`}
                       </div>
                     </div>
                   </div>
@@ -1033,7 +938,7 @@ export default function SpacePlannerPanel({
                     </div>
 
                     <span style={{ fontSize: '0.85rem', fontWeight: 800, color: primaryColor, minWidth: '75px', textAlign: 'right' }}>
-                      {unitPrice > 0 ? `$${(unitPrice * qty).toFixed(2)}` : 'Included'}
+                      {formatMoney(unitPrice == null ? null : unitPrice * qty, undefined, p.item.currency)}
                     </span>
 
                     <button
@@ -1058,7 +963,7 @@ export default function SpacePlannerPanel({
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '0.875rem' }}>
             {activeCatalog.map((item) => {
-              const livePrice = catalogMap[item.sku]?.priceNzd ?? item.priceNzd;
+              const livePrice = catalogMap[item.sku]?.price ?? item.price;
               return (
                 <div
                   key={item.id}
@@ -1087,7 +992,7 @@ export default function SpacePlannerPanel({
 
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
                     <span style={{ fontSize: '0.85rem', fontWeight: 800, color: primaryColor }}>
-                      {livePrice > 0 ? `$${livePrice.toFixed(2)}` : 'Included'}
+                      {formatMoney(livePrice, undefined, item.currency)}
                     </span>
                     <button
                       type="button"
@@ -1130,8 +1035,8 @@ export default function SpacePlannerPanel({
                     gap: '0.625rem',
                     padding: '0.5rem',
                     borderRadius: '0.375rem',
-                    border: selectedFinish.id === f.id ? `2px solid ${primaryColor}` : '1px solid #e2e8f0',
-                    background: selectedFinish.id === f.id ? '#f0f9ff' : '#ffffff',
+                    border: selectedFinish?.id === f.id ? `2px solid ${primaryColor}` : '1px solid #e2e8f0',
+                    background: selectedFinish?.id === f.id ? '#f0f9ff' : '#ffffff',
                     cursor: 'pointer',
                   }}
                 >
@@ -1144,35 +1049,6 @@ export default function SpacePlannerPanel({
               ))}
             </div>
           </div>
-
-          {/* Benchtop Surface (for modular base layouts) */}
-          {roomType !== 'bathroom' && (
-            <div style={{ background: '#ffffff', padding: '1rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '0.625rem' }}>
-                Benchtop Surface Material
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {benchtops.map((b) => (
-                  <div
-                    key={b.id}
-                    onClick={() => setSelectedBenchtop(b)}
-                    style={{
-                      padding: '0.5rem',
-                      borderRadius: '0.375rem',
-                      border: selectedBenchtop.id === b.id ? `2px solid ${primaryColor}` : '1px solid #e2e8f0',
-                      background: selectedBenchtop.id === b.id ? '#f0f9ff' : '#ffffff',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f172a' }}>{b.name}</div>
-                    <div style={{ fontSize: '0.75rem', color: primaryColor, fontWeight: 800, marginTop: '0.125rem' }}>
-                      +${b.priceNzd} NZD
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Handles & Hardware */}
           <div style={{ background: '#ffffff', padding: '1rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0' }}>
@@ -1187,8 +1063,8 @@ export default function SpacePlannerPanel({
                   style={{
                     padding: '0.5rem',
                     borderRadius: '0.375rem',
-                    border: selectedHandle.id === h.id ? `2px solid ${primaryColor}` : '1px solid #e2e8f0',
-                    background: selectedHandle.id === h.id ? '#f0f9ff' : '#ffffff',
+                    border: selectedHandle?.id === h.id ? `2px solid ${primaryColor}` : '1px solid #e2e8f0',
+                    background: selectedHandle?.id === h.id ? '#f0f9ff' : '#ffffff',
                     cursor: 'pointer',
                   }}
                 >
@@ -1207,14 +1083,14 @@ export default function SpacePlannerPanel({
                 System-Compatible Consumables &amp; Accessories ({roomType.toUpperCase()})
               </div>
               <span style={{ fontSize: '0.7rem', color: '#059669', fontWeight: 700 }}>
-                ✓ Code Verified Wet Area System
+                {labels.accessoryBadge || 'Configured accessories'}
               </span>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {suggestedAccessories.map((a) => {
                 const checked = selectedAccessoryIds.has(a.id);
-                const price = catalogMap[a.sku]?.priceNzd ?? a.priceNzd;
+                const price = catalogMap[a.sku]?.price ?? a.price;
                 return (
                   <label
                     key={a.id}
@@ -1239,7 +1115,7 @@ export default function SpacePlannerPanel({
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
                         <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f172a' }}>{a.name}</span>
                         <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#00728A', whiteSpace: 'nowrap' }}>
-                          ${price.toFixed(2)}
+                          {formatMoney(price, undefined, a.currency)}
                         </span>
                       </div>
                       <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.1rem' }}>
@@ -1254,13 +1130,11 @@ export default function SpacePlannerPanel({
         )}
 
         {/* Plumbing Escalation Notice */}
-        {hasPlumbingItem && (
+        {labels.safetyWarning && (
           <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '0.75rem', padding: '0.875rem 1rem', marginTop: '1rem', display: 'flex', gap: '0.6rem', alignItems: 'flex-start' }}>
             <span style={{ fontSize: '1.1rem', lineHeight: 1 }}>⚠️</span>
             <div style={{ fontSize: '0.78rem', color: '#78350f', lineHeight: 1.5 }}>
-              <strong>Licensed plumber required under NZ law.</strong>{' '}
-              {labels.safetyWarning ||
-                'This layout includes water supply and waste connections (vanity/basin/tub) — this work must be performed by an NZ licensed plumber under NZBC G13/AS1.'}
+              {labels.safetyWarning}
             </div>
           </div>
         )}
@@ -1269,12 +1143,8 @@ export default function SpacePlannerPanel({
       {/* Footer Quote Total Bar */}
       <div style={{ background: '#ffffff', padding: '1rem 1.25rem', borderTop: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
-          <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
-            {labels.subtotalLabel || 'Estimated Subtotal (Includes 15% NZ GST)'}
-          </div>
-          <div style={{ fontSize: '1.25rem', fontWeight: 800, color: primaryColor }}>${totalNzd.toFixed(2)} NZD</div>
-          <div style={{ fontSize: '0.7rem', color: '#059669', fontWeight: 600 }}>
-            Server-Authoritative Quote Engine (P0-04)
+          <div style={{ fontSize: '0.85rem', fontWeight: 700, color: primaryColor }}>
+            {labels.quoteNotice || 'Prices and totals are confirmed when you build the quote.'}
           </div>
         </div>
 

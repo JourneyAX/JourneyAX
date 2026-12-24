@@ -597,16 +597,13 @@ export class ProjectService {
     // Storefront opening-screen copy (starters + input placeholder) — set per
     // tenant so the example is vertical-true, not a hardcoded generic one.
     if ((dto as any).intro) $set.intro = (dto as any).intro;
-    // Sample-customer demo fixtures: replaced wholesale (profiles/orders/offers/
-    // inventory are one coherent, fictional dataset — never merged piecemeal).
     // Product-matching config lists (hand-offs, purchase limits, storage guide):
     // replaced wholesale, like intro.
     for (const k of ['handoffs', 'purchaseLimits', 'storageGuide', 'scenarios']) {
       if ((dto as any)[k] !== undefined) $set[k] = (dto as any)[k];
     }
     // Card CMS (v3): tokens + per-card settings, and fulfilment, are coherent
-    // units — replaced wholesale like `business`. cardTemplates arrives already
-    // validated + stamped by the controller (see validateCardTemplates).
+    // units — replaced wholesale like `business`.
     if (dto.uiTheme && typeof dto.uiTheme === 'object') $set.uiTheme = dto.uiTheme;
     if (dto.fulfilment && typeof dto.fulfilment === 'object') $set.fulfilment = dto.fulfilment;
     if (dto.cardTemplates && typeof dto.cardTemplates === 'object') $set.cardTemplates = dto.cardTemplates;
@@ -1134,16 +1131,6 @@ export class ProjectService {
 
   // ── Utilities ─────────────────────────────────────────────────
 
-  async listAllProjectIds(): Promise<string[]> {
-    if (!this.isConnected) return this.SEEDS.map(s => s.projectId);
-    return this.projectsCol.distinct('projectId');
-  }
-
-  /** Backwards-compat alias — agent-service calls this today */
-  async getTenantConfig(tenantId: string): Promise<ProjectConfig | null> {
-    return this.getProject(tenantId);
-  }
-
   private clean(doc: any): ProjectConfig {
     const { _id, ...rest } = doc;
     return rest as ProjectConfig;
@@ -1230,38 +1217,6 @@ export function validateCardSpec(spec: unknown): string[] {
     }
   }
   return problems;
-}
-
-/**
- * Validate a whole `cardTemplates` map (PATCH path) and return it normalised —
- * every entry stamped with cardType + updatedAt. Throws nothing; the caller
- * turns `problems` into a 400.
- */
-export function validateCardTemplates(
-  input: unknown,
-  updatedBy?: string,
-): { problems: string[]; templates: Record<string, CardTemplateDoc> } {
-  const problems: string[] = [];
-  const templates: Record<string, CardTemplateDoc> = {};
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return { problems: ['cardTemplates must be an object keyed by cardType'], templates };
-  }
-  const now = new Date().toISOString();
-  for (const [key, raw] of Object.entries(input as Record<string, any>)) {
-    if (!isCardType(key)) { problems.push(`cardTemplates.${key}: unknown cardType (allowed: ${CARD_TYPE_NAMES.join(', ')})`); continue; }
-    const spec = raw && typeof raw === 'object' ? raw.spec : undefined;
-    const specProblems = validateCardSpec(spec);
-    if (specProblems.length) { problems.push(...specProblems.map((p) => `cardTemplates.${key}: ${p}`)); continue; }
-    templates[key] = {
-      cardType: key,
-      spec,
-      ...(typeof raw.variant === 'string' ? { variant: raw.variant } : {}),
-      ...(typeof raw.note === 'string' ? { note: raw.note } : {}),
-      updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : now,
-      ...(typeof raw.updatedBy === 'string' ? { updatedBy: raw.updatedBy } : updatedBy ? { updatedBy } : {}),
-    };
-  }
-  return { problems, templates };
 }
 
 export function redactSecrets<T extends { integrations?: any; ai?: any }>(config: T): T {

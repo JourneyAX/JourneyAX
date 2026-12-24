@@ -1,6 +1,6 @@
 # PlaceMakers test set: who to sign in as, what to type, what should happen
 
-32 cases. Sign in as the login named in each case (the demo logins and passwords are in `scripts/placemakers/demo-staff.ts`), type the question, and read the answer against the lists below.
+32 cases. Sign in as the login named in each case (use the existing authorised DEV account), type the question, and read the answer against the lists below.
 The "doors" (what is allowed, asked first or blocked for that person) are checked by `apps/project-service/test/personas-cases.spec.ts` with no model call. What the assistant says is for reading by eye: **no case has been run against a model yet.**
 
 ## TC-01 · Handle any account enquiry (B02-UC01, partly ready)

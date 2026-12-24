@@ -4,28 +4,14 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
-export interface RoomPlacedItem {
-  uid: string;
-  item: {
-    id: string;
-    name: string;
-    category: 'base' | 'overhead' | 'tall' | 'appliance' | 'tub' | 'lining';
-    widthMm: number;
-    heightMm: number;
-    depthMm: number;
-    priceNzd: number;
-    sku: string;
-    imageUrl?: string;
-  };
-  quantity?: number;
-}
+import type { RoomPlacedItem } from './space-planner-domain';
+import { formatMoney } from '../canvas/money';
 
 interface ThreeRoomViewerProps {
   wallWidthMm: number;
   placedItems: RoomPlacedItem[];
   finishHex: string;
   finishName: string;
-  benchtopPrice: number;
   handleStyle: string;
   onRemoveItem?: (uid: string) => void;
 }
@@ -605,7 +591,7 @@ export default function ThreeRoomViewer({
             <div style={{ fontSize: '11px', color: '#FFB81C', fontWeight: 800, textTransform: 'uppercase' }}>Selected Unit</div>
             <div style={{ fontSize: '13px', fontWeight: 800 }}>{selectedCabinet.item.name}</div>
             <div style={{ fontSize: '11px', color: '#94a3b8' }}>
-              {selectedCabinet.item.widthMm}mm Width · SKU: {selectedCabinet.item.sku} · ${selectedCabinet.item.priceNzd} NZD
+              {selectedCabinet.item.widthMm}mm Width · SKU: {selectedCabinet.item.sku} · {formatMoney(selectedCabinet.item.price, undefined, selectedCabinet.item.currency)}
             </div>
           </div>
 

@@ -167,7 +167,7 @@ export class JourneyResolver {
 
       // E. Match against candidateFacts extracted from model interpretation
       if (interpretation?.candidateFacts && typeof interpretation.candidateFacts === 'object') {
-        for (const [k, v] of Object.entries(interpretation.candidateFacts)) {
+        for (const v of Object.values(interpretation.candidateFacts)) {
           const rawVal = (v as any)?.value !== undefined ? (v as any).value : v;
           if (rawVal != null) {
             const factStr = String(rawVal).toLowerCase();

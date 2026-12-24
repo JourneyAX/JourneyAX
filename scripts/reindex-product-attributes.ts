@@ -12,7 +12,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { extractProductAttributes } from '../packages/ingestion/src/populators/product.populators';
+import { extractProductAttributes } from '../packages/ingestion/src/product-attributes';
 
 if (typeof (process as any).loadEnvFile === 'function' && fs.existsSync('.env')) {
   try {

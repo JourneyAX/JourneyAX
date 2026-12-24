@@ -53,7 +53,7 @@ type Action =
   | { type: 'SET_PROJECT_PLAN'; projectPlan: import('../lib/types').ProjectPlan }
   | { type: 'SET_BRANCH_STOCK'; branchStock: import('../lib/types').BranchStockResponse }
   | { type: 'APPLY_QUOTE_BRANCH_STOCK'; branch: string; branchName: string; bySku: Record<string, { status: string; stockQty: number; collectionTimeframe: string; clickAndCollectReady: boolean }> }
-  | { type: 'SET_SPACE_PLANNER_PARAMS'; params: { roomType?: string; wallWidthMm?: number } }
+  | { type: 'SET_SPACE_PLANNER_PARAMS'; params: NonNullable<JourneyState['spacePlannerParams']> }
   | { type: 'RESTORE'; state: Partial<JourneyState> }
   | { type: 'RESET' }
   // ── Card CMS (v3 — docs/v3-card-cms-architecture.md) ──────────────────

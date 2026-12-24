@@ -22,7 +22,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { DEMO_STAFF } from './demo-staff';
+import identities from '../../docs/agent-instructions/personas/dev-identities.json';
 import { attachScenarioHelp, buildLibrary, casesMarkdown, checkLibrary, coverageCsv, stableJson, type Mapping, type SheetNames, type Sheets, type TestCase } from './personas';
 
 const argv = process.argv.slice(2);
@@ -59,10 +59,10 @@ async function main() {
 
   const cases = existsSync(casesFile) ? (JSON.parse(readFileSync(casesFile, 'utf8')).cases as TestCase[]) : [];
   // The library the project database holds also carries who to sign in as for each persona and the test set, for the Customize page.
-  const library = attachScenarioHelp(built, DEMO_STAFF.map((person) => ({ email: person.email, persona: person.persona, teams: person.teams })), cases);
+  const library = attachScenarioHelp(built, identities.map((person) => ({ email: person.email, persona: person.persona, teams: person.teams })), cases);
   const text = stableJson(library);
   const agentNames = existsSync(draftFile) ? Object.fromEntries((JSON.parse(readFileSync(draftFile, 'utf8')).agents as Array<{ agentId: string; name: string }>).map((agent) => [agent.agentId, agent.name])) : {};
-  const casesMd = cases.length ? casesMarkdown(library, cases, DEMO_STAFF.map((person) => ({ key: person.email.split('@')[0], email: person.email, fullName: person.fullName })), agentNames) : '';
+  const casesMd = cases.length ? casesMarkdown(library, cases, identities.map((person) => ({ key: person.email.split('@')[0], email: person.email, fullName: person.fullName })), agentNames) : '';
   const { counts } = library;
   console.log(`${counts.personas} personas (${counts.customers} customers, ${counts.staff} staff), ${counts.useCases} use cases, ${counts.accessRoles} access roles, ${counts.teams} teams.`);
   console.log(`Today: ${Object.entries(counts.readiness).map(([state, n]) => `${n} ${state}`).join(', ')}.`);

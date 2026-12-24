@@ -10,7 +10,7 @@ import { AuthService } from '../src/auth.service';
 import { readPublicRegistration } from '../src/public-registration';
 import { applyAdminSeed, planAdminSeed } from '../src/admin-seed';
 import { projectAllowed } from '../../api-gateway/src/auth.guard';
-import { DEMO_STAFF, applyDemoStaff, planDemoStaff } from '../../../scripts/placemakers/demo-staff';
+import { DEMO_STAFF, applyDemoStaff, planDemoStaff } from '../../../tests/fixtures/placemakers/demo-staff';
 
 process.env.JWT_SECRET = 'test-secret-for-the-sign-in-service-0123456789';
 

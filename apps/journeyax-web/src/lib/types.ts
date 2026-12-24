@@ -384,7 +384,7 @@ export interface JourneyState {
    *  install type, finish) — read by SpacePlannerPanel so it opens on what
    *  the customer actually asked for instead of always defaulting to a
    *  laundry, 2.4m wall, DIY, white gloss. */
-  spacePlannerParams?: { roomType?: string; wallWidthMm?: number; installType?: 'diy' | 'trade'; finish?: string };
+  spacePlannerParams?: { roomType?: string; wallWidthMm?: number; areaM2?: number; installType?: 'diy' | 'trade'; finish?: string };
   /** QuotePanel's branch picker (PlaceMakers) — the customer's actual choice,
    *  once they've picked one and it's been checked. Undefined until then, so
    *  the panel can tell "not yet checked" apart from "checked, this branch". */

@@ -384,11 +384,6 @@ button {
 .cards-theme-puck-host[data-editor-mode="components"] [class*="SidebarSection-title"] { display: none; }
 .cards-theme-puck-stage [data-jx-hover="true"] > * { outline: 2px solid #4B3FCF; outline-offset: 2px; }
 .cards-theme-puck-stage [data-jx-selected="true"] > * { outline: 2px solid #4B3FCF; outline-offset: 2px; }
-.puck-jx-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-.puck-jx-field-label { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--jx-gray-600); }
-.puck-jx-select { font-size: 12px; }
-.puck-jx-muted { font-size: 12px; color: var(--jx-gray-500); }
-.puck-jx-param-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
 .card-gallery-wrap { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .card-gallery-search { position: relative; max-width: 360px; min-width: 0; }
 .card-gallery-search .field { padding-right: 40px; }

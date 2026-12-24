@@ -44,20 +44,13 @@ export const DEMO_TEAMS: Array<{ name: string; description: string }> = [
   { name: 'Leadership', description: 'Reads everything across the business; changes nothing.' },
 ];
 
-export const DEMO_STAFF: DemoStaffPerson[] = [
-  { email: 'csr@placemakers.demo', fullName: 'Demo Customer Service', role: 'cs', persona: 'B02', memberRole: 'viewer', teams: ['Customer Service'], password: 'csr-demo-2026' },
-  { email: 'sales@placemakers.demo', fullName: 'Demo Sales Rep', role: 'rep', persona: 'B01', memberRole: 'viewer', teams: ['Sales'], password: 'sales-demo-2026' },
-  { email: 'sales.manager@placemakers.demo', fullName: 'Demo Sales Manager', role: 'rep', memberRole: 'viewer', teams: ['Sales Managers'], password: 'salesmanager-demo-2026' },
-  { email: 'branch@placemakers.demo', fullName: 'Demo Branch Counter', role: 'rep', persona: 'B04', memberRole: 'viewer', teams: ['Branch'], password: 'branch-demo-2026' },
-  { email: 'finance@placemakers.demo', fullName: 'Demo Credit Controller', role: 'rep', persona: 'B14', memberRole: 'viewer', teams: ['Finance'], password: 'finance-demo-2026' },
-  { email: 'marketing@placemakers.demo', fullName: 'Demo Marketing Manager', role: 'rep', persona: 'B18', memberRole: 'viewer', teams: ['Marketing'], password: 'marketing-demo-2026' },
-  { email: 'insights@placemakers.demo', fullName: 'Demo Insights Analyst', role: 'rep', persona: 'B19', memberRole: 'viewer', teams: ['Insights'], password: 'insights-demo-2026' },
-  { email: 'exec@placemakers.demo', fullName: 'Demo Executive', role: 'rep', persona: 'B24', memberRole: 'viewer', teams: ['Leadership'], password: 'exec-demo-2026' },
-  { email: 'shopper@placemakers.demo', fullName: 'Demo Shopper', role: 'buyer', persona: 'C02', teams: [], password: 'shopper-demo-2026' },
-  { email: 'trade.admin@placemakers.demo', fullName: 'Demo Trade Account Admin', role: 'buyer', persona: 'C04', teams: [], password: 'tradeadmin-demo-2026' },
-  { email: 'trade.buyer@placemakers.demo', fullName: 'Demo Delegated Buyer', role: 'buyer', persona: 'C08', teams: [], password: 'tradebuyer-demo-2026' },
-  { email: 'trade.foreman@placemakers.demo', fullName: 'Demo Site Foreman', role: 'buyer', persona: 'C07', teams: [], password: 'tradeforeman-demo-2026' },
-];
+import identities from '../../../docs/agent-instructions/personas/dev-identities.json';
+
+export const DEMO_STAFF: DemoStaffPerson[] = identities.map((person, index) => ({
+  ...person, role: person.role as DemoStaffPerson['role'],
+  memberRole: person.memberRole as DemoStaffPerson['memberRole'],
+  password: `isolated-test-identity-${index + 1}`,
+}));
 
 export interface DemoStaffPlan {
   tenantId: string;

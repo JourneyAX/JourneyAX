@@ -33,14 +33,14 @@ export default function ProjectPanel() {
       {state.phase === 'spacePlanner' && (
         <SpacePlannerPanel
           // Keyed on the params themselves: a later openSpacePlanner call (the
-          // customer refining "actually make it dark charcoal, trade install")
+          // customer refining "actually make it dark charcoal")
           // must re-initialize the panel's state, not silently no-op because
           // React sees the same component instance already mounted from the
           // first call.
           key={JSON.stringify(state.spacePlannerParams || {})}
           initialRoomType={state.spacePlannerParams?.roomType}
           initialWallWidthMm={state.spacePlannerParams?.wallWidthMm}
-          initialInstallType={state.spacePlannerParams?.installType}
+          initialAreaM2={state.spacePlannerParams?.areaM2}
           initialFinishId={state.spacePlannerParams?.finish}
         />
       )}

@@ -1,6 +1,6 @@
 /**
  * The platform super-admin login, planned and written apart from the script that runs it (`seed-admin.ts`) so a test can rehearse it
- * in memory. This is one of the two ways a staff or admin login comes to exist (the other is `scripts/placemakers/seed-demo-staff.ts`):
+ * in memory. This is one of the two ways a staff or admin login comes to exist (the other is authorised staff provisioning):
  * both write the user document directly, because the open registration route can only ever create a plain customer.
  */
 export interface AdminSeedPlan {

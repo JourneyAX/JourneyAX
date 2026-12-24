@@ -6,7 +6,7 @@ import { CatalogSearchHandler } from '../src/capabilities/handlers/catalog-searc
 import { OutboxRepository } from '../src/kernel/outbox.repository';
 import { OutboxWorker } from '../src/kernel/outbox.worker';
 import { OutboxWorkerService } from '../src/kernel/outbox-worker.service';
-import { createSanitizedTestPack } from '../../../test/fixtures/business-packs/test-pack-factory';
+import { createSanitizedTestPack } from '../../../tests/fixtures/business-packs/test-pack-factory';
 
 /**
  * Explicit in-memory offline pack sources for the migration inventory. The inventory never reads
