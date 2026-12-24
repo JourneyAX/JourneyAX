@@ -7,7 +7,7 @@
  *
  * Stages (each only runs if the project configures a source for it):
  *   csv-feed        → canonical products (dual price books + live inventory)
- *   websphere-rest  → catalogue via REST (stores without feeds)
+ *   WebSphere option enrichment runs here. Full page imports use ingest-project.ts.
  *   [merge]         → fold the scraped web layer onto Parent_SKU, promote orphans
  *   [narrate]       → one embedded narrative per product (UNDERSTANDING layer)
  *   pdf             → decoration guides / size charts / swatches / catalogues
@@ -15,7 +15,9 @@
  *
  * Facts stay structured in `products`; only prose is embedded into `documents`.
  */
-import path from 'path';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { downloadSource } from './source-file';
 import { Db } from 'mongodb';
 import OpenAI from 'openai';
 import { buildCatalogue, FeedUrls, CanonicalProduct } from './csv-feed';
@@ -55,7 +57,7 @@ export interface SourceItem {
   probeColours?: string[];
 }
 
-export interface PipelineCtx {
+interface PipelineCtx {
   projectId: string;
   db: Db;
   sources: SourceItem[];
@@ -91,14 +93,14 @@ async function withRetry<T>(fn: () => Promise<T>, onRetry: (m: string) => unknow
 }
 
 /* ───────────────────────── stage: csv-feed ───────────────────────── */
-export async function stageCsvFeeds(ctx: PipelineCtx): Promise<number> {
+async function stageCsvFeeds(ctx: PipelineCtx): Promise<number> {
   const feeds = ctx.sources.filter((s) => s.type === 'csv-feed' && enabled(s));
   if (!feeds.length) return 0;
 
   // Map declared sources onto the connector's slots by role/currency/sublimation.
   const urls: FeedUrls = {};
   for (const f of feeds) {
-    if (!f.url) continue;
+    if (!f.url) throw new Error('Enabled CSV feed requires a URL.');
     if (f.role === 'inventory') { urls.inventory = f.url; continue; }
     const cad = (f.currency || 'USD').toUpperCase() === 'CAD';
     if (f.sublimation) { if (cad) urls.sublimationCAD = f.url; else urls.sublimationUS = f.url; }
@@ -108,6 +110,7 @@ export async function stageCsvFeeds(ctx: PipelineCtx): Promise<number> {
   await ctx.log(`csv-feed: ${feeds.length} configured feed(s)`);
   const catalogue = await buildCatalogue(urls, path.join(ctx.storageDir, 'feeds'), (m) => void ctx.log(`  · ${m}`));
   const products = [...catalogue.values()];
+  if (!products.length) throw new Error('No valid parent SKUs were found in the enabled feeds.');
 
   const P = ctx.db.collection('products');
   await P.createIndex({ projectId: 1, parentSku: 1 }, { unique: true }).catch(() => {});
@@ -121,7 +124,7 @@ export async function stageCsvFeeds(ctx: PipelineCtx): Promise<number> {
         update: { $set: { ...p, projectId: ctx.projectId, source: 'csv-feed', updatedAt: now } },
         upsert: true,
       },
-    })) as any[]);
+    })));
     await ctx.progress({ 'progress.products': Math.min(i + 500, products.length) });
   }
   await ctx.log(`csv-feed: ${products.length} canonical products persisted`);
@@ -132,7 +135,7 @@ export async function stageCsvFeeds(ctx: PipelineCtx): Promise<number> {
 const boolOf = (v?: string) => (v == null ? undefined : /^true$/i.test(String(v).trim()));
 const listOf = (v?: string) => (v ? String(v).split(',').map((s) => s.trim()).filter(Boolean) : undefined);
 
-export async function stageMergeWebLayer(ctx: PipelineCtx): Promise<{ merged: number; promoted: number }> {
+async function stageMergeWebLayer(ctx: PipelineCtx): Promise<{ merged: number; promoted: number }> {
   const P = ctx.db.collection('products');
   const D = ctx.db.collection('documents');
   const web = await D.find(
@@ -236,12 +239,11 @@ function brief(p: any): string {
   return L.join('\n');
 }
 
-export async function stageNarratives(ctx: PipelineCtx, opts: { force?: boolean; limit?: number } = {}): Promise<number> {
+async function stageNarratives(ctx: PipelineCtx): Promise<number> {
   const P = ctx.db.collection('products');
   const D = ctx.db.collection('documents');
-  const filter: any = { projectId: ctx.projectId };
-  if (!opts.force) filter.narrativeAt = { $exists: false };
-  const products = await P.find(filter).limit(opts.limit ?? 0).toArray();
+  const filter = { projectId: ctx.projectId, narrativeAt: { $exists: false } };
+  const products = await P.find(filter).toArray();
   if (!products.length) return 0;
 
   const openai = new OpenAI();
@@ -324,91 +326,74 @@ function chunkText(text: string, max = 1200): string[] {
 }
 
 /** Ingest every configured `pdf` source (downloading into the artifact store). */
-export async function stagePdfs(ctx: PipelineCtx): Promise<number> {
-  const pdfs = ctx.sources.filter((s) => s.type === 'pdf' && enabled(s) && s.url);
+async function stagePdfs(ctx: PipelineCtx): Promise<number> {
+  const pdfs = ctx.sources.filter((s) => s.type === 'pdf' && enabled(s));
   if (!pdfs.length) return 0;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { PDFParse } = require('pdf-parse');
-  const { readFileSync, mkdirSync, existsSync, statSync, createWriteStream } = await import('fs');
-  const { Readable } = await import('stream');
-  const { pipeline: streamPipe } = await import('stream/promises');
-
+  const { PDFParse } = require('pdf-parse') as typeof import('pdf-parse');
   const dir = path.join(ctx.storageDir, 'catalogs');
-  mkdirSync(dir, { recursive: true });
   const D = ctx.db.collection('documents');
   let total = 0;
+  let failed = 0;
 
   for (const src of pdfs) {
-    const file = path.join(dir, path.basename(new URL(src.url!).pathname));
+    if (!src.url) throw new Error('Enabled PDF source requires a URL.');
     try {
-      if (!existsSync(file) || statSync(file).size < 1024) {
-        const res = await fetch(src.url!, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-        await streamPipe(Readable.fromWeb(res.body as any), createWriteStream(file));
-      }
-      const title = src.label || path.basename(file, '.pdf').replace(/[-_]/g, ' ');
+      const file = await downloadSource(src.url, dir);
+      const title = src.label || path.basename(new URL(src.url).pathname, '.pdf').replace(/[-_]/g, ' ');
       const parser = new PDFParse({ data: readFileSync(file) });
-      const info = await parser.getInfo().catch(() => ({} as any));
-      const pageCount: number = info?.total ?? info?.numpages ?? 0;
-
-      // Extract in bounded PAGE WINDOWS. A 950MB/640pp catalogue would blow the
-      // heap in one pass; `partial` lets us pull a slice at a time, embed it and
-      // move on, so memory stays flat regardless of document size.
-      const WINDOW = 25;
       let chunkIndex = 0;
-      let docChunks = 0;
-      const now = new Date();
+      let pageCount = 0;
+      try {
+        pageCount = (await parser.getInfo()).total;
+        // Keep page extraction bounded even for large supplier manuals.
+        const WINDOW = 25;
+        const now = new Date();
+        for (let start = 1; start <= pageCount; start += WINDOW) {
+          const partial = Array.from({ length: Math.min(WINDOW, pageCount - start + 1) }, (_, i) => start + i);
+          const result = await parser.getText({ partial });
+          const chunks: { text: string; page: number }[] = [];
+          for (const page of result.pages) {
+            for (const text of chunkText(cleanPdf(page.text))) chunks.push({ text, page: page.num });
+          }
+          if (!chunks.length) continue;
 
-      const windows: number[][] = [];
-      if (pageCount > 0) {
-        for (let p = 1; p <= pageCount; p += WINDOW) {
-          windows.push(Array.from({ length: Math.min(WINDOW, pageCount - p + 1) }, (_, k) => p + k));
+          for (let i = 0; i < chunks.length; i += 64) {
+            const slice = chunks.slice(i, i + 64);
+            const texts = slice.map((c) => `${title} — page ${c.page}\n\n${c.text}`);
+            const emb = await embedTexts(texts);
+            await D.bulkWrite(texts.map((txt, j) => ({ updateOne: {
+              filter: { projectId: ctx.projectId, sourceUrl: src.url, chunkIndex: chunkIndex + j },
+              update: { $set: {
+                projectId: ctx.projectId, brand: ctx.projectId, sourceUrl: src.url,
+                title, content: txt, chunk: txt, chunkIndex: chunkIndex + j,
+                metadata: { type: src.docType || 'design', brand: ctx.projectId, url: src.url, documentTitle: title, page: slice[j].page, format: 'pdf' },
+                embedding: emb[j], crawledAt: now, updatedAt: now,
+              } }, upsert: true } })));
+            chunkIndex += texts.length;
+          }
+          if (pageCount > 4 * WINDOW) await ctx.progress({ 'progress.pdfChunks': total + chunkIndex });
         }
-      } else {
-        windows.push([]); // unknown page count → single full pass
+      } finally {
+        await parser.destroy();
       }
 
-      for (const win of windows) {
-        const r = win.length ? await parser.getText({ partial: win }) : await parser.getText();
-        const pages: string[] = (r.pages?.map((p: any) => String(p.text || '')) ?? [String(r.text || '')]).map(cleanPdf);
-
-        const chunks: { text: string; page: number }[] = [];
-        pages.forEach((pg, i) => chunkText(pg).forEach((c) => chunks.push({ text: c, page: win.length ? win[i] : i + 1 })));
-        if (!chunks.length) continue;
-
-        for (let i = 0; i < chunks.length; i += 64) {
-          const slice = chunks.slice(i, i + 64);
-          const texts = slice.map((c) => `${title} — page ${c.page}\n\n${c.text}`);
-          const emb = await embedTexts(texts);
-          const base = chunkIndex;
-          await D.bulkWrite(texts.map((txt, j) => ({ updateOne: {
-            filter: { projectId: ctx.projectId, sourceUrl: src.url, chunkIndex: base + j },
-            update: { $set: {
-              projectId: ctx.projectId, brand: ctx.projectId, sourceUrl: src.url,
-              title, content: txt, chunk: txt, chunkIndex: base + j,
-              metadata: { type: src.docType || 'design', brand: ctx.projectId, url: src.url, documentTitle: title, page: slice[j].page, format: 'pdf' },
-              embedding: emb[j], crawledAt: now, updatedAt: now,
-            } }, upsert: true } })) as any[]);
-          chunkIndex += texts.length;
-          docChunks += texts.length;
-        }
-        if (windows.length > 4) await ctx.progress({ 'progress.pdfChunks': total + docChunks });
-      }
-      await parser.destroy?.();
-
-      if (!docChunks) { await ctx.log(`  - ${title}: no extractable text (image-only)`); continue; }
-      total += docChunks;
-      await ctx.log(`  ok ${title} — ${pageCount || '?'}p -> ${docChunks} chunk(s) [${src.docType || 'design'}]`);
+      if (!chunkIndex) throw new Error('No extractable text. Image-only documents need text recognition.');
+      total += chunkIndex;
+      await ctx.log(`  ok ${title} — ${pageCount}p -> ${chunkIndex} chunk(s) [${src.docType || 'design'}]`);
     } catch (e) {
-      await ctx.log(`  fail ${src.label || src.url}: ${(e as Error).message.slice(0, 70)}`);
+      failed++;
+      await ctx.log(`  fail ${src.label || src.id}: ${(e as Error).message.slice(0, 70)}`);
     }
   }
+  if (failed) throw new Error(`${failed} of ${pdfs.length} PDF sources failed. Review the ingestion log.`);
   return total;
 }
 
 /* ──────────────── stage: kb-articles (help centre) ──────────────── */
-export async function stageKbArticles(ctx: PipelineCtx): Promise<number> {
-  const srcs = ctx.sources.filter((s) => s.type === 'kb-articles' && enabled(s) && (s.sitemapUrl || s.url));
+async function stageKbArticles(ctx: PipelineCtx): Promise<number> {
+  const srcs = ctx.sources.filter((s) => s.type === 'kb-articles' && enabled(s));
+  if (srcs.some(s => !s.sitemapUrl && !s.url)) throw new Error('Enabled help articles require a sitemap URL.');
   if (!srcs.length) return 0;
   const { chromium } = await import('playwright');
   const { extractPage, composeContent } = await import('./extractor');
@@ -418,15 +403,22 @@ export async function stageKbArticles(ctx: PipelineCtx): Promise<number> {
   const page = await browser.newPage();
   await page.addInitScript(() => { (globalThis as any).__name = (fn: unknown) => fn; });
   let total = 0;
+  let errors = 0;
 
   try {
     for (const src of srcs) {
       const smUrl = src.sitemapUrl || src.url!;
       let urls: string[] = [];
       try {
-        const xml = await (await fetch(smUrl)).text();
+        const response = await fetch(smUrl, { signal: AbortSignal.timeout(30000) });
+        if (!response.ok) throw new Error('Sitemap HTTP ' + response.status);
+        const xml = await response.text();
         urls = [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, '&'));
-      } catch (e) { await ctx.log(`  fail sitemap ${smUrl}: ${(e as Error).message.slice(0, 60)}`); continue; }
+      } catch (error) {
+        errors++;
+        await ctx.log('Could not read sitemap for ' + src.id + ': ' + (error as Error).message.slice(0, 70));
+        continue;
+      }
       if (src.urlIncludes) urls = urls.filter((u) => u.includes(src.urlIncludes!));
       if (src.urlExcludes) urls = urls.filter((u) => !u.includes(src.urlExcludes!));
       urls = urls.slice(0, src.maxPages ?? 200);
@@ -434,7 +426,8 @@ export async function stageKbArticles(ctx: PipelineCtx): Promise<number> {
 
       for (const url of urls) {
         try {
-          await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+          const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+          if (!response?.ok()) throw new Error('Article HTTP ' + response?.status());
           await page.waitForTimeout(1200);
           const x = await extractPage(page, url);
           if ((x.bodyText || '').length < 200) continue;
@@ -452,11 +445,15 @@ export async function stageKbArticles(ctx: PipelineCtx): Promise<number> {
             } }, upsert: true } })) as any[]);
           total += chunks.length;
           if (total % 40 === 0) await ctx.progress({ 'progress.articleChunks': total });
-        } catch { /* skip unreachable page */ }
+        } catch (e) {
+          errors++;
+          await ctx.log('Could not index article for ' + src.id + ': ' + (e as Error).message.slice(0, 70));
+        }
       }
     }
   } finally { await browser.close(); }
   await ctx.log(`kb-articles: ${total} chunk(s) embedded`);
+  if (errors || !total) throw new Error('Help import had ' + errors + ' error(s) and indexed ' + total + ' chunks. Check the job log.');
   return total;
 }
 
@@ -477,7 +474,7 @@ export async function stageKbArticles(ctx: PipelineCtx): Promise<number> {
  * holds, and with the sku + design line so a hit maps straight back to
  * something orderable.
  */
-export async function stageDesignKnowledge(ctx: PipelineCtx, opts: { limit?: number; force?: boolean } = {}): Promise<number> {
+async function stageDesignKnowledge(ctx: PipelineCtx): Promise<number> {
   const P = ctx.db.collection('products');
   const D = ctx.db.collection('documents');
 
@@ -494,29 +491,26 @@ export async function stageDesignKnowledge(ctx: PipelineCtx, opts: { limit?: num
    * everything to fix those would pay the embedding cost for thousands of
    * documents that are already complete, so only styles whose documents are
    * missing an appearance they could now have are redone. */
-  let doneSkus: string[] = [];
-  if (!opts.force) {
-    const embedded: string[] = await D.distinct('sku', { projectId: ctx.projectId, docType: 'design' });
-    const stale = new Set<string>(
-      await D.distinct('sku', {
-        projectId: ctx.projectId, docType: 'design',
-        $or: [{ character: { $exists: false } }, { 'character.0': { $exists: false } }],
-      }),
-    );
-    // A stale style is only worth redoing if a visual reading now exists for it.
-    const readable = new Set<string>(
-      await P.distinct('parentSku', { projectId: ctx.projectId, designVisualsAt: { $exists: true } }),
-    );
-    doneSkus = embedded.filter((sku) => !(stale.has(sku) && readable.has(sku)));
-    const redo = embedded.length - doneSkus.length;
-    if (redo) await ctx.log(`design-knowledge: ${redo} style(s) embedded without an appearance now have one — re-embedding those`);
-  }
+  const embedded: string[] = await D.distinct('sku', { projectId: ctx.projectId, docType: 'design' });
+  const stale = new Set<string>(
+    await D.distinct('sku', {
+      projectId: ctx.projectId, docType: 'design',
+      $or: [{ character: { $exists: false } }, { 'character.0': { $exists: false } }],
+    }),
+  );
+  // A stale style is only worth redoing if a visual reading now exists for it.
+  const readable = new Set<string>(
+    await P.distinct('parentSku', { projectId: ctx.projectId, designVisualsAt: { $exists: true } }),
+  );
+  const doneSkus = embedded.filter((sku) => !(stale.has(sku) && readable.has(sku)));
+  const redo = embedded.length - doneSkus.length;
+  if (redo) await ctx.log(`design-knowledge: ${redo} style(s) embedded without an appearance now have one — re-embedding those`);
 
   const styles = await P.find(
     { projectId: ctx.projectId, 'decoration.designLines.0': { $exists: true },
       ...(doneSkus.length ? { parentSku: { $nin: doneSkus } } : {}) },
     { projection: { parentSku: 1, name: 1, category: 1, decoration: 1, designVisuals: 1, priceUSD: 1, leadTimeDays: 1 } },
-  ).limit(opts.limit ?? 0).toArray();
+  ).toArray();
   if (doneSkus.length) await ctx.log(`design-knowledge: resuming — ${doneSkus.length} style(s) already embedded, skipping`);
   if (!styles.length) { await ctx.log('design-knowledge: nothing left to embed'); return 0; }
 
@@ -618,7 +612,7 @@ export async function stageDesignKnowledge(ctx: PipelineCtx, opts: { limit?: num
  * first, because the imaging host applies its own lighting and the palette
  * gives names, not RGB.
  */
-export async function stageDesignVisuals(ctx: PipelineCtx, opts: { limit?: number; maxPerStyle?: number; force?: boolean } = {}): Promise<number> {
+async function stageDesignVisuals(ctx: PipelineCtx): Promise<number> {
   const src = ctx.sources.filter(enabled).find((s) => s.type === 'websphere-rest');
   const host = src?.imagingHost;
   /* Fallback only. The id pattern is resolved PER STYLE (308 use
@@ -636,17 +630,16 @@ export async function stageDesignVisuals(ctx: PipelineCtx, opts: { limit?: numbe
    * after 11 styles. Restarting from zero would re-fetch thousands of images
    * that were already read, so styles already captured are skipped unless the
    * caller explicitly asks to redo them. */
-  const query: Record<string, unknown> = {
+  const query = {
     projectId: ctx.projectId, 'decoration.designLines.0': { $exists: true },
     /* Only styles the imaging host can actually draw. 263 sublimated styles
      * resolved to no texture at all — rendering them produces nothing to read
      * and is pure load on someone else's server. */
     renderPattern: { $nin: [null, false] },
+    designVisualsAt: { $exists: false },
   };
-  if (!opts.force) query.designVisualsAt = { $exists: false };
 
-  const styles = await P.find(query, { projection: { parentSku: 1, decoration: 1, renderPattern: 1 } })
-    .limit(opts.limit ?? 0).toArray();
+  const styles = await P.find(query, { projection: { parentSku: 1, decoration: 1, renderPattern: 1 } }).toArray();
   const already = await P.countDocuments({
     projectId: ctx.projectId, 'decoration.designLines.0': { $exists: true }, designVisualsAt: { $exists: true },
   });
@@ -714,14 +707,14 @@ export async function stageDesignVisuals(ctx: PipelineCtx, opts: { limit?: numbe
     + probePool.map((p) => `${p.render}@${Math.round(p.hsv.h)}deg`).join(', '));
   await ctx.log('design-visuals: designs with more zones than probes are recorded as PARTIAL');
 
-  const total = styles.reduce((n: number, s: any) => n + Math.min(s.decoration.designLines.length, opts.maxPerStyle ?? Infinity), 0);
+  const total = styles.reduce((n: number, s: any) => n + s.decoration.designLines.length, 0);
   await ctx.log(`design-visuals: ${styles.length} styles · ${total} design renders to read`);
 
   let done = 0, captured = 0, failed = 0, flagged = 0, unreadable = 0;
   const CONC = 5;   // gentle — this is someone else's imaging host
 
   for (const s of styles as any[]) {
-    const lines = (s.decoration.designLines || []).slice(0, opts.maxPerStyle ?? Infinity);
+    const lines = s.decoration.designLines || [];
     const visuals: any[] = [];
     const unavailable: string[] = [];   // design lines this style cannot render
 
@@ -807,7 +800,7 @@ export async function stageDesignVisuals(ctx: PipelineCtx, opts: { limit?: numbe
  * Runs only over styles that can be decorated at all, so it does not hammer the
  * brand's host asking about garments that are not made to order.
  */
-export async function stageDecoration(ctx: PipelineCtx, opts: { limit?: number } = {}): Promise<number> {
+async function stageDecoration(ctx: PipelineCtx): Promise<number> {
   const src = ctx.sources.filter(enabled).find((s) => s.type === 'websphere-rest');
   if (!src?.url || !src.storeId) {
     await ctx.log('decoration: no enabled websphere-rest source configured — skipping');
@@ -848,7 +841,7 @@ export async function stageDecoration(ctx: PipelineCtx, opts: { limit?: number }
   const candidates = await P.find(
     { projectId: ctx.projectId, isSublimation: true },
     { projection: { parentSku: 1 } },
-  ).limit(opts.limit ?? 0).toArray();
+  ).toArray();
   await ctx.log(`decoration: ${candidates.length} sublimated style(s) to capture`);
 
   let done = 0, captured = 0, empty = 0, tops = 0, bottoms = 0, withText = 0;
@@ -921,11 +914,11 @@ export async function stageDecoration(ctx: PipelineCtx, opts: { limit?: number }
  * platform's attribute model, so without this pass the catalogue's custom
  * products are the ones a customer cannot configure.
  */
-export async function stageOptionSpace(ctx: PipelineCtx, opts: { limit?: number } = {}): Promise<number> {
+async function stageOptionSpace(ctx: PipelineCtx): Promise<number> {
   const src = ctx.sources.filter(enabled).find((s) => s.type === 'websphere-rest');
   if (!src?.url || !src.storeId || !src.catalogId) {
     await ctx.log('option-space: no enabled websphere-rest source configured — deriving from variants only');
-    return (await garmentTypePass(ctx, opts)) + (await derivedOptionSpacePass(ctx, opts));
+    return (await garmentTypePass(ctx)) + (await derivedOptionSpacePass(ctx));
   }
   const cfg = { base: src.url.replace(/\/$/, ''), storeId: String(src.storeId), catalogId: String(src.catalogId), currency: src.currency };
   const P = ctx.db.collection('products');
@@ -933,7 +926,7 @@ export async function stageOptionSpace(ctx: PipelineCtx, opts: { limit?: number 
   const products = await P.find(
     { projectId: ctx.projectId, 'web.productUrl': /productId=/ },
     { projection: { parentSku: 1, 'web.productUrl': 1 } },
-  ).limit(opts.limit ?? 0).toArray();
+  ).toArray();
   if (!products.length) { await ctx.log('option-space: no products carry a platform id — run the merge stage first'); return 0; }
 
   await ctx.log(`option-space: ${products.length} product(s) to enrich from ${cfg.base}`);
@@ -960,7 +953,7 @@ export async function stageOptionSpace(ctx: PipelineCtx, opts: { limit?: number 
   }
 
   await ctx.log(`option-space: DONE — ${enriched} product(s) enriched, ${failed} unavailable from the source platform`);
-  return enriched + (await garmentTypePass(ctx, opts)) + (await derivedOptionSpacePass(ctx, opts));
+  return enriched + (await garmentTypePass(ctx)) + (await derivedOptionSpacePass(ctx));
 }
 
 /**
@@ -983,12 +976,12 @@ export async function stageOptionSpace(ctx: PipelineCtx, opts: { limit?: number 
  * never saw a single one of them. The rack groups on garment type, so the
  * effect was that 110 stocked, priced cap styles could not appear in a kit.
  */
-export async function garmentTypePass(ctx: PipelineCtx, opts: { limit?: number } = {}): Promise<number> {
+async function garmentTypePass(ctx: PipelineCtx): Promise<number> {
   const P = ctx.db.collection('products');
   const products = await P.find(
     { projectId: ctx.projectId, 'optionSpace.descriptive.garmentType': { $exists: false } },
     { projection: { parentSku: 1, category: 1, optionSpace: 1 } },
-  ).limit(opts.limit ?? 0).toArray();
+  ).toArray();
 
   if (!products.length) { await ctx.log('option-space: every product already has a garment type'); return 0; }
 
@@ -1012,15 +1005,14 @@ export async function garmentTypePass(ctx: PipelineCtx, opts: { limit?: number }
   return filled;
 }
 
-export async function derivedOptionSpacePass(ctx: PipelineCtx, opts: { limit?: number } = {}): Promise<number> {
+async function derivedOptionSpacePass(ctx: PipelineCtx): Promise<number> {
   const P = ctx.db.collection('products');
   const q = {
     projectId: ctx.projectId,
     'variants.0': { $exists: true },
     $or: [{ 'optionSpace.defining': { $exists: false } }, { 'optionSpace.defining': {} }],
   };
-  const products = await P.find(q, { projection: { parentSku: 1, variants: 1, isSublimation: 1, optionSpace: 1 } })
-    .limit(opts.limit ?? 0).toArray();
+  const products = await P.find(q, { projection: { parentSku: 1, variants: 1, isSublimation: 1, optionSpace: 1 } }).toArray();
   if (!products.length) { await ctx.log('option-space: nothing left to derive'); return 0; }
 
   await ctx.log(`option-space: deriving choices for ${products.length} product(s) from their variant rows`);
@@ -1135,7 +1127,7 @@ async function fetchSchoolDirectory(
   return out;
 }
 
-export async function stageTeamDirectory(ctx: PipelineCtx, opts: { limit?: number } = {}): Promise<number> {
+async function stageTeamDirectory(ctx: PipelineCtx): Promise<number> {
   const sources = ctx.sources.filter(enabled).filter((s) => s.type === 'team-directory');
   if (!sources.length) { await ctx.log('team-directory: no enabled team-directory source configured — skipping'); return 0; }
 
@@ -1149,7 +1141,7 @@ export async function stageTeamDirectory(ctx: PipelineCtx, opts: { limit?: numbe
   for (const src of sources) {
     const provider = (src as any).provider || 'sparql';
     if (provider === 'nces-schools') { total += await ingestSchools(ctx, src, T, now); continue; }
-    total += await ingestProgrammes(ctx, src, T, now, opts);
+    total += await ingestProgrammes(ctx, src, T, now);
   }
   await ctx.log(`team-directory: DONE — ${total} record(s) across ${sources.length} source(s)`);
   return total;
@@ -1203,7 +1195,7 @@ async function ingestSchools(ctx: PipelineCtx, src: SourceItem, T: any, now: Dat
 }
 
 /** College athletic programmes via SPARQL. */
-async function ingestProgrammes(ctx: PipelineCtx, src: SourceItem, T: any, now: Date, opts: { limit?: number }): Promise<number> {
+async function ingestProgrammes(ctx: PipelineCtx, src: SourceItem, T: any, now: Date): Promise<number> {
   const endpoint = src.url || 'https://query.wikidata.org/sparql';
 
   await ctx.log(`team-directory: querying ${endpoint}`);
@@ -1232,7 +1224,7 @@ async function ingestProgrammes(ctx: PipelineCtx, src: SourceItem, T: any, now: 
     byUri.set(uri, e);
   }
 
-  const entries = [...byUri.values()].slice(0, opts.limit || undefined);
+  const entries = [...byUri.values()];
   const ops: any[] = [];
   for (const e of entries) {
     const { institution, nickname } = splitProgramme(e.label);
@@ -1322,7 +1314,7 @@ const NON_SPORTS = new Set([
 const titleCase = (s: string) =>
   s.toLowerCase().replace(/\b[a-z]/g, (m) => m.toUpperCase()).replace(/\s+/g, ' ').trim();
 
-export function parseCategory(raw: string): { audience?: string; sport?: string; garmentGroup?: string } {
+function parseCategory(raw: string): { audience?: string; sport?: string; garmentGroup?: string } {
   const s = String(raw || '').trim();
   // Raw platform ids carry no meaning — treat as absent rather than inventing one.
   if (!s || /^[0-9]{8,}$/.test(s)) return {};
@@ -1350,7 +1342,7 @@ export function parseCategory(raw: string): { audience?: string; sport?: string;
   return out;
 }
 
-export async function stageTaxonomy(ctx: PipelineCtx): Promise<number> {
+async function stageTaxonomy(ctx: PipelineCtx): Promise<number> {
   const P = ctx.db.collection('products');
   await P.createIndex({ projectId: 1, 'taxonomy.sport': 1 }).catch(() => {});
   await P.createIndex({ projectId: 1, 'taxonomy.audience': 1, 'taxonomy.sport': 1 }).catch(() => {});
@@ -1401,7 +1393,7 @@ Rules:
   topic exists and must be looked up.
 - Neutral, factual, no marketing language. Plain prose, no headings or bullets.`;
 
-export async function stageBrandHub(ctx: PipelineCtx): Promise<number> {
+async function stageBrandHub(ctx: PipelineCtx): Promise<number> {
   const P = ctx.db.collection('products');
   const D = ctx.db.collection('documents');
   const H = ctx.db.collection('brand_hub');
@@ -1525,7 +1517,7 @@ Rules:
 - An outfitting set is garments presented together as one team look.
 - If a category has nothing, return an empty array. No commentary, no markdown.`;
 
-export async function stageCatalogExtract(ctx: PipelineCtx, opts: { limit?: number } = {}): Promise<number> {
+async function stageCatalogExtract(ctx: PipelineCtx): Promise<number> {
   const D = ctx.db.collection('documents');
   const P = ctx.db.collection('products');
   const C = ctx.db.collection('collections');
@@ -1538,7 +1530,7 @@ export async function stageCatalogExtract(ctx: PipelineCtx, opts: { limit?: numb
   const pages = await D.find(
     { projectId: ctx.projectId, 'metadata.format': 'pdf', 'metadata.type': 'design' },
     { projection: { chunk: 1, 'metadata.documentTitle': 1, 'metadata.page': 1 } },
-  ).limit(opts.limit ?? 0).toArray();
+  ).toArray();
   if (!pages.length) { await ctx.log('catalog-extract: no catalogue pages found — run the pdf stage first'); return 0; }
 
   // Valid SKU set — the guard against hallucinated codes.
@@ -1721,7 +1713,7 @@ export async function stageCatalogExtract(ctx: PipelineCtx, opts: { limit?: numb
  * so the rule for what counts as headwear lives in exactly one place
  * (`deriveGarmentType`) rather than being re-stated as a query literal here.
  */
-export async function stageCapDecoration(ctx: PipelineCtx, opts: { limit?: number } = {}): Promise<number> {
+async function stageCapDecoration(ctx: PipelineCtx): Promise<number> {
   const src = ctx.sources.filter(enabled).find((s) => s.type === 'websphere-rest');
   if (!src?.url || !src.storeId) {
     await ctx.log('cap-decoration: no enabled websphere-rest source configured — skipping');
@@ -1740,7 +1732,7 @@ export async function stageCapDecoration(ctx: PipelineCtx, opts: { limit?: numbe
   const styles = await P.find(
     { projectId: ctx.projectId, 'optionSpace.descriptive.garmentType': 'Headwear' },
     { projection: { parentSku: 1, name: 1, variants: 1 } },
-  ).limit(opts.limit ?? 0).toArray();
+  ).toArray();
 
   if (!styles.length) {
     await ctx.log('cap-decoration: no headwear styles found — run the option-space stage first (it derives the garment type)');
@@ -1821,15 +1813,12 @@ export async function stageCapDecoration(ctx: PipelineCtx, opts: { limit?: numbe
  * to have no colourways is deliberately left out: putting it in retrieval is
  * how the agent ends up offering something it cannot design, which is AUG-25.
  */
-export async function stageCapKnowledge(ctx: PipelineCtx, opts: { limit?: number; force?: boolean } = {}): Promise<number> {
+async function stageCapKnowledge(ctx: PipelineCtx): Promise<number> {
   const P = ctx.db.collection('products');
   const D = ctx.db.collection('documents');
 
-  let doneSkus: string[] = [];
-  if (!opts.force) {
-    doneSkus = await D.distinct('sku', { projectId: ctx.projectId, docType: 'cap' });
-    if (doneSkus.length) await ctx.log(`cap-knowledge: resuming — ${doneSkus.length} cap(s) already embedded, skipping`);
-  }
+  const doneSkus = await D.distinct('sku', { projectId: ctx.projectId, docType: 'cap' });
+  if (doneSkus.length) await ctx.log(`cap-knowledge: resuming — ${doneSkus.length} cap(s) already embedded, skipping`);
 
   const caps = await P.find(
     { projectId: ctx.projectId, decorationSystem: 'cap',
@@ -1838,7 +1827,7 @@ export async function stageCapKnowledge(ctx: PipelineCtx, opts: { limit?: number
         parentSku: 1, name: 1, title: 1, category: 1, priceUSD: 1, imageUrl: 1,
         capColours: 1, capMeshes: 1, optionSpace: 1, leadTimeDays: 1,
       } },
-  ).limit(opts.limit ?? 0).toArray();
+  ).toArray();
 
   if (!caps.length) { await ctx.log('cap-knowledge: nothing left to embed'); return 0; }
   await ctx.log(`cap-knowledge: building documents for ${caps.length} configurable cap(s)`);
@@ -1947,7 +1936,7 @@ export async function stageCapKnowledge(ctx: PipelineCtx, opts: { limit?: number
  * shelf and carries no production window, so it is left untagged rather than
  * given a misleading zero.
  */
-export async function stageLeadTime(ctx: PipelineCtx, opts: { limit?: number } = {}): Promise<number> {
+async function stageLeadTime(ctx: PipelineCtx): Promise<number> {
   const src = ctx.sources.filter(enabled).find((s) => s.type === 'websphere-rest');
   if (!src?.url || !src.storeId) {
     await ctx.log('lead-time: no enabled websphere-rest source configured — skipping');
@@ -1979,7 +1968,7 @@ export async function stageLeadTime(ctx: PipelineCtx, opts: { limit?: number } =
     { projectId: ctx.projectId,
       $or: [{ isSublimation: true }, { decorationSystem: { $type: 'string' } }] },
     { projection: { parentSku: 1, 'optionSpace.descriptive.productType': 1, decorationSystem: 1 } },
-  ).limit(opts.limit ?? 0);
+  );
 
   let tagged = 0, unresolved = 0;
   const bulk: any[] = [];
@@ -2005,7 +1994,6 @@ export async function stageLeadTime(ctx: PipelineCtx, opts: { limit?: number } =
 
 /* ───────────────────────── orchestrator ───────────────────────── */
 export async function runPipeline(ctx: PipelineCtx): Promise<Record<string, number>> {
-  const want = (stage: string) => !ctx.only?.length || ctx.only.includes(stage);
   const out: Record<string, number> = {};
   const stages: [string, () => Promise<void>][] = [
     ['csv-feed',        async () => { out.products = await stageCsvFeeds(ctx); }],
@@ -2026,13 +2014,16 @@ export async function runPipeline(ctx: PipelineCtx): Promise<Record<string, numb
     // Last: the hub summarises everything the earlier stages produced.
     ['brand-hub',       async () => { out.brandHub = await stageBrandHub(ctx); }],
   ];
-  const planned = stages.filter(([n]) => want(n)).map(([n]) => n);
+  const selected = new Set(ctx.only);
+  const planned = ctx.only ? stages.filter(([name]) => selected.has(name)) : stages;
+  if (!planned.length || (ctx.only && selected.size !== planned.length)) {
+    throw new Error('Unknown ingestion stage. Check the requested stage names.');
+  }
   await ctx.log(`pipeline start — ${ctx.sources.filter(enabled).length} enabled source(s), model=${ctx.ingestModel}` +
-    (ctx.extractModel ? `, extract=${ctx.extractModel}` : '') + ` — stages: ${planned.join(' → ')}`);
+    (ctx.extractModel ? `, extract=${ctx.extractModel}` : '') + ` — stages: ${planned.map(([name]) => name).join(' → ')}`);
 
   let n = 0;
-  for (const [name, run] of stages) {
-    if (!want(name)) continue;
+  for (const [name, run] of planned) {
     n++;
     const t = Date.now();
     await ctx.log(`── stage ${n}/${planned.length}: ${name} — starting`);

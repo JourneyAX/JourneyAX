@@ -6,7 +6,7 @@
     "build": "tsc",
     "dev": "node ../../scripts/dev/watch-service.mjs",
     "start": "node dist/main.js",
-    "test": "tsx test/product-detail.spec.ts"
+    "test": "tsx test/product-detail.spec.ts && tsx test/ingest.spec.ts"
   },
   "dependencies": {
     "@journeyax/business-pack": "*",

@@ -45,6 +45,12 @@ export function KnowledgeBase({ project }: { project: Project }) {
   const [recon, setRecon] = useState<Recon | null>(null);
 
   // ── B4: knowledge source config + ingest job control ──
+  const [current, setCurrent] = useState<Project>(project);
+  const refreshProject = useCallback(async () => {
+    try { setCurrent(await projectApi.get(project.projectId)); } catch { /* preserve the open draft */ }
+  }, [project.projectId]);
+  useEffect(() => { setCurrent(project); void refreshProject(); }, [project, refreshProject]);
+
   const ks0 = project.knowledgeSource || {};
   const [src, setSrc] = useState({
     domain: ks0.domain || "",
@@ -62,57 +68,66 @@ export function KnowledgeBase({ project }: { project: Project }) {
     const k = project.knowledgeSource || {};
     setSrc({ domain: k.domain || "", sitemapUrl: k.sitemapUrl || "", seedUrls: (k.seedUrls || []).join("\n"), maxPages: k.maxPages ?? 50 });
     setJob(null); setIngestErr(null);
+    let active = true;
     // Show the latest job for this project (e.g. one still running from earlier)
     authedFetch(`/api/knowledge/ingest?projectId=${encodeURIComponent(project.projectId)}`)
-      .then((r) => (r.ok ? r.json() : null)).then((j) => j && setJob(j)).catch(() => {});
+      .then((r) => (r.ok ? r.json() : null)).then((j) => active && j?.found && setJob((existing: unknown) => existing || j)).catch(() => {});
+    return () => { active = false; };
   }, [project.projectId]);
 
   // Poll while a job is queued/running; refresh stats when it finishes.
   useEffect(() => {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    let active = true;
     if (job && (job.status === "queued" || job.status === "running")) {
       pollRef.current = setInterval(async () => {
         try {
-          const r = await authedFetch(`/api/knowledge/ingest?jobId=${job.jobId}`);
+          const r = await authedFetch(`/api/knowledge/ingest?projectId=${encodeURIComponent(project.projectId)}&jobId=${job.jobId}`);
           if (r.ok) {
             const j = await r.json();
+            if (!active) return;
+            if (!j.found) { setJob(null); setIngestErr('Job not found in this project.'); return; }
             setJob(j);
             if (j.status === "completed" || j.status === "failed") load();
           }
         } catch {}
       }, 3000);
     }
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [job?.jobId, job?.status]);
+    return () => { active = false; if (pollRef.current) clearInterval(pollRef.current); };
+  }, [project.projectId, job?.jobId, job?.status]);
 
   async function saveSource() {
     setSrcSaving(true); setSrcSaved(false);
     try {
+      const latest = await projectApi.get(project.projectId);
       await projectApi.update(project.projectId, {
         knowledgeSource: {
+          ...latest.knowledgeSource,
           domain: src.domain.trim() || undefined,
           sitemapUrl: src.sitemapUrl.trim() || undefined,
           seedUrls: src.seedUrls.split("\n").map((s) => s.trim()).filter(Boolean),
           maxPages: Number(src.maxPages) || 50,
         },
       });
+      await refreshProject();
       setSrcSaved(true); setTimeout(() => setSrcSaved(false), 2500);
-    } catch (e: any) { setIngestErr(e.message); }
+      return true;
+    } catch (e) { setIngestErr((e as Error).message); return false; }
     finally { setSrcSaving(false); }
   }
 
   async function startIngest(limit?: number) {
     setIngestErr(null);
     try {
-      await saveSource(); // ensure the runner sees the latest source config
+      if (!(await saveSource())) return;
       const r = await authedFetch(`/api/knowledge/ingest`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId: project.projectId, limit }),
+        body: JSON.stringify({ projectId: project.projectId, worker: "pages", limit }),
       });
       const data = await r.json();
-      if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+      if (!r.ok || !data.ok) throw new Error(data.error || `HTTP ${r.status}`);
       setJob({ jobId: data.jobId, status: "queued", progress: {}, log: [] });
-    } catch (e: any) { setIngestErr(e.message); }
+    } catch (e) { setIngestErr((e as Error).message); }
   }
 
   const load = useCallback(async (force?: boolean) => {
@@ -138,14 +153,6 @@ export function KnowledgeBase({ project }: { project: Project }) {
   }, [brand]);
 
   useEffect(() => { load(); }, [load]);
-
-  // The project this tab was opened with can be out of date: it was read when the page first loaded, and a release applied or a setting
-  // saved since (here or by a script) would not be in it. Read it again on opening and after every save, so what is shown is what is stored.
-  const [current, setCurrent] = useState<Project>(project);
-  const refreshProject = useCallback(async () => {
-    try { setCurrent(await projectApi.get(project.projectId)); } catch { /* keep showing what we have */ }
-  }, [project.projectId]);
-  useEffect(() => { setCurrent(project); void refreshProject(); }, [project, refreshProject]);
 
   async function runDedup() {
     if (!confirm(`Remove duplicate chunks for "${brand}"? Keeps the newest of each duplicate group.`)) return;
@@ -182,7 +189,7 @@ export function KnowledgeBase({ project }: { project: Project }) {
     <>
       <OkfStudio project={current} />
       <PackSettingsEditor project={current} onSaved={() => { void load(); void refreshProject(); }} />
-      <IngestionSources project={project} onSaved={load} />
+      <IngestionSources project={current} onSaved={() => { void refreshProject(); void load(); }} />
       <div className="ctop">
         <div>
           <h1 className="pageh">Knowledge Base</h1>
@@ -209,14 +216,14 @@ export function KnowledgeBase({ project }: { project: Project }) {
         <div className="between">
           <h4><Globe size={15} style={{ verticalAlign: "-3px", marginRight: 6 }} />Knowledge source</h4>
           <div style={{ display: "flex", gap: 8 }}>
-            <button className="btn" onClick={saveSource} disabled={srcSaving}>
+            <button className="btn" onClick={() => void saveSource()} disabled={srcSaving}>
               <Save size={13} style={{ verticalAlign: "-2px", marginRight: 5 }} />
               {srcSaving ? "Saving…" : srcSaved ? "Saved ✓" : "Save source"}
             </button>
             <button
               className="btn y"
               onClick={() => startIngest(5)}
-              disabled={job?.status === "running" || job?.status === "queued"}
+              disabled={srcSaving || job?.status === "running" || job?.status === "queued"}
               title="Ingest a small test batch (5 pages) first"
             >
               <Play size={13} style={{ verticalAlign: "-2px", marginRight: 5 }} />
@@ -225,7 +232,7 @@ export function KnowledgeBase({ project }: { project: Project }) {
             <button
               className="btn y"
               onClick={() => startIngest()}
-              disabled={job?.status === "running" || job?.status === "queued"}
+              disabled={srcSaving || job?.status === "running" || job?.status === "queued"}
             >
               <Play size={13} style={{ verticalAlign: "-2px", marginRight: 5 }} />
               Start ingest

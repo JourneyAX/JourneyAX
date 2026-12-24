@@ -46,13 +46,13 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 const PAGE_SIZE = 50;
 
 async function getJson(url: string): Promise<any> {
-  const res = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
+  const res = await fetch(url, { redirect: 'error', headers: { Accept: 'application/json', 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} @ ${url}`);
   return res.json();
 }
 
 /** Walk the catalogue category tree; return every category id (top + descendants). */
-export async function enumerateCategories(cfg: WsConfig, log?: (m: string) => void): Promise<string[]> {
+async function enumerateCategories(cfg: WsConfig, log?: (m: string) => void): Promise<string[]> {
   const { base, storeId, catalogId } = cfg;
   const ids = new Set<string>();
   const visit = async (parent: '@top' | string, depth: number): Promise<void> => {

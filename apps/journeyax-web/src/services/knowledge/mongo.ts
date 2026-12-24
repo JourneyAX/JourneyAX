@@ -1,45 +1,24 @@
-import { Db, Collection } from 'mongodb';
-import { connectToDatabase } from '@journeyax/database';
-import { KnowledgeDocument } from './types';
+import type { Db } from 'mongodb';
+import type { DocumentMetadata } from './types';
+import { chunkContent } from './chunker';
+import { embedTexts } from './embedder';
 
-const DB_NAME = 'journeyx';
-const COLLECTION_NAME = 'documents';
-
-export async function getDb(): Promise<Db> {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) throw new Error('MONGODB_URI not set in environment');
-
-  const { db } = await connectToDatabase(uri, DB_NAME);
-  return db;
-}
-
-export async function getCollection(): Promise<Collection<KnowledgeDocument>> {
-  const database = await getDb();
-  return database.collection<KnowledgeDocument>(COLLECTION_NAME);
-}
-
-// ── Insert documents (idempotent: upsert by sourceUrl + chunkIndex) ─────
-// Upsert so re-ingesting a product replaces its doc instead of creating a
-// duplicate — safe to re-run against the live catalogue.
-export async function insertDocuments(docs: KnowledgeDocument[]): Promise<number> {
-  if (docs.length === 0) return 0;
-  const col = await getCollection();
-  const ops = docs.map((d: any) => ({
+// HTML and WebSphere share the same retrieval keys and chunk ordering.
+export async function indexPage(db: Db, projectId: string, sourceUrl: string, title: string, content: string, metadata: DocumentMetadata): Promise<number> {
+  if (!projectId || metadata.brand !== projectId) throw new Error('Document project mismatch');
+  const chunks = chunkContent(content, title, metadata.type);
+  if (!chunks.length) return 0;
+  const embeddings = await embedTexts(chunks);
+  const now = new Date();
+  await db.collection('documents').bulkWrite(chunks.map((chunk, chunkIndex) => ({
     updateOne: {
-      // projectId in the key when present (isolation contract); legacy docs
-      // without projectId keep the old key so re-ingests stay idempotent.
-      filter: d.projectId
-        ? { projectId: d.projectId, sourceUrl: d.sourceUrl, chunkIndex: d.chunkIndex }
-        : { sourceUrl: d.sourceUrl, chunkIndex: d.chunkIndex },
-      update: { $set: d },
+      filter: { projectId, sourceUrl, chunkIndex },
+      update: { $set: {
+        projectId, brand: projectId, sourceUrl, title, content, chunk, chunkIndex, metadata,
+        embedding: embeddings[chunkIndex], crawledAt: now, updatedAt: now,
+      } },
       upsert: true,
     },
-  }));
-  const result = await col.bulkWrite(ops as any[]);
-  return (result.upsertedCount || 0) + (result.modifiedCount || 0);
-}
-
-// ── Close connection ───────────────────────────────────────────────────
-export async function closeConnection(): Promise<void> {
-  console.log('MongoDB connection close requested (managed by shared client pool)');
+  })));
+  return chunks.length;
 }

@@ -4,7 +4,7 @@ export interface CommercePricingPolicy { currency: string; symbol?: string; taxR
 
 /** Tax, discounts and checkout validity come from the immutable merchant policy, never from tool input. */
 export function priceCommerceLines(lines: Array<QuoteLine & { currency?: string }>, pricing: CommercePricingPolicy | undefined, requestedCurrency?: string): Pick<CommerceQuote, 'lines' | 'currency' | 'symbol' | 'subtotal' | 'discountRate' | 'discount' | 'taxRate' | 'tax' | 'total' | 'validation'> {
-  const currencies = [...new Set(lines.map(line => (line as any).currency).filter(Boolean))];
+  const currencies = [...new Set(lines.map(line => line.currency).filter(Boolean))];
   if (currencies.length > 1) throw new Error('Mixed currencies detected across quote items.');
   const currency = currencies[0] ?? pricing?.currency;
   if (!currency || !/^[A-Z]{3}$/.test(currency)) throw new Error('Missing authoritative currency (requestedCurrency cannot be sole authority).');

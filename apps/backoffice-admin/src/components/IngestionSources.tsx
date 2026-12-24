@@ -37,11 +37,13 @@ export function IngestionSources({ project, onSaved }: { project: Project; onSav
   async function save() {
     setSaving(true); setError(null); setSaved(false);
     try {
+      const latest = await projectApi.get(project.projectId);
       await projectApi.update(project.projectId, {
-        knowledgeSource: { ...(project.knowledgeSource || {}), sources: sources.filter((s) => s.id.trim()) },
+        knowledgeSource: { ...latest.knowledgeSource, sources: sources.filter((s) => s.id.trim()) },
       } as never);
       setSaved(true); onSaved?.(); setTimeout(() => setSaved(false), 2500);
-    } catch (e) { setError((e as Error).message); } finally { setSaving(false); }
+      return true;
+    } catch (e) { setError((e as Error).message); return false; } finally { setSaving(false); }
   }
 
   /** Poll the job until it finishes so operators see live progress. */
@@ -50,22 +52,32 @@ export function IngestionSources({ project, onSaved }: { project: Project; onSav
     poll.current = setInterval(async () => {
       try {
         const r = await authedFetch(`/api/knowledge/run?projectId=${encodeURIComponent(project.projectId)}&jobId=${jobId}`);
-        if (!r.ok) return;
+        if (!r.ok) throw new Error('Could not read ingestion status (HTTP ' + r.status + ').');
         const j = await r.json();
+        if (!j.found) throw new Error('Job not found in this project.');
         setJob(j);
         if (j.status === "completed" || j.status === "failed") {
           if (poll.current) clearInterval(poll.current);
           setBusy(false);
         }
-      } catch { /* keep polling */ }
+      } catch (e) {
+        if (poll.current) clearInterval(poll.current);
+        setBusy(false);
+        setError((e as Error).message);
+      }
     }, 2500);
   }, [project.projectId]);
 
-  useEffect(() => () => { if (poll.current) clearInterval(poll.current); }, []);
+  useEffect(() => {
+    setJob(null);
+    setBusy(false);
+    return () => { if (poll.current) clearInterval(poll.current); };
+  }, [project.projectId]);
 
   async function run(only?: string[]) {
     setBusy(true); setError(null); setJob(null);
     try {
+      if (!(await save())) { setBusy(false); return; }
       const r = await authedFetch(`/api/knowledge/run`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ projectId: project.projectId, only }),
@@ -78,6 +90,7 @@ export function IngestionSources({ project, onSaved }: { project: Project; onSav
   }
 
   const enabledCount = sources.filter((s) => s.enabled !== false).length;
+  const pipelineEnabled = sources.some(s => s.enabled !== false && s.type !== 'html');
 
   return (
     <div className="panel">
@@ -176,18 +189,22 @@ export function IngestionSources({ project, onSaved }: { project: Project; onSav
           <Save size={13} style={{ verticalAlign: "-2px", marginRight: 6 }} />
           {saving ? "Saving…" : saved ? "Saved ✓" : "Save sources"}
         </button>
-        <button className="btn" onClick={() => run()} disabled={busy || !enabledCount}
+        <button className="btn" onClick={() => run()} disabled={saving || busy || !pipelineEnabled}
           style={{ border: "1px solid var(--jx-black)", background: "var(--jx-black)", color: "#fff", borderRadius: 8, padding: "9px 14px", cursor: busy ? "default" : "pointer", fontWeight: 700, fontSize: 12.5 }}>
           <Play size={13} style={{ verticalAlign: "-2px", marginRight: 6 }} />
           {busy ? "Running…" : "Run full ingestion"}
         </button>
         {INGEST_STAGES.map((st) => (
-          <button key={st.id} onClick={() => run([st.id])} disabled={busy}
+          <button key={st.id} onClick={() => run([st.id])} disabled={saving || busy}
             style={{ border: "1px solid var(--jx-gray-300)", background: "var(--jx-white)", borderRadius: 8, padding: "8px 11px", cursor: busy ? "default" : "pointer", fontSize: 12 }}>
             {st.label}
           </button>
         ))}
       </div>
+
+      {sources.some(s => s.type === 'html' && s.enabled !== false) && (
+        <p className="micro">Use Start ingest in Knowledge source for website pages. Run full ingestion processes the configured catalogue and document stages.</p>
+      )}
 
       {/* live job progress */}
       {job && (

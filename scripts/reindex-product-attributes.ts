@@ -7,23 +7,17 @@
  * attribute definitions, storing the extracted fields in `attributes` on each product.
  *
  * Usage:
- *   npx tsx scripts/reindex-product-attributes.ts [--tenant <tenantId>] [--batch-size <n>] [--dry-run]
+ *   npx tsx scripts/reindex-product-attributes.ts --tenant <tenantId> --mapping <catalog-mapping.json> [--batch-size <n>] [--dry-run]
  */
 
 import * as fs from 'fs';
-import * as path from 'path';
-import { extractProductAttributes } from '../packages/ingestion/src/product-attributes';
-
-if (typeof (process as any).loadEnvFile === 'function' && fs.existsSync('.env')) {
-  try {
-    (process as any).loadEnvFile('.env');
-  } catch {}
-}
+import { parseArgs } from 'node:util';
+import { extractProductAttributes } from '../packages/ingestion/src';
 
 export interface ReindexOptions {
   db?: any;
-  tenantId?: string;
-  attributeDefinitions?: Record<string, any>;
+  tenantId: string;
+  attributeDefinitions: NonNullable<Parameters<typeof extractProductAttributes>[1]>;
   batchSize?: number;
   dryRun?: boolean;
   log?: (msg: string) => void;
@@ -35,9 +29,19 @@ export interface ReindexResult {
   extractedCounts: Record<string, number>;
 }
 
-export async function reindexProductAttributes(options: ReindexOptions = {}): Promise<ReindexResult> {
+export async function reindexProductAttributes(options: ReindexOptions): Promise<ReindexResult> {
   const log = options.log || console.log;
-  const batchSize = options.batchSize || 500;
+  const batchSize = options.batchSize ?? 500;
+  const tenantId = typeof options.tenantId === 'string' ? options.tenantId.trim() : '';
+  if (!tenantId) throw new Error('A tenant is required to reindex product attributes.');
+  if (!Number.isSafeInteger(batchSize) || batchSize < 1) throw new Error('Expected a positive integer batch size.');
+  const defs = options.attributeDefinitions;
+  if (!defs || typeof defs !== 'object' || Array.isArray(defs) || !Object.keys(defs).length) throw new Error('Missing catalogMapping.attributeDefinitions.');
+  for (const key of Object.keys(defs)) {
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key) || ['_id', 'tenantId', 'projectId', 'attributes', 'specs', '__proto__', 'constructor', 'prototype'].includes(key)) {
+      throw new Error('Invalid or reserved product attribute name: ' + key);
+    }
+  }
   const dryRun = Boolean(options.dryRun);
 
   let db = options.db;
@@ -56,32 +60,10 @@ export async function reindexProductAttributes(options: ReindexOptions = {}): Pr
   }
 
   try {
-    // Load attribute definitions from mapping or pack release if not provided
-    let defs = options.attributeDefinitions;
-    if (!defs) {
-      const mappingPath = path.resolve('docs/migrations/placemakers-catalog-mapping.json');
-      if (fs.existsSync(mappingPath)) {
-        const raw = fs.readFileSync(mappingPath, 'utf8');
-        const parsed = JSON.parse(raw);
-        defs = parsed.catalogMapping?.attributeDefinitions;
-      }
-    }
-
-    if (!defs || Object.keys(defs).length === 0) {
-      log('No attribute definitions found to re-index with.');
-      return { totalScanned: 0, totalUpdated: 0, extractedCounts: {} };
-    }
-
     log(`Re-indexing product attributes with definitions: ${Object.keys(defs).join(', ')}...`);
 
-    const filter: Record<string, any> = {};
-    if (options.tenantId) {
-      filter.$or = [
-        { projectId: options.tenantId },
-        { tenantId: options.tenantId },
-      ];
-    }
-
+    // Legacy rows can have tenantId alone. A projectId takes precedence.
+    const filter = { $or: [{ projectId: tenantId }, { projectId: { $exists: false }, tenantId }] };
     const collection = db.collection('products');
     const cursor = collection.find(filter);
     let totalScanned = 0;
@@ -103,20 +85,12 @@ export async function reindexProductAttributes(options: ReindexOptions = {}): Pr
           extractedCounts[k] = (extractedCounts[k] || 0) + 1;
         }
 
-        const updateSet: Record<string, any> = {
-          attributes: {
-            ...(doc.attributes || {}),
-            ...extracted,
-          },
-        };
-        for (const [k, v] of Object.entries(extracted)) {
-          updateSet[k] = v;
-        }
+        const updateSet = { ...extracted, attributes: { ...doc.attributes, ...extracted } };
 
         if (!dryRun) {
           bulkOps.push({
             updateOne: {
-              filter: { _id: doc._id },
+              filter: { _id: doc._id, ...filter },
               update: { $set: updateSet },
             },
           });
@@ -124,16 +98,14 @@ export async function reindexProductAttributes(options: ReindexOptions = {}): Pr
         totalUpdated++;
 
         if (bulkOps.length >= batchSize) {
-          if (!dryRun) {
-            await collection.bulkWrite(bulkOps);
-            bulkOps = [];
-          }
+          await collection.bulkWrite(bulkOps);
+          bulkOps = [];
           log(`  Processed ${totalScanned} products (${totalUpdated} updated so far)...`);
         }
       }
     }
 
-    if (bulkOps.length > 0 && !dryRun) {
+    if (bulkOps.length > 0) {
       await collection.bulkWrite(bulkOps);
     }
 
@@ -151,22 +123,20 @@ export async function reindexProductAttributes(options: ReindexOptions = {}): Pr
 }
 
 if (require.main === module) {
-  const args = process.argv.slice(2);
-  let tenantId: string | undefined;
-  let dryRun = false;
-
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--tenant' && args[i + 1]) {
-      tenantId = args[++i];
-    } else if (args[i] === '--dry-run') {
-      dryRun = true;
-    }
-  }
-
-  reindexProductAttributes({ tenantId, dryRun })
-    .then(() => process.exit(0))
-    .catch((err) => {
-      console.error('Reindex failed:', err);
-      process.exit(1);
-    });
+  const { values } = parseArgs({ options: {
+    tenant: { type: 'string' }, mapping: { type: 'string' },
+    'batch-size': { type: 'string', default: '500' }, 'dry-run': { type: 'boolean' },
+  } });
+  if (!values.tenant || !values.mapping) throw new Error('Supply --tenant <id> --mapping <catalog-mapping.json>.');
+  if (fs.existsSync('.env')) process.loadEnvFile?.('.env');
+  const mapping = JSON.parse(fs.readFileSync(values.mapping, 'utf8'));
+  reindexProductAttributes({
+    tenantId: values.tenant,
+    attributeDefinitions: (mapping.catalogMapping ?? mapping).attributeDefinitions,
+    batchSize: Number(values['batch-size']),
+    dryRun: values['dry-run'],
+  }).catch((err) => {
+    console.error('Reindex failed:', err);
+    process.exitCode = 1;
+  });
 }

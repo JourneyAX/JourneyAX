@@ -22,7 +22,7 @@ const ONLY = arg('only')?.split(',').map((s) => s.trim()).filter(Boolean);
 const PROJECT_API = process.env.PROJECT_SERVICE_URL_HTTP || process.env.PROJECT_SERVICE_URL || 'http://localhost:8082';
 const INTERNAL_KEY = process.env.INTERNAL_API_KEY || '';
 
-if (!PROJECT_ID) { console.error('Usage: run-ingest.ts --project <projectId>'); process.exit(1); }
+if (!PROJECT_ID || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(PROJECT_ID)) { console.error('Usage: run-ingest.ts --project <projectId>'); process.exit(1); }
 
 async function main() {
   const uri = process.env.MONGODB_URI;
@@ -32,7 +32,7 @@ async function main() {
   const db = client.db('journeyx');
   const jobs = db.collection('ingest_jobs');
 
-  const jobFilter = JOB_ID ? { _id: new ObjectId(JOB_ID) } : null;
+  const jobFilter = JOB_ID ? { _id: new ObjectId(JOB_ID), projectId: PROJECT_ID } : null;
   const t0 = Date.now();
   const stamp = () => {
     const s = Math.floor((Date.now() - t0) / 1000);
@@ -57,13 +57,17 @@ async function main() {
       headers: { 'X-Tenant-ID': PROJECT_ID!, 'X-Internal-Key': INTERNAL_KEY },
     });
     if (!res.ok) throw new Error(`project "${PROJECT_ID}" not found (HTTP ${res.status})`);
-    const project: any = await res.json();
+    const project = await res.json();
+    if (project.projectId !== PROJECT_ID) throw new Error('Unexpected ingestion project.');
     const ks = project.knowledgeSource || {};
     const sources: SourceItem[] = Array.isArray(ks.sources) ? ks.sources : [];
-    if (!sources.length) {
+    if (!sources.some(source => source.enabled !== false)) {
       throw new Error('No knowledgeSource.sources[] configured — add sources in the back-office Knowledge tab.');
     }
     const ingestModel = project.ai?.ingestModel || project.ai?.model || process.env.INGEST_MODEL || 'gpt-5-mini';
+    if (!ONLY && sources.every(s => s.enabled === false || s.type === 'html')) {
+      throw new Error('Use the page importer for HTML-only projects.');
+    }
     // Relationship extraction is harder reasoning than narrative writing, so a
     // project may point it at a stronger model. Falls back to the ingest model.
     const extractModel = project.ai?.extractModel || undefined;

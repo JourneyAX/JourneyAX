@@ -1,19 +1,20 @@
-/**
- * Standalone attribute extraction function to extract structured attributes
- * from any product document using catalogue attribute definitions.
- */
+// Business Pack mappings are also read from JSON by the offline catalogue tools.
+interface AttributeRule {
+  extractionPatterns?: string[];
+  normalizer?: string;
+  equivalenceTable?: Record<string, string[]>;
+}
+
+function comparisonKey(value: string): string {
+  return value.toLowerCase().replace(/\s+/g, '');
+}
+
 export function extractProductAttributes(
-  doc: {
-    name?: string;
-    title?: string;
-    description?: string;
-    features?: string;
-    category?: string;
-    specs?: Record<string, any>;
-    attributes?: Record<string, any>;
-    [k: string]: any;
+  doc: Record<string, unknown> & {
+    specs?: Record<string, unknown>;
+    attributes?: Record<string, unknown>;
   },
-  attributeDefinitions?: Record<string, any>
+  attributeDefinitions?: Record<string, AttributeRule>
 ): Record<string, string> {
   if (!attributeDefinitions || typeof attributeDefinitions !== 'object') return {};
   const extracted: Record<string, string> = {};
@@ -21,19 +22,20 @@ export function extractProductAttributes(
   const fullText = [doc.title || doc.name, doc.description, doc.features, doc.category, specText].filter(Boolean).join(' ');
 
   for (const [attrName, def] of Object.entries(attributeDefinitions)) {
-    if (!def || typeof def !== 'object') continue;
+    if (!def || typeof def !== 'object' || ['__proto__', 'constructor', 'prototype'].includes(attrName)) continue;
     let matchedVal: string | undefined;
 
     if (doc.specs?.[attrName] != null) {
       matchedVal = String(doc.specs[attrName]).trim();
     } else if (doc.attributes?.[attrName] != null) {
       matchedVal = String(doc.attributes[attrName]).trim();
-    } else if (doc[attrName] != null && typeof doc[attrName] === 'string') {
-      matchedVal = String(doc[attrName]).trim();
+    } else if (typeof doc[attrName] === 'string') {
+      matchedVal = doc[attrName].trim();
     }
 
-    if (!matchedVal && Array.isArray((def as any).extractionPatterns)) {
-      for (const pattern of (def as any).extractionPatterns) {
+    if (!matchedVal && Array.isArray(def.extractionPatterns)) {
+      for (const pattern of def.extractionPatterns) {
+        if (typeof pattern !== 'string' || !pattern) continue;
         try {
           const m = fullText.match(new RegExp(pattern, 'i'));
           if (m) {
@@ -47,8 +49,8 @@ export function extractProductAttributes(
     }
 
     if (matchedVal) {
-      let norm = matchedVal.trim();
-      const normalizer = (def as any).normalizer;
+      let norm = matchedVal;
+      const normalizer = def.normalizer;
       if (normalizer === 'remove_spaces') {
         norm = norm.replace(/\s+/g, '');
       } else if (normalizer === 'trim_lower') {
@@ -56,13 +58,13 @@ export function extractProductAttributes(
       }
 
       // Canonicalize to primary equivalence key if present in equivalenceTable
-      const table = (def as any).equivalenceTable;
+      const table = def.equivalenceTable;
       if (table && typeof table === 'object') {
-        const normKey = norm.toLowerCase().replace(/\s+/g, '');
+        const normKey = comparisonKey(norm);
         for (const [canonicalKey, cluster] of Object.entries(table)) {
           if (
-            canonicalKey.toLowerCase().replace(/\s+/g, '') === normKey ||
-            (Array.isArray(cluster) && cluster.some((c: string) => c.toLowerCase().replace(/\s+/g, '') === normKey))
+            comparisonKey(canonicalKey) === normKey ||
+            (Array.isArray(cluster) && cluster.some(c => typeof c === 'string' && comparisonKey(c) === normKey))
           ) {
             norm = canonicalKey;
             break;

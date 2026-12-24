@@ -292,6 +292,8 @@ export function isRegistrationPath(path: string): boolean {
 
 export function isCacheable(method: string, path: string): boolean {
   if (method !== 'GET') return false;
+  // A job log is private to the tenant's ingestion operators and changes while polled.
+  if (/\/products\/ingest(?:\/|[?#]|$)/i.test(path.replace(/\/{2,}/g, '/'))) return false;
   if (NO_CACHE_PREFIXES.some(p => path.startsWith(p))) return false;
   const { domain } = parseRoute(path);
   return !!domain && PUBLIC_CACHE_DOMAINS.has(domain);

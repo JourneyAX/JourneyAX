@@ -3,7 +3,7 @@ import { BusinessPackLoader, getVerifiedBusinessPackMetadata, resolveCatalogMapp
 import { connectToDatabase } from '@journeyax/database';
 import { getOrSet, cacheKey, invalidateProject, MAX_TTL_SECONDS } from '@journeyax/cache';
 import { createHash } from 'crypto';
-import { Db, Collection } from 'mongodb';
+import { Db, Collection, ObjectId } from 'mongodb';
 import OpenAI from 'openai';
 
 const DB_NAME = 'journeyx';
@@ -898,7 +898,17 @@ export class ProductService {
   // The pipeline is spawned as a detached worker: ingestion takes minutes-to-hours
   // and must never block an HTTP request. All of WHAT to ingest comes from the
   // project's own config, so this endpoint is brand-agnostic.
-  async startIngest(projectId: string, only?: string[]): Promise<{ ok: boolean; jobId?: string; error?: string }> {
+  async startIngest(projectId: string, only?: string[], pages = false, limit?: number): Promise<{ ok: boolean; jobId?: string; error?: string }> {
+    if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(projectId)) return { ok: false, error: 'Invalid ingestion project.' };
+    if (limit !== undefined && (!pages || !Number.isInteger(limit) || limit < 1 || limit > 2000)) {
+      return { ok: false, error: 'Page limits must be integers from 1 to 2000 and apply only to page imports.' };
+    }
+    if (only !== undefined && (pages || !Array.isArray(only) || !only.length || only.some(name => typeof name !== 'string' || !/^[a-z-]+$/.test(name)))) {
+      return { ok: false, error: 'Select valid catalogue stages or omit only for a full pipeline.' };
+    }
+    if (pages && !process.env.INGEST_PAGE_ORIGINS?.trim()) {
+      return { ok: false, error: 'Configure INGEST_PAGE_ORIGINS with the approved HTTPS origins before running the page importer.' };
+    }
     const db = await this.getDb();
     const jobs = db.collection('ingest_jobs');
 
@@ -907,7 +917,7 @@ export class ProductService {
 
     const { insertedId } = await jobs.insertOne({
       projectId, status: 'queued', progress: {}, log: [],
-      only: only?.length ? only : null, createdAt: new Date(), updatedAt: new Date(),
+      worker: pages ? 'pages' : 'pipeline', only: only ?? null, limit, createdAt: new Date(), updatedAt: new Date(),
     });
     const jobId = String(insertedId);
 
@@ -916,8 +926,10 @@ export class ProductService {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const path = require('path');
     const cwd = process.env.INGEST_WORKER_CWD || path.resolve(process.cwd(), '../journeyax-web');
-    const args = ['tsx', 'src/scripts/run-ingest.ts', '--project', projectId, '--job', jobId];
-    if (only?.length) args.push('--only', only.join(','));
+    const script = pages ? 'src/scripts/ingest-project.ts' : 'src/scripts/run-ingest.ts';
+    const args = ['--no-install', 'tsx', script, '--project', projectId, '--job', jobId];
+    if (only) args.push('--only', only.join(','));
+    if (limit !== undefined) args.push('--limit', String(limit));
     try {
       // Large catalogue PDFs (hundreds of MB) need more than Node's ~4GB default
       // heap even with windowed extraction, since the source buffer stays resident.
@@ -936,6 +948,14 @@ export class ProductService {
         cwd, detached: true, env,
         stdio: quiet ? 'ignore' : ['ignore', 'inherit', 'inherit'],
       });
+      const failUnfinished = (message: string) => {
+        void jobs.updateOne({ _id: insertedId, projectId, status: { $in: ['queued', 'running'] } },
+          { $set: { status: 'failed', error: message, finishedAt: new Date() } })
+          .catch((e: Error) => console.error('Could not record ingestion worker failure', e.message));
+      };
+      child.once('error', (error: Error) => failUnfinished(error.message));
+      // A normal worker has already written a terminal status before exiting.
+      child.once('exit', (code: number | null) => failUnfinished('Worker ended without reporting completion (code ' + code + ').'));
       child.unref();
     } catch (e) {
       await jobs.updateOne({ _id: insertedId }, { $set: { status: 'failed', error: (e as Error).message } });
@@ -945,14 +965,12 @@ export class ProductService {
   }
 
   async getIngestJob(projectId: string, jobId: string): Promise<Record<string, unknown>> {
-    const db = await this.getDb();
-    let doc: any = null;
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { ObjectId } = require('mongodb');
-      doc = await db.collection('ingest_jobs').findOne({ _id: new ObjectId(jobId) });
-    } catch { /* malformed id */ }
-    if (!doc || doc.projectId !== projectId) return { found: false };
+    if (jobId !== 'latest' && !/^[0-9a-f]{24}$/i.test(jobId)) return { found: false };
+    const jobs = (await this.getDb()).collection('ingest_jobs');
+    const doc = jobId === 'latest'
+      ? await jobs.findOne({ projectId }, { sort: { createdAt: -1, _id: -1 } })
+      : await jobs.findOne({ projectId, _id: new ObjectId(jobId) });
+    if (!doc) return { found: false };
     const { _id, log, ...rest } = doc;
     return { found: true, jobId: String(_id), ...rest, log: (log || []).slice(-40) };
   }

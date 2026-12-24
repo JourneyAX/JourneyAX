@@ -8,7 +8,7 @@
  * string checks scattered across the codebase.
  */
 
-export type Role = 'admin' | 'manager' | 'buyer' | 'guest';
+type Role = 'admin' | 'manager' | 'buyer' | 'guest';
 
 export type Permission =
   | 'project.read'
@@ -39,7 +39,7 @@ const MANAGER: Permission[] = [
 // Platform admin: everything, including cross-tenant + secret rotation + user mgmt.
 const ADMIN: Permission[] = [...MANAGER, 'project.list', 'secret.rotate', 'user.manage'];
 
-export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
+const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   guest: GUEST,
   buyer: BUYER,
   manager: MANAGER,
@@ -69,12 +69,12 @@ export function permissionsFor(role: string | undefined): Permission[] {
  * `null` ⇒ no permission required beyond a valid (or anonymous, where allowed)
  * identity — used for customer-facing chat.
  */
-export interface DomainPolicy {
+interface DomainPolicy {
   read?: Permission | null;   // GET/HEAD
   write?: Permission | null;  // POST/PUT/PATCH/DELETE
 }
 
-export const GATEWAY_POLICY: Record<string, DomainPolicy> = {
+const GATEWAY_POLICY: Record<string, DomainPolicy> = {
   commerce:      { read: null, write: null },              // customer chat/order — anon allowed upstream
   products:      { read: null, write: 'config.edit' },     // public search; writes need edit
   projects:      { read: 'project.read', write: 'config.edit' },

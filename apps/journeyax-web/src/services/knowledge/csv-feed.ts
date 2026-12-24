@@ -16,11 +16,8 @@
  * Facts are queried; understanding is retrieved.
  */
 import { parse } from 'csv-parse';
-import { createReadStream, existsSync, mkdirSync, statSync } from 'fs';
-import { createWriteStream } from 'fs';
-import { Readable } from 'stream';
-import { pipeline } from 'stream/promises';
-import path from 'path';
+import { createReadStream } from 'node:fs';
+import { downloadSource } from './source-file';
 
 export interface FeedUrls {
   productUS?: string;
@@ -30,7 +27,7 @@ export interface FeedUrls {
   inventory?: string;
 }
 
-export interface Variant {
+interface Variant {
   itemSku: string;
   color?: string;
   colorHex?: string;
@@ -77,26 +74,18 @@ export interface CanonicalProduct {
   originalPrice?: { min: number; max: number };  // pre-markdown price when on sale
 }
 
-const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120 Safari/537.36';
-
-/** Download a feed to a local cache (resumable across runs); returns the path. */
-export async function cacheFeed(url: string, cacheDir: string): Promise<string> {
-  mkdirSync(cacheDir, { recursive: true });
-  const file = path.join(cacheDir, path.basename(new URL(url).pathname));
-  // Re-use a cached file if it looks complete (non-trivial size).
-  if (existsSync(file) && statSync(file).size > 1024) return file;
-  const res = await fetch(url, { headers: { 'User-Agent': UA } });
-  if (!res.ok || !res.body) throw new Error(`feed download failed ${res.status}: ${url}`);
-  await pipeline(Readable.fromWeb(res.body as any), createWriteStream(file));
-  return file;
-}
-
 /** Stream a CSV, invoking `onRow` per record (keeps 40MB+ feeds off the heap). */
-export async function streamCsv(file: string, onRow: (row: Record<string, string>) => void): Promise<number> {
+async function streamCsv(file: string, onRow: (row: Record<string, string>) => void): Promise<number> {
   let n = 0;
-  const parser = createReadStream(file).pipe(parse({ columns: true, skip_empty_lines: true, relax_quotes: true, relax_column_count: true }));
-  for await (const row of parser) { onRow(row as Record<string, string>); n++; }
-  return n;
+  const source = createReadStream(file);
+  const parser = source.pipe(parse({ columns: true, skip_empty_lines: true, relax_quotes: true, relax_column_count: true }));
+  source.once('error', e => parser.destroy(e));
+  try {
+    for await (const row of parser) { onRow(row as Record<string, string>); n++; }
+    return n;
+  } finally {
+    source.destroy();
+  }
 }
 
 const num = (v?: string): number | undefined => {
@@ -205,14 +194,14 @@ export async function buildCatalogue(
   ];
   for (const pass of passes) {
     if (!pass.url) continue;
-    const file = await cacheFeed(pass.url, cacheDir);
+    const file = await downloadSource(pass.url, cacheDir);
     const n = await streamCsv(file, (row) => foldRow(map, row, { currency: pass.currency, sublimation: pass.sublimation }));
     log(`${pass.label}: ${n.toLocaleString()} rows → ${map.size.toLocaleString()} products`);
   }
 
   // Live inventory join (Item_SKU → qty), summed across warehouses.
   if (feeds.inventory) {
-    const file = await cacheFeed(feeds.inventory, cacheDir);
+    const file = await downloadSource(feeds.inventory, cacheDir);
     const stock = new Map<string, number>();
     const n = await streamCsv(file, (row) => {
       const sku = clean(row.Item_SKU); const q = num(row.Item_Qty);
@@ -220,12 +209,12 @@ export async function buildCatalogue(
     });
     let joined = 0;
     for (const p of map.values()) {
-      let total = 0;
+      let total: number | undefined;
       for (const v of p.variants) {
         const q = stock.get(v.itemSku);
-        if (q != null) { v.stock = q; total += q; joined++; }
+        if (q != null) { v.stock = q; total = (total ?? 0) + q; joined++; }
       }
-      if (total > 0) p.totalStock = total;
+      if (total !== undefined) p.totalStock = total;
     }
     log(`inventory: ${n.toLocaleString()} rows → ${joined.toLocaleString()} variants stocked`);
   }

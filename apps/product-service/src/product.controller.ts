@@ -341,7 +341,7 @@ export class ProductController {
     @Param('projectId') projectId: string,
     @Headers('x-internal-key') internalKeyHeader: string,
     @Headers('x-user-permissions') permissions: string,
-    @Body() body: { only?: string[] },
+    @Body() body: { only?: string[]; worker?: string; limit?: number },
   ) {
     const key = internalKey();
     const isInternal = !!key && internalKeyHeader === key;
@@ -349,11 +349,15 @@ export class ProductController {
     if (!isInternal && !perms.includes('knowledge.ingest')) {
       throw new HttpException("This action requires the 'knowledge.ingest' permission.", HttpStatus.FORBIDDEN);
     }
-    return this.productService.startIngest((projectId || '').toLowerCase(), body?.only);
+    if (body?.worker !== undefined && body.worker !== 'pages' && body.worker !== 'pipeline') {
+      throw new HttpException('Unknown ingestion worker.', HttpStatus.BAD_REQUEST);
+    }
+    return this.productService.startIngest((projectId || '').toLowerCase(), body?.only, body?.worker === 'pages', body?.limit);
   }
 
   /** Ingestion job status (live progress + log tail). */
   @Get('ingest/:jobId')
+  @UseGuards(ProductWriteGuard)
   async ingestStatus(@Param('projectId') projectId: string, @Param('jobId') jobId: string) {
     return this.productService.getIngestJob((projectId || '').toLowerCase(), jobId);
   }

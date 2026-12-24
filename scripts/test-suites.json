@@ -154,7 +154,7 @@
     },
     "tsc:ingestion": {
       "cwd": "packages/ingestion",
-      "command": "npx tsc --noEmit -p ."
+      "command": "npx tsc --noEmit -p . && node --import tsx --test test/catalogue.spec.ts"
     },
     "tsc:capability-sdk": {
       "cwd": "packages/capability-sdk",

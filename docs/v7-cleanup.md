@@ -212,3 +212,41 @@ Commerce Service no longer declares a direct UI Cards dependency. Runtime handle
 Studio's visual editor now preserves both placements when a template reuses an element, such as the product-detail tile shared by Suggestions and Similar Products. Saving from the editor gives each placement its own node ID and keeps its contents, bindings and actions. The regular test runner now checks all 25 Studio template round trips, editor placement rules and the UI Cards package typecheck.
 
 The uncached monorepo build passed **25/25 targets**, and the full test runner passed **70/70 suites**. Offline Chromium verified storefront theme changes, scoped Studio preview colours, a white product-image background with the white surface token, both carousels after an editor round trip, and cart and clarification button payloads. Two guide and content-page tokenizers use explicit array types for the public-path typecheck. The guide and content-page tests passed with the same search behaviour.
+
+## Ingestion and Shared Types
+
+V7 uses two different ingestion entry points. The small Ingestion package extracts product attributes for catalogue maintenance and conversation evaluation. Studio starts the web workers for imports. Removing those workers would break imports even though the package builds separately.
+
+### Package files and consumers
+
+| File under src | What V7 uses |
+|---|---|
+| Ingestion · `index.ts` | One public entry for the reindexer, evaluation and extraction checks. |
+| Ingestion · `product-attributes.ts` | `extractProductAttributes` reads specs, attributes and product fields before trying merchant patterns. `comparisonKey` matches aliases regardless of spaces or case. The mapping defines the output names and normalization. Both functions are used. |
+| Shared Types · `index.ts` | Re-exports the active modules. Removed 12 unused contracts for tenants, users, bills of materials, quotes, connector configuration, catalogue sync, leads and checkout. The separate commerce quote contract is active. |
+| `principal.ts` | `principalFrom` builds the caller identity. Staff and audience checks, group normalization and group bounds support authorization. Removed the unused anonymous ID. |
+| `rbac.ts` | `can`, `permissionsFor` and `requiredPermission` handle permission checks, UI access and route policy. Kept the permission tables private. |
+| `tenancy.ts` | `isPlatformTenantId` and `checkSelfServiceTenant` protect tenant creation. Reserved IDs, format checks and normalization stay internal. |
+| `service-url.ts` | `resolveServiceUrl` locates services. `UNATTRIBUTED_PRINCIPAL` marks calls without a named caller. |
+| `measure.ts` and `catalogue-evidence.ts` | `humanizeMeasure` and `metricLengthEquivalents` support catalogue matching and display. `isCatalogueAbsenceStatement` identifies claims about missing products. |
+| `commerce.ts` | Quote input lines, calculated lines, validation, status and the saved commerce quote connect the quote producers and consumers. |
+| `commerce-money.ts` | Currency fraction digits, ratio rounding, minor-unit conversion, rate calculations and allocation support pricing and totals. |
+| `commerce-pricing.ts` and `commerce-limits.ts` | `priceCommerceLines` applies the pricing policy. `validatePaidOrderItems` enforces paid-order limits. Retained currency checks with typed lines. |
+
+### Where the actual imports run
+
+| File | Live responsibility |
+|---|---|
+| Studio `KnowledgeBase.tsx`, `IngestionSources.tsx` and knowledge routes | Save sources, start a preview or configured import and poll the correct project's job. Both route names share the authenticated handler. The gateway bypasses the response cache for ingestion status. |
+| Product Service `product.controller.ts` and `product.service.ts` | Authorize requests, validate options, launch the selected worker and read jobs by project and ID or latest. A five-page preview forwards its limit to the page worker. |
+| Web `scripts/ingest-project.ts` and `scripts/run-ingest.ts` | The first handles page discovery and WebSphere imports. The second runs selected catalogue stages or the full pipeline. Both record job progress. |
+| `services/knowledge/pipeline.ts` | `runPipeline` dispatches 16 configured stages. Feeds, web merge, narratives, PDFs, articles, options, decoration, caps, lead times, visuals, design and cap knowledge, taxonomy, directory, catalogue extraction and brand summaries all have callers. Unknown stage selections fail before processing. |
+| `source-file.ts` and `csv-feed.ts` | `downloadSource` refreshes CSV and PDF downloads atomically by full source URL. `streamCsv`, `foldRow` and `buildCatalogue` combine products, prices and warehouse stock, including zero stock. |
+| `extractor.ts` and `websphere.ts` | `extractPage` and `composeContent` read browser pages. `iterateProducts` discovers and enriches products, `fetchOptionSpace` gets choices and `composeWsContent` produces searchable text. |
+| `types.ts`, `chunker.ts`, `embedder.ts` and `mongo.ts` | Document metadata and type select the splitting rules. `chunkContent` cleans and splits text. `embedTexts` checks batch results. `indexPage` stores project-scoped chunks. Removed duplicate indexing, single-text embedding and redundant chunk wrappers. |
+| `option-space-derive.ts` and `lead-time.ts` | Sort sizes, resolve colour keys, derive garment types and choices, parse the lead-time feed and match by product type. |
+| `decoration.ts`, `cap-decoration.ts` and `design-visuals.ts` | Configured merchants use palette, garment and text-slot capture, cap colour and mesh lookup, and image calibration and analysis. These functions remain reachable through selected stages. |
+
+**Operator changes.** Reindex with `npx tsx scripts/reindex-product-attributes.ts --tenant <id> --mapping <catalog-mapping.json> --dry-run` first. Both arguments are required. The old fallback could apply one merchant's definitions to other projects. Configure `INGEST_PAGE_ORIGINS` on Product Service with the approved HTTPS origins for browser imports and install Playwright Chromium there. Set `INGEST_WORKER_CWD` if the web app is outside the expected sibling directory.
+
+**Verification scope.** Local CSV replay includes a stock change from five to zero. Local PDF and HTML checks cover text extraction, project isolation, chunk order and embedding alignment. The import tests substitute storage and embedding responses. A separate headless Chrome check extracted a product and a support guide from local HTML with page requests blocked. No merchant data was reindexed.

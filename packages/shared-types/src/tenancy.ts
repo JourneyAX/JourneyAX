@@ -6,7 +6,7 @@
  * signed up through the open registration route. A few more names read as staff or as a service and are kept back for the same reason.
  * A real customer-facing project is anything else that is well formed, and the gateway then checks that it exists.
  */
-export const PLATFORM_TENANT_IDS: readonly string[] = ['platform', 'system', 'global'];
+const PLATFORM_TENANT_IDS: readonly string[] = ['platform', 'system', 'global'];
 
 const RESERVED_TENANT_IDS: ReadonlySet<string> = new Set([
   ...PLATFORM_TENANT_IDS,
@@ -14,7 +14,7 @@ const RESERVED_TENANT_IDS: ReadonlySet<string> = new Set([
 ]);
 
 /** The shape of a project id: lower case letters, digits and hyphens, starting with a letter or digit (the same alphabet the project service enforces). */
-export const PROJECT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const PROJECT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
 /** Is this one of the platform's own tenants (the ones the gateway lets act on any project)? */
 export function isPlatformTenantId(tenantId: string | undefined): boolean {
@@ -22,16 +22,16 @@ export function isPlatformTenantId(tenantId: string | undefined): boolean {
 }
 
 /** Is this id kept back from self-service accounts? Expects an id already run through `normaliseTenantId`. */
-export function isReservedTenantId(tenantId: string): boolean {
+function isReservedTenantId(tenantId: string): boolean {
   return RESERVED_TENANT_IDS.has(tenantId);
 }
 
 /** Trim and lower-case a tenant id, as the services store it. Anything that is not a string is not a tenant id. */
-export function normaliseTenantId(value: unknown): string | null {
+function normaliseTenantId(value: unknown): string | null {
   return typeof value === 'string' ? value.trim().toLowerCase() : null;
 }
 
-export type SelfServiceTenantCheck =
+type SelfServiceTenantCheck =
   | { status: 'ok'; tenantId: string }
   | { status: 'refused'; reason: 'missing' | 'malformed' | 'reserved' };
 

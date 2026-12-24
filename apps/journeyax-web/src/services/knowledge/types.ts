@@ -1,26 +1,3 @@
-import { ObjectId } from 'mongodb';
-
-// ── Document stored in MongoDB ─────────────────────────────────────────
-export interface KnowledgeDocument {
-  _id?: ObjectId;
-  /**
-   * THE platform isolation key (see project.types.ts contract). New ingests always
-   * set it; legacy caroma docs are backfilled. `brand` remains for back-compat with
-   * existing retrieval filters (brand === projectId for per-project corpora).
-   */
-  projectId?: string;
-  brand: string;
-  sourceUrl: string;
-  title: string;
-  content: string;          // full page markdown
-  chunk: string;             // the specific chunk text (what gets embedded)
-  chunkIndex: number;
-  metadata: DocumentMetadata;
-  embedding: number[];       // 1536-dim from text-embedding-3-small
-  crawledAt: Date;
-  updatedAt: Date;
-}
-
 export interface DocumentMetadata {
   type: DocumentType;
   category?: string;
@@ -66,13 +43,3 @@ export type DocumentType =
   | 'faq'
   | 'pdf'
   | 'general';
-
-// ── Chunk types ────────────────────────────────────────────────────────
-export interface Chunk {
-  text: string;
-  index: number;
-  sourceUrl: string;
-  title: string;
-  fullContent: string;
-  metadata: DocumentMetadata;
-}

@@ -26,7 +26,7 @@ export interface Principal {
 
 export const MAX_GROUPS = 50;
 export const MAX_GROUP_ID_LENGTH = 64;
-export const ANONYMOUS_USER_ID = 'anonymous';
+const ANONYMOUS_USER_ID = 'anonymous';
 /**
  * The group the platform admin belongs to by role. Access rows written per team name it so the admin is not shut out (the admin is in no
  * project team). The gateway adds it for that role only and strips it from anything a team lookup returns, so a team that happens to be

@@ -1,21 +1,10 @@
 /**
  * ingest-project.ts — GENERIC, per-project knowledge ingestion (B4).
  *
- * Replaces the Caroma-hardcoded scripts for onboarding: the target site comes from
- * the PROJECT's `knowledgeSource` config (domain/seedUrls/sitemapUrl/maxPages —
- * edited in the back office Knowledge tab), never from constants in code. Docs are
- * written with BOTH `projectId` (the platform isolation key) and `brand=projectId`
- * (back-compat with existing retrieval filters).
+ * Studio HTML and WebSphere importer for projects with knowledgeSource
+ * settings. The multi-source worker lives in run-ingest.ts.
  *
- * Designed to be SPAWNED by the back-office "Start ingest" action with a --job id;
- * it reports status/progress/log into `journeyx.ingest_jobs` so the UI can poll.
- * Also runnable by hand:
- *
- *   npx tsx src/scripts/ingest-project.ts --project caroma-nz [--job <id>] [--limit 5]
- *
- * v1 pipeline (generic): Playwright chromium → page title + innerText → classify by
- * URL/content heuristics → chunk → embed → upsert. Rich per-vertical extraction
- * (specs/PDF parsing à la ingest-master) can layer on later per source type.
+ *   npx tsx src/scripts/ingest-project.ts --project <projectId> [--job <id>] [--limit N]
  */
 import * as dotenv from 'dotenv';
 import * as path from 'path';
@@ -24,11 +13,10 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
 
 import { chromium } from 'playwright';
-import { MongoClient, ObjectId } from 'mongodb';
-import { chunkContent } from '../services/knowledge/chunker';
-import { embedTexts } from '../services/knowledge/embedder';
-import { insertDocuments, closeConnection } from '../services/knowledge/mongo';
-import { DocumentMetadata, DocumentType, KnowledgeDocument } from '../services/knowledge/types';
+import { ObjectId } from 'mongodb';
+import { connectToDatabase, closeDatabase } from '@journeyax/database';
+import { indexPage } from '../services/knowledge/mongo';
+import type { DocumentMetadata, DocumentType } from '../services/knowledge/types';
 import { extractPage, composeContent } from '../services/knowledge/extractor';
 import { iterateProducts, composeWsContent, WsConfig } from '../services/knowledge/websphere';
 
@@ -43,23 +31,24 @@ const PROJECT_ID = (arg('project') || '').toLowerCase();
 const JOB_ID = arg('job');
 const LIMIT = arg('limit') ? Number(arg('limit')) : undefined;
 
-if (!PROJECT_ID) {
+if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(PROJECT_ID)) {
   console.error('Usage: ingest-project.ts --project <projectId> [--job <jobId>] [--limit N]');
   process.exit(1);
 }
 
 // ── job status reporting (journeyx.ingest_jobs) ─────────────────────────────
-let jobsClient: MongoClient | null = null;
+async function database() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) throw new Error('MONGODB_URI not set in environment');
+  return (await connectToDatabase(uri, 'journeyx')).db;
+}
 async function jobUpdate(patch: Record<string, unknown>, logLine?: string) {
   if (!JOB_ID) { if (logLine) console.log(logLine); return; }
   try {
-    if (!jobsClient) {
-      jobsClient = new MongoClient(process.env.MONGODB_URI!);
-      await jobsClient.connect();
-    }
+    const db = await database();
     const update: any = { $set: { ...patch, updatedAt: new Date() } };
     if (logLine) { update.$push = { log: { $each: [logLine], $slice: -200 } }; console.log(logLine); }
-    await jobsClient.db('journeyx').collection('ingest_jobs').updateOne({ _id: new ObjectId(JOB_ID) }, update);
+    await db.collection('ingest_jobs').updateOne({ _id: new ObjectId(JOB_ID), projectId: PROJECT_ID }, update);
   } catch (e) { console.warn('job update failed:', (e as Error).message); }
 }
 
@@ -74,12 +63,14 @@ function decodeEntities(u: string): string {
 //   knowledgeSource.urlExcludes  — skip URLs containing this substring
 // e.g. a WebSphere store sets urlIncludes="ProductDisplay" to crawl the canonical
 // product URLs and skip its broken SEO-slug URLs.
-async function discoverUrls(src: any, cap: number): Promise<string[]> {
+async function discoverUrls(src: any, cap: number, permitted: (url: string) => boolean): Promise<string[]> {
   const raw: string[] = [];
   for (const u of src.seedUrls ?? []) if (u?.trim()) raw.push(u.trim());
   if (src.sitemapUrl) {
     try {
-      const xml = await (await fetch(src.sitemapUrl)).text();
+      const response = await fetch(src.sitemapUrl, { redirect: 'error', signal: AbortSignal.timeout(30000) });
+      if (!response.ok) throw new Error('Sitemap HTTP ' + response.status);
+      const xml = await response.text();
       for (const m of xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)) raw.push(decodeEntities(m[1]));
     } catch (e) { await jobUpdate({}, `⚠ sitemap fetch failed: ${(e as Error).message}`); }
   }
@@ -89,6 +80,7 @@ async function discoverUrls(src: any, cap: number): Promise<string[]> {
   const seen = new Set<string>();     // by canonical id (productId) or full url
   const out: string[] = [];
   for (const u of raw) {
+    if (!permitted(u)) continue;
     if (inc && !u.includes(inc)) continue;
     if (exc && u.includes(exc)) continue;
     // Dedupe canonical commerce URLs by their productId (same product, many categories).
@@ -111,26 +103,26 @@ function classify(url: string, text: string): DocumentType {
   if (/(warranty|faq|policy|care|returns|terms)/.test(u)) return 'faq';
   if (/(inspiration|lookbook|gallery|ideas|design|collection|style)/.test(u)) return 'design';
   if (/(product|shop|item|sku|\/p\/|\/dp\/)/.test(u)) return 'product';
-  if (/add to (cart|bag)|our price|rrp|\$\d/i.test(text.slice(0, 4000))) return 'product';
+  if (/add to (cart|bag)|our price|rrp|$\d/i.test(text.slice(0, 4000))) return 'product';
   return 'general';
 }
 
 // ── WebSphere REST connector run (clean catalogue feed, no browser) ─────────
 async function runWebsphere(src: any, cap: number): Promise<void> {
   const cfg: WsConfig = {
-    base: (src.domain || '').replace(/\/$/, '') || 'https://www.momentecbrands.com',
+    base: (src.domain || '').replace(/\/$/, ''),
     storeId: String(src.storeId || ''),
     catalogId: String(src.catalogId || ''),
     categoryIds: src.categoryIds,
     currency: src.currency || 'USD',
   };
-  if (!cfg.storeId || !cfg.catalogId) {
-    throw new Error('websphere-rest source needs storeId and catalogId in knowledgeSource.');
+  if (!cfg.base || !cfg.storeId || !cfg.catalogId || !/^[a-zA-Z0-9_-]+$/.test(cfg.storeId) || !/^[a-zA-Z0-9_-]+$/.test(cfg.catalogId)) {
+    throw new Error('websphere-rest source needs domain, storeId and catalogId in knowledgeSource.');
   }
   await jobUpdate({}, `▶ WebSphere REST feed: store ${cfg.storeId}, catalog ${cfg.catalogId} (cap ${cap})`);
 
-  let processed = 0, chunksTotal = 0;
-  const now = new Date();
+  let processed = 0, chunksTotal = 0, failed = 0;
+  const db = await database();
   for await (const p of iterateProducts(cfg, cap, (m) => { void jobUpdate({}, `… ${m}`); })) {
     try {
       const content = composeWsContent(p);
@@ -150,39 +142,54 @@ async function runWebsphere(src: any, cap: number): Promise<void> {
           : {}),
         ...(p.documents && p.documents.length ? { documents: p.documents } : {}),
       };
-      const chunks = chunkContent(content, p.title, p.url, metadata);
-      if (!chunks.length) continue;
-      const embeddings = await embedTexts(chunks.map((c) => c.text));
-      const docs: KnowledgeDocument[] = chunks.map((c, i) => ({
-        projectId: PROJECT_ID, brand: PROJECT_ID, sourceUrl: p.url, title: p.title,
-        content, chunk: c.text, chunkIndex: i, metadata, embedding: embeddings[i], crawledAt: now, updatedAt: now,
-      }));
-      await insertDocuments(docs);
-      processed++; chunksTotal += docs.length;
+      const count = await indexPage(db, PROJECT_ID, p.url, p.title, content, metadata);
+      if (!count) continue;
+      processed++; chunksTotal += count;
       await jobUpdate(
         { 'progress.processed': processed, 'progress.chunks': chunksTotal },
         `✓ [${processed}] ${p.sku || p.productId} · ${p.images.length}img ${p.price != null ? '$' + p.price : ''} · ${p.title.slice(0, 60)}`,
       );
     } catch (e) {
+      failed++;
       await jobUpdate({}, `✗ ${p.productId}: ${(e as Error).message}`);
     }
   }
+  if (!processed) throw new Error('No products were indexed. Check the source and job log.');
   await jobUpdate(
-    { status: 'completed', finishedAt: now, 'progress.processed': processed, 'progress.chunks': chunksTotal },
+    { status: 'completed', finishedAt: new Date(), 'progress.failed': failed, 'progress.processed': processed, 'progress.chunks': chunksTotal },
     `■ done (WebSphere REST) — ${processed} product(s), ${chunksTotal} chunk(s). Docs tagged projectId="${PROJECT_ID}".`,
   );
-  await closeConnection();
 }
 
 async function main() {
   await jobUpdate({ status: 'running', startedAt: new Date() }, `▶ ingest starting for project "${PROJECT_ID}"`);
 
   // 1) Load the project's knowledgeSource config (the whole point: config, not code)
-  const res = await fetch(`${PROJECT_API}/api/v1/projects/${PROJECT_ID}`, { headers: { 'X-Tenant-ID': PROJECT_ID } });
+  const res = await fetch(`${PROJECT_API}/api/v1/projects/${encodeURIComponent(PROJECT_ID)}`, { headers: { 'X-Tenant-ID': PROJECT_ID, 'X-Internal-Key': process.env.INTERNAL_API_KEY || '' } });
   if (!res.ok) throw new Error(`project "${PROJECT_ID}" not found (HTTP ${res.status})`);
-  const project: any = await res.json();
-  const src = project.knowledgeSource || {};
-  const cap = LIMIT ?? src.maxPages ?? 50;
+  const project = await res.json();
+  if (project.projectId !== PROJECT_ID) throw new Error('Unexpected ingestion project.');
+  const config = project.knowledgeSource || {};
+  const src = config.type === 'websphere-rest' ? config : {
+    ...config,
+    seedUrls: [...(config.seedUrls ?? []), ...(config.sources ?? [])
+      .filter((s: { type: string; enabled?: boolean; url?: string }) => s.type === 'html' && s.enabled !== false && s.url)
+      .map((s: { url: string }) => s.url)],
+  };
+  // Studio can edit URLs. Only operator-approved origins may receive crawler traffic.
+  const trusted = new Set((process.env.INGEST_PAGE_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean));
+  const permitted = (value: string) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !url.username && !url.password && trusted.has(url.origin);
+    } catch { return false; }
+  };
+  const targets = [src.domain, src.sitemapUrl, ...(src.seedUrls || [])].filter(Boolean);
+  if (targets.some((url: string) => !permitted(url))) throw new Error('Add each approved HTTPS origin to INGEST_PAGE_ORIGINS before crawling.');
+  if (!trusted.size) throw new Error('Set INGEST_PAGE_ORIGINS before running the page importer.');
+  const requested = Number(src.maxPages ?? 50);
+  const cap = Math.min(LIMIT ?? requested, requested);
+  if (!Number.isSafeInteger(cap) || cap < 1 || cap > 2000) throw new Error('Invalid page limit.');
 
   // ── Connector strategy: WebSphere REST feed (clean catalogue incl. SKUs) ──
   if (src.type === 'websphere-rest') {
@@ -193,12 +200,15 @@ async function main() {
   if (!src.domain && !(src.seedUrls?.length) && !src.sitemapUrl) {
     throw new Error('knowledgeSource is not configured for this project — set domain/seedUrls/sitemapUrl in the back office Knowledge tab.');
   }
-  const urls = await discoverUrls(src, cap);
+  const urls = await discoverUrls(src, cap, permitted);
   await jobUpdate({ 'progress.discovered': urls.length }, `☰ ${urls.length} URL(s) to ingest (cap ${cap})`);
 
   // 2) Crawl generically with Playwright (handles JS-rendered sites)
+  const db = await database();
+  if (!urls.length) throw new Error('No pages matched the configured source.');
   const browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage();
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  await page.context().route('**/*', route => permitted(route.request().url()) ? route.continue() : route.abort());
   // tsx/esbuild wraps functions with a `__name` helper that doesn't exist in the
   // browser context — shim it in every page world so page.evaluate() works.
   await page.addInitScript(() => { (globalThis as any).__name = (fn: unknown) => fn; });
@@ -214,7 +224,8 @@ async function main() {
   try {
     for (const url of urls) {
       try {
-        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        if (!response?.ok() || !permitted(page.url())) throw new Error('Could not load an approved page.');
         await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {}); // best-effort settle
         await page.waitForTimeout(2500); // let client-side rendering finish
 
@@ -252,26 +263,9 @@ async function main() {
           ...(x.reviewCount != null ? { reviewCount: x.reviewCount } : {}),
         };
 
-        const chunks = chunkContent(content, title, url, metadata);
-        if (!chunks.length) { await jobUpdate({}, `— skipped (no chunks): ${url}`); continue; }
-
-        const embeddings = await embedTexts(chunks.map((c) => c.text));
-        const now = new Date();
-        const docs: KnowledgeDocument[] = chunks.map((c, i) => ({
-          projectId: PROJECT_ID,
-          brand: PROJECT_ID,          // back-compat retrieval key (brand === projectId)
-          sourceUrl: url,
-          title,
-          content,
-          chunk: c.text,
-          chunkIndex: i,
-          metadata,
-          embedding: embeddings[i],
-          crawledAt: now,
-          updatedAt: now,
-        }));
-        await insertDocuments(docs);
-        processed++; chunksTotal += docs.length;
+        const count = await indexPage(db, PROJECT_ID, url, title, content, metadata);
+        if (!count) { await jobUpdate({}, `— skipped (no chunks): ${url}`); continue; }
+        processed++; chunksTotal += count;
         const badges = [
           x.images.length ? `${x.images.length}img` : '',
           x.price != null ? `$${x.price}` : '',
@@ -280,7 +274,7 @@ async function main() {
         ].filter(Boolean).join(' ');
         await jobUpdate(
           { 'progress.processed': processed, 'progress.chunks': chunksTotal },
-          `✓ [${processed}/${urls.length}] ${type} · ${docs.length}chunk ${badges} · ${title.slice(0, 60)}`,
+          `✓ [${processed}/${urls.length}] ${type} · ${count}chunk ${badges} · ${title.slice(0, 60)}`,
         );
       } catch (e) {
         failed++;
@@ -291,8 +285,9 @@ async function main() {
     await browser.close();
   }
 
+  if (!processed) throw new Error('No pages were indexed. Check the source and job log.');
   await jobUpdate(
-    { status: 'completed', finishedAt: new Date() },
+    { status: 'completed', finishedAt: new Date(), 'progress.failed': failed },
     `■ done — ${processed} page(s), ${chunksTotal} chunk(s), ${failed} failed. Docs tagged projectId="${PROJECT_ID}".`,
   );
 }
@@ -303,6 +298,5 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    await closeConnection().catch(() => {});
-    await jobsClient?.close().catch(() => {});
+    await closeDatabase();
   });

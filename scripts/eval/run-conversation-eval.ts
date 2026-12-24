@@ -23,7 +23,7 @@ import { parse } from 'csv-parse/sync';
 import { buildPlaceMakersStack, TENANT, ENVIRONMENT } from '../../apps/journey-runtime-service/test/helpers/placemakers-stack';
 import { validateOkfGeneratedClaims } from '../../apps/journey-runtime-service/src/kernel/okf-claim-validator';
 import { ModelGateway } from '../../apps/journey-runtime-service/src/kernel/model.gateway';
-import { extractProductAttributes } from '../../packages/ingestion/src/product-attributes';
+import { extractProductAttributes } from '../../packages/ingestion/src';
 import { resolveAttributeEquivalence } from '../../apps/journey-runtime-service/src/capabilities/handlers/catalog-search.handler';
 
 if (typeof (process as any).loadEnvFile === 'function' && fs.existsSync('.env')) {

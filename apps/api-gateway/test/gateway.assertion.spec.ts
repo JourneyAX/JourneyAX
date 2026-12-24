@@ -246,6 +246,8 @@ async function runGatewayAssertionTests() {
       '/api/v1/projects/placemakers/versions',
       '/api/v1/placemakers/analytics/summary',
       '/api/v1/placemakers/knowledge/stats',
+      '/api/v1/placemakers/products/ingest/latest',
+      '/api/v1/placemakers/products/ingest/abc?poll=1',
     ]) assert.equal(isCacheable('GET', path), false, path);
     assert.equal(isCacheable('POST', '/api/v1/placemakers/products/search'), false, 'only GET is ever cached');
     assert.equal(isCacheable('GET', '/api/v1/placemakers/products/search'), true);
