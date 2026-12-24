@@ -38,15 +38,11 @@ const lit = (value: string): string => `'${value.replace(/\\/g, '\\\\').replace(
 /** A SOQL LIKE pattern that matches the text anywhere, with % and _ in the text taken literally. */
 const contains = (value: string): string => `'%${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[%_]/g, (char) => `\\${char}`)}%'`;
 
-export function salesforce(env: Env, deps: Deps): RealConnector {
+export function salesforceSession(env: Env, deps: Deps) {
   const tokens = new TokenCache(deps.now);
   const secrets = () => [setting(env, 'SALESFORCE_CLIENT_SECRET') ?? '', setting(env, 'SALESFORCE_ACCESS_TOKEN') ?? ''];
   const instance = () => (setting(env, 'SALESFORCE_INSTANCE_URL') ?? '').replace(/\/$/, '');
   const version = () => setting(env, 'SALESFORCE_API_VERSION') ?? 'v62.0';
-  const optionalField = (name: string): string | undefined => { const value = setting(env, name); return value && FIELD.test(value) ? value : undefined; };
-  const tierField = optionalField('SALESFORCE_TIER_FIELD');
-  const branchField = optionalField('SALESFORCE_BRANCH_FIELD');
-
   async function fetchToken() {
     const fixed = setting(env, 'SALESFORCE_ACCESS_TOKEN');
     if (fixed) return { token: fixed, expiresInSec: 7200 };
@@ -69,10 +65,25 @@ export function salesforce(env: Env, deps: Deps): RealConnector {
     },
   });
   const api = (method: string, path: string, request: { query?: Rec; body?: unknown } = {}) => client.json(method, `${instance()}/services/data/${version()}${path}`, request);
-  const query = async (soql: string): Promise<{ totalSize: number; records: any[] }> => {
+  const query = async (soql: string, requireComplete = true): Promise<{ totalSize: number; records: any[] }> => {
     const answer = await api('GET', '/query', { query: { q: soql } });
+    // A missing result must never be interpreted as permission to create a new record.
+    if (requireComplete && (!Number.isSafeInteger(answer?.totalSize) || !Array.isArray(answer.records) || answer.totalSize < answer.records.length)) {
+      throw new Error('Incomplete Salesforce query response');
+    }
     return { totalSize: Number(answer.totalSize) || 0, records: Array.isArray(answer.records) ? answer.records : [] };
   };
+
+  return { api, query, client, instance, version, secrets };
+}
+
+export function salesforce(env: Env, deps: Deps): RealConnector {
+  const { api, query: runQuery, client, instance, version, secrets } = salesforceSession(env, deps);
+  // Legacy read tools tolerate partial results. Catalogue and order writes require a complete lookup.
+  const query = (soql: string) => runQuery(soql, false);
+  const optionalField = (name: string): string | undefined => { const value = setting(env, name); return value && FIELD.test(value) ? value : undefined; };
+  const tierField = optionalField('SALESFORCE_TIER_FIELD');
+  const branchField = optionalField('SALESFORCE_BRANCH_FIELD');
 
   // This org has no account-number field, so the trade account's number and its commercetools unit are written into the description ("Account number ACC-0001. commercetools unit acc-0001.").
   const NUMBER_NOTE = /Account number ([A-Za-z0-9-]+)\./;

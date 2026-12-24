@@ -19,6 +19,11 @@ try {
   console.log('Go: http://localhost:3008  |  Back office: http://localhost:3009  |  Stripe: test mode');
   // Loose env is development-only. Vendor secrets are loaded separately by the connector workspace.
   const child = spawn(process.execPath, [resolve(root, 'node_modules/turbo/bin/turbo'), 'run', 'dev', '--concurrency=30', '--env-mode=loose', '--ui=stream'], { cwd: root, env, stdio: 'inherit' });
+  // Separate server-only worker. Never pass the vendor profile to web bundles.
+  const sync = env.DEV_SYNC_ENABLED === '1' ? spawn(process.execPath, ['--import', 'tsx', 'scripts/integrations/dev-sync.ts', '--watch'], { cwd: root, env, stdio: 'inherit' }) : undefined;
+  sync?.once('error', () => console.error('Paid order sync could not start.'));
+  sync?.once('exit', code => { if(code) console.error('Paid order sync stopped. Check the DEV profile.'); });
+  child.once('exit', () => sync?.kill('SIGTERM'));
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => child.kill(signal));
   child.once('error', () => { console.error('Could not start the installed workspace runner.'); process.exitCode = 1; });
   child.once('exit', (code, signal) => { process.exitCode = code ?? (signal === 'SIGINT' || signal === 'SIGTERM' ? 0 : 1); });
