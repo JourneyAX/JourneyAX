@@ -5,6 +5,7 @@ import { config } from 'dotenv';
 // Explicit deployment/test settings take precedence; a root .env must never redirect an isolated run.
 config({ path: process.env.JOURNEYAX_ENV_FILE || resolve(__dirname, '../../../.env'), override: false });
 
+import { ProductController } from './product.controller';
 import { NestFactory } from '@nestjs/core';
 import * as bodyParser from 'body-parser';
 import { ProductModule } from './product.module';
@@ -18,6 +19,8 @@ async function bootstrap() {
   app.use(bodyParser.urlencoded({ extended: true, limit: '10mb' }));
   app.enableCors();
   const port = process.env.PORT || process.env.PRODUCT_SERVICE_PORT || 8083;
+  // Cloud Run and Docker probe the service directly without a tenant or API prefix.
+  app.getHttpAdapter().get('/health', (_req, res) => res.json(app.get(ProductController).health()));
   await app.listen(port);
   // Image-generation calls can run long; Node's default 5-min requestTimeout
   // would cut them off mid-flight. Ordinary requests are unaffected.

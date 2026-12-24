@@ -6,6 +6,7 @@ import { config } from 'dotenv';
 // Load env vars from monorepo root .env
 config({ path: process.env.JOURNEYAX_ENV_FILE || resolve(__dirname, '../../../.env') });
 
+import { JourneyAXController } from './agent.controller';
 import { NestFactory } from '@nestjs/core';
 import * as bodyParser from 'body-parser';
 import { AgentModule } from './agent.module';
@@ -25,6 +26,8 @@ async function bootstrap() {
   app.use(bodyParser.urlencoded({ extended: true, limit: '10mb' }));
   app.enableCors();
   const port = process.env.PORT || process.env.AGENT_SERVICE_PORT || 3004;
+  // Cloud Run and Docker probe the service directly without a tenant or API prefix.
+  app.getHttpAdapter().get('/health', (_req, res) => res.json(app.get(JourneyAXController).health()));
   await app.listen(port);
   console.log(`[Agent Commerce Service] Running on HTTP port ${port}`);
   console.log(`[Agent Commerce Service] Model policy: Resolved dynamically per project / Business Pack`);

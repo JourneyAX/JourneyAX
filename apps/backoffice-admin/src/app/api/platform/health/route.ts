@@ -11,11 +11,12 @@ import { requireAuth } from "../../../../lib/require-auth";
 const base = (env: string | undefined, fallback: string) => (env || fallback).replace(/\/$/, "");
 const SERVICES: { id: string; name: string; url: string; role: string }[] = [
   { id: "gateway",  name: "API Gateway",        url: `${base(process.env.GATEWAY_URL, "http://localhost:3010")}/health`,                                 role: "Auth, routing, tenant isolation" },
-  { id: "agent",    name: "Agent Runtime",      url: `${base(process.env.AGENT_URL, "http://localhost:3004")}/api/v1/platform/commerce/health`,          role: "Journey agent (chat + streaming)" },
-  { id: "project",  name: "Project Service",    url: `${base(process.env.PROJECT_API, "http://localhost:8082")}/api/v1/projects/health`,                 role: "Tenant config, versions, rules" },
-  { id: "product",  name: "Product Service",    url: `${base(process.env.PRODUCT_API, "http://localhost:8083")}/api/v1/platform/products/health`,        role: "Catalogue search / retrieval" },
-  { id: "auth",     name: "Auth Service",       url: `${base(process.env.AUTH_API, "http://localhost:8080")}/api/v1/auth/health`,                        role: "Login, JWT, users" },
-  { id: "org",      name: "Organization Service", url: `${base(process.env.ORG_API, "http://localhost:8085")}/api/v1/organizations/health`,              role: "Customer/org containers" },
+  { id: "agent",    name: "Commerce Service",      url: `${base(process.env.AGENT_URL || process.env.AGENT_SERVICE_URL, "http://localhost:3004")}/health`,          role: "Commerce and chat streaming" },
+  { id: "runtime", name: "Journey Runtime", url: `${base(process.env.JOURNEY_RUNTIME_SERVICE_URL || process.env.JOURNEY_RUNTIME_URL || process.env.RUNTIME_SERVICE_URL, "http://localhost:3012")}/health`, role: "Conversation, tools and cards" },
+  { id: "project",  name: "Project Service",    url: `${base(process.env.PROJECT_API || process.env.PROJECT_SERVICE_URL, "http://localhost:8082")}/health`,                 role: "Tenant config, versions, rules" },
+  { id: "product",  name: "Product Service",    url: `${base(process.env.PRODUCT_API || process.env.PRODUCT_SERVICE_URL, "http://localhost:8083")}/health`,        role: "Catalogue search / retrieval" },
+  { id: "auth",     name: "Auth Service",       url: `${base(process.env.AUTH_API || process.env.AUTH_SERVICE_URL, "http://localhost:8080")}/health`,                        role: "Login, JWT, users" },
+  { id: "org",      name: "Organization Service", url: `${base(process.env.ORG_API || process.env.ORG_SERVICE_URL, "http://localhost:8085")}/health`,              role: "Customer/org containers" },
   { id: "storefront", name: "Storefront",       url: `${base(process.env.STOREFRONT_URL, "http://localhost:3008")}/api/config`,                          role: "Customer journey UI" },
 ];
 

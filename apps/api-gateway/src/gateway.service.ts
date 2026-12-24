@@ -702,32 +702,21 @@ export class GatewayService {
    * Uses Google ID tokens so private Cloud Run services respond correctly.
    */
   async checkHealth(): Promise<Record<string, { status: string; url: string }>> {
-    const results: Record<string, { status: string; url: string }> = {};
-
-    for (const [domain, baseUrl] of Object.entries(SERVICE_REGISTRY)) {
-      if (baseUrl.includes('localhost')) {
-        results[domain] = { status: 'not-deployed', url: baseUrl };
-        continue;
-      }
+    // One slow dependency must not delay later probes or the gateway's own liveness check.
+    const checks = Object.entries(SERVICE_REGISTRY).map(async ([domain, baseUrl]) => {
       try {
-        const healthUrl = `${baseUrl}/api/v1/${domain}/health`;
-        const idToken = await getIdToken(baseUrl);
-        const headers: Record<string, string> = {};
-        if (idToken) headers['Authorization'] = `Bearer ${idToken}`;
-
-        const response = await fetch(healthUrl, {
-          headers,
-          signal: AbortSignal.timeout(3000),
+        const path = domain === 'analytics' ? '/api/v1/analytics/health' : '/health';
+        const token = await getIdToken(baseUrl);
+        const response = await fetch(new URL(path, baseUrl), {
+          headers: token ? { Authorization: 'Bearer ' + token } : {},
+          signal: AbortSignal.timeout(2000),
         });
-        results[domain] = {
-          status: response.ok ? 'healthy' : 'degraded',
-          url: baseUrl,
-        };
+        await response.body?.cancel();
+        return [domain, { status: response.ok ? 'healthy' : 'degraded', url: baseUrl }] as const;
       } catch {
-        results[domain] = { status: 'unreachable', url: baseUrl };
+        return [domain, { status: 'unreachable', url: baseUrl }] as const;
       }
-    }
-
-    return results;
+    });
+    return Object.fromEntries(await Promise.all(checks));
   }
 }

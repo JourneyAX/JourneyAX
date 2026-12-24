@@ -1,5 +1,6 @@
 import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
+import { SERVICE_REGISTRY } from '../src/gateway.registry';
 import { GatewayService, isCacheable, signedSubject } from '../src/gateway.service';
 import { verifyGatewayAssertion, gatewayRoleFor } from '@journeyax/database';
 
@@ -12,6 +13,33 @@ async function runGatewayAssertionTests() {
   process.env.DISABLE_GCP_AUTH = 'true';
 
   const service = new GatewayService();
+
+  await test('probe each service outside tenant routes and preserve the analytics endpoint', async () => {
+    const originalFetch = global.fetch;
+    const original = { ...SERVICE_REGISTRY };
+    const paths: string[] = [];
+    let active = 0, peak = 0;
+    try {
+      for (const name of Object.keys(SERVICE_REGISTRY)) {
+        SERVICE_REGISTRY[name] = 'http://localhost:8080';
+      }
+      global.fetch = async (input) => {
+        peak = Math.max(peak, ++active);
+        await new Promise<void>(resolve => setImmediate(resolve));
+        active--;
+        paths.push(new URL(String(input)).pathname);
+        return new Response(null, { status: 200 });
+      };
+      const downstream = await service.checkHealth();
+      assert.equal(peak, Object.keys(original).length);
+      assert.deepEqual(paths.sort(), Object.keys(original).map(name =>
+        name === 'analytics' ? '/api/v1/analytics/health' : '/health').sort());
+      assert.ok(Object.values(downstream).every(row => row.status === 'healthy'));
+    } finally {
+      global.fetch = originalFetch;
+      Object.assign(SERVICE_REGISTRY, original);
+    }
+  });
 
   // Test 1: Verify signed assertion generation
   await test('Gateway assertion signed and verifiable by verifyGatewayAssertion', async () => {

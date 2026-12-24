@@ -1,6 +1,5 @@
-# syntax=docker/dockerfile:1
 # Keep all manifests for workspace resolution. Install only the selected service in the final image.
-FROM node:20-alpine AS manifests
+FROM node:22-alpine AS manifests
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/ ./apps/
@@ -16,7 +15,7 @@ ARG SERVICE_NAME
 # Project Service compiles its isolated evaluation adapter from Runtime source.
 COPY apps/journey-runtime-service/ ./apps/journey-runtime-service/
 COPY apps/${SERVICE_NAME}/ ./apps/${SERVICE_NAME}/
-RUN ./node_modules/.bin/turbo run build --filter="./apps/${SERVICE_NAME}..." --no-daemon && \
+RUN ./node_modules/.bin/turbo run build --filter="./apps/${SERVICE_NAME}..." --concurrency=2 && \
     for pkg in packages/*; do rm -rf "$pkg/src"; done
 
 # Project and Runtime emit nested entry points. Use the workspace start target
@@ -30,7 +29,7 @@ FROM manifests AS prod-dependencies
 ARG SERVICE_NAME
 RUN npm ci --workspace="apps/${SERVICE_NAME}" --omit=dev --legacy-peer-deps --no-audit --no-fund
 
-FROM node:20-alpine AS production
+FROM node:22-alpine AS production
 RUN apk add --no-cache dumb-init
 WORKDIR /app
 ARG SERVICE_NAME
@@ -42,8 +41,8 @@ COPY --from=builder /app/apps/${SERVICE_NAME}/dist/ ./apps/${SERVICE_NAME}/dist/
 COPY --from=builder /app/start.sh ./
 USER node
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
-  CMD node -e "require('http').get('http://localhost:' + (process.env.PORT || '8080') + '/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})" || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+  CMD node -e "require('http').get('http://127.0.0.1:' + (process.env.PORT || '8080') + '/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})" || exit 1
 
 # Use dumb-init to handle signals properly
 ENTRYPOINT ["dumb-init", "--"]
