@@ -26,7 +26,7 @@ test('SAP missing APIs, broad reads and insecure endpoints fail before any vendo
   let calls = 0; const fake = deps(() => { calls++; throw new Error('must not call'); });
   await assert.rejects(() => sapS4hana(env, fake).tools.find(t => t.name === 'find_orders')!.run({}), /exact customer or order/);
   await assert.rejects(() => sapS4hana(env, fake).tools.find(t => t.name === 'get_stock')!.run({ productId: 'P1' }), /arrangement/);
-  await assert.rejects(() => new SapODataClient({ ...env, SAP_S4HANA_API_URL: 'http://fixture.example' }, fake).metadata(env.SAP_S4HANA_ORDER_SERVICE), /HTTPS API origin/);
+  await assert.rejects(() => new SapODataClient({ ...env, SAP_S4HANA_API_URL: 'http://fixture.example' }, fake).create(env.SAP_S4HANA_ORDER_SERVICE, 'A_SalesOrder', {}), /HTTPS API origin/);
   assert.equal(calls, 0);
 });
 test('SAP CSRF sessions and cookies stay within the configured API service and out of results', async () => {
@@ -45,7 +45,7 @@ test('SAP does not post without its CSRF cookie or expose authentication in vend
   const client = new SapODataClient(env, deps((_url, init) => { if (init.method === 'POST') posts++; return new Response('<edmx:Edmx/>', { headers: { 'x-csrf-token': 'private' } }); }));
   await assert.rejects(() => client.create(env.SAP_S4HANA_ORDER_SERVICE, 'A_SalesOrder', {}), /nothing was created/); assert.equal(posts, 0);
   const failed = new SapODataClient(env, deps(() => Response.json({ error: { message: env.SAP_S4HANA_PASSWORD } }, { status: 403 })));
-  try { await failed.metadata(env.SAP_S4HANA_ORDER_SERVICE); assert.fail('should refuse'); } catch (error: any) { assert.doesNotMatch(error.message, /fixture-password/); }
+  try { await failed.create(env.SAP_S4HANA_ORDER_SERVICE, 'A_SalesOrder', {}); assert.fail('should refuse'); } catch (error: any) { assert.doesNotMatch(error.message, /fixture-password/); }
 });
 test('Product V4 updates use the exact source ETag and never wildcard or overwrite a changed precondition',async()=>{
   const service='/sap/opu/odata4/sap/api_product/srvd_a2x/sap/product/0003';let patches=0;

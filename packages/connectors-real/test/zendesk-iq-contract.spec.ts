@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { IqQueryEngine, JaxOntologyReleaseSchema, MemoryKeyRepository, type KeyRow } from '../../jax-iq/src';
+import { IqQueryEngine, JaxOntologyReleaseSchema, type KeyRow } from '../../jax-iq/src';
+import { MemoryKeyRepository } from '../../jax-iq/test/fixtures/memory-key-repository';
 import { ConnectorsSchema } from '@journeyax/business-pack';
 import { zendesk } from '../src/connectors/zendesk';
 

@@ -83,10 +83,11 @@ before(async () => {
     SALESFORCE_INSTANCE_URL: crm.url, SALESFORCE_CLIENT_ID: 'sf', SALESFORCE_CLIENT_SECRET: VENDOR_SECRET,
   };
   const deps = realDeps();
-  server = new RealConnectorServer({ connectors: [commercetools(env, deps), googleAnalytics(env, deps), salesforce(env, deps)], tenants: [TENANT], environmentId: ENVIRONMENT, connectionRef: CONNECTION_REF, commandScopeSecret: COMMAND_SECRET, apiKey: KEY, warn: () => {} });
+  const connectors = [commercetools(env, deps), googleAnalytics(env, deps), salesforce(env, deps)];
+  server = new RealConnectorServer({ connectors, tenants: [TENANT], environmentId: ENVIRONMENT, connectionRef: CONNECTION_REF, commandScopeSecret: COMMAND_SECRET, apiKey: KEY, warn: () => {} });
   const base = await server.listen(0);
   pool = new McpClientPool({
-    directory: new StaticMcpServerDirectory(Object.fromEntries(server.connectorIds().map((id) => [id, `${base}/mcp/${id}`]))),
+    directory: new StaticMcpServerDirectory(Object.fromEntries(connectors.map(({ connectorId }) => [connectorId, `${base}/mcp/${connectorId}`]))),
     secrets: { resolve: async () => KEY },
     nodeEnv: 'test',
   });

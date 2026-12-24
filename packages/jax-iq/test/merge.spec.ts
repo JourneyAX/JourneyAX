@@ -4,8 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { createSuite } from '@journeyax/test-support';
 import * as jaxIq from '@journeyax/jax-iq';
-import { applyStateMap, indexStateMaps, listLossyStateMaps, mergeFacts, mergeLists, valuesAgree } from '../src/merge';
-import type { AnswerFailure, AnswerFailureReason, BindingResult, BoundAnswer, MergeListItem, MergedFact } from '../src/merge';
+import { applyStateMap, indexStateMaps, mergeFacts, valuesAgree } from '../src/merge';
+import type { AnswerFailure, AnswerFailureReason, BindingResult, BoundAnswer, MergedFact } from '../src/merge';
 import { buildFreshnessLimits, freshnessSettingKey } from '../src/freshness';
 import type { Binding, FactDef, JaxOntologyRelease, SettingDef, StateMap } from '../src/model';
 import { accountFixtureDictionary } from './fixtures/account.fixture.dictionary';
@@ -16,7 +16,7 @@ import { connectorsFixture } from './fixtures/connectors.fixture';
  * nothing recorded, state maps are the only conversion, every value carries its source and time, a stored copy past its limit is not
  * shown as current, and a record that arrives twice is counted once. Limits in this file are TEST FIXTURE ONLY values.
  */
-const suite = createSuite('jax-iq: merge of facts and lists');
+const suite = createSuite('jax-iq: merge of source facts');
 
 const golden: JaxOntologyRelease = JSON.parse(readFileSync(path.join(__dirname, 'fixtures/golden-v1.block.json'), 'utf8'));
 const clone = <T>(value: T): T => structuredClone(value);
@@ -79,10 +79,6 @@ function deepFreeze<T>(value: T): T {
   }
   return value;
 }
-
-const item = (system: string, value: string, extra: Partial<MergeListItem<string>> = {}): MergeListItem<string> => ({
-  thing: 'Account', system, key: { kind: `${system}_key`, value }, canonicalId: null, authority: 'source_of_truth', payload: `${system}:${value}`, ...extra,
-});
 
 async function main() {
   await suite.test('the source of truth supplies the value, and the stamp names the system, tool, authority and when it was read; a sample system keeps its mark', () => {
@@ -331,21 +327,6 @@ async function main() {
     assert.equal(applyStateMap(lossless, 'X').ok, false, 'words are matched exactly');
   });
 
-  await suite.test('the lossy state maps are listed with the words they merge, and a map that merges words without saying so is listed too', () => {
-    const [ticket] = listLossyStateMaps(golden.stateMaps);
-    assert.equal(listLossyStateMaps(golden.stateMaps).length, 1);
-    assert.deepEqual(ticket, {
-      id: 'ticket-status-open', from: 'support desk ticket status', to: 'open or closed', declaredLossy: true,
-      collapses: [{ to: 'open', from: ['new', 'open', 'pending', 'hold'] }, { to: 'closed', from: ['solved', 'closed'] }],
-    });
-    const oneToOne: StateMap = { id: 'exact', from: 'a', to: 'b', table: [{ from: 'x', to: 'y' }, { from: 'p', to: 'q' }], lossy: false };
-    const unmarked: StateMap = { id: 'quiet', from: 'a', to: 'b', table: [{ from: 'x', to: 'y' }, { from: 'p', to: 'y' }], lossy: false };
-    const markedOnly: StateMap = { id: 'marked', from: 'a', to: 'b', table: [{ from: 'x', to: 'y' }], lossy: true };
-    assert.deepEqual(listLossyStateMaps([oneToOne]), [], 'a lossless one-to-one map is not listed');
-    assert.deepEqual(listLossyStateMaps([oneToOne, unmarked, markedOnly]).map((note) => [note.id, note.declaredLossy, note.collapses.length]), [['quiet', false, 1], ['marked', true, 0]]);
-    assert.deepEqual([...indexStateMaps([oneToOne, unmarked, clone(oneToOne)]).keys()], ['quiet'], 'an id declared twice is left out');
-  });
-
   await suite.test('a stored copy within its limit is current; past it, with the read failing, the fact is not available unless it allows stale; with no read tried it is never shown as current', () => {
     const fiveMinutesOld = after(-300);
     const balance = (result: BindingResult, now: Date) => one(accountFixtureDictionary, 'Account.balance', [acc(ERP_BALANCE, result)], { limits: SOME_LIMITS, now });
@@ -577,151 +558,6 @@ async function main() {
     assert.equal(valuesAgree(undefined, null, undefined), false);
   });
 
-  await suite.test('two accounts found in two systems are merged by key once, keeping the higher authority', () => {
-    const merged = mergeLists([
-      { system: 'salesforce', more: false, items: [item('salesforce', '0015f00000AbCdE', { canonicalId: 'ACC-0001', authority: 'cross_check' })] },
-      { system: 'ace-erp', more: false, items: [item('ace-erp', 'ACC-0001', { canonicalId: 'ACC-0001', authority: 'source_of_truth' })] },
-      { system: 'commercetools', more: false, items: [item('commercetools', 'acc-0001', { canonicalId: 'ACC-0001', authority: 'fallback' })] },
-    ]);
-    assert.equal(merged.returned, 1);
-    assert.equal(merged.items.length, 1);
-    assert.equal(merged.duplicatesRemoved, 2);
-    const [account] = merged.items;
-    assert.equal(account.payload, 'ace-erp:ACC-0001', 'the copy from the source of truth is kept');
-    assert.equal(account.authority, 'source_of_truth');
-    assert.equal(account.canonicalId, 'ACC-0001');
-    assert.deepEqual(account.mergedFrom, ['salesforce', 'ace-erp', 'commercetools'], 'every system that returned it, in the order seen');
-    assert.deepEqual(merged.total, { value: 1, basis: 'counted_here' });
-    assert.deepEqual(merged.conflicts, []);
-  });
-
-  await suite.test('records are the same when they share a canonical id, then when they share a system key; a record in a list is counted once', () => {
-    // The same order from the parent unit and from a division unit: one system key, no canonical id.
-    const orders = mergeLists([
-      { system: 'commercetools', more: false, items: [item('commercetools', 'ORD-1', { thing: 'Order' }), item('commercetools', 'ORD-2', { thing: 'Order' })] },
-      { system: 'commercetools', more: false, items: [item('commercetools', 'ORD-2', { thing: 'Order' }), item('commercetools', 'ORD-3', { thing: 'Order' })] },
-    ]);
-    assert.deepEqual(orders.items.map((entry) => entry.key.value), ['ORD-1', 'ORD-2', 'ORD-3'], 'first-seen order is kept');
-    assert.equal(orders.duplicatesRemoved, 1);
-    assert.deepEqual(orders.items.map((entry) => entry.mergedFrom), [['commercetools'], ['commercetools'], ['commercetools']]);
-
-    // A copy with no canonical id joins one that has it through a shared system key, whichever comes first.
-    for (const sources of [[item('ace-erp', 'ACC-0001', { canonicalId: 'ACC-0001' }), item('ace-erp', 'ACC-0001')], [item('ace-erp', 'ACC-0001'), item('ace-erp', 'ACC-0001', { canonicalId: 'ACC-0001' })]]) {
-      const merged = mergeLists([{ system: 'ace-erp', more: false, items: sources }]);
-      assert.equal(merged.returned, 1);
-      assert.equal(merged.items[0].canonicalId, 'ACC-0001', 'the id one copy had is kept');
-    }
-
-    // Different things never merge, even with the same id.
-    const things = mergeLists([{ system: 'a', more: false, items: [item('a', '7', { thing: 'Order', canonicalId: 'X-7' }), item('a', '7', { thing: 'Deal', canonicalId: 'X-7' })] }]);
-    assert.equal(things.returned, 2);
-  });
-
-  await suite.test('a ticket and a case are never merged: a copy with no canonical id joins no copy from another system', () => {
-    const merged = mergeLists([
-      { system: 'zendesk', more: false, items: [item('zendesk', '1042', { thing: 'Ticket', key: { kind: 'ticket_id', value: '1042' } })] },
-      { system: 'salesforce', more: false, items: [item('salesforce', '1042', { thing: 'Ticket', key: { kind: 'ticket_id', value: '1042' } })] },
-    ]);
-    assert.equal(merged.returned, 2, 'the same number in two systems is two records');
-    assert.deepEqual(merged.items.map((entry) => entry.mergedFrom), [['zendesk'], ['salesforce']]);
-    assert.equal(merged.duplicatesRemoved, 0);
-  });
-
-  await suite.test('a copy that links two groups joins them into one record, and later copies of either find it', () => {
-    const merged = mergeLists([{
-      system: 'mixed', more: false, items: [
-        item('ace-erp', 'e1', { canonicalId: 'ACC-0001' }),
-        item('salesforce', 's1'),
-        item('salesforce', 's1', { canonicalId: 'ACC-0001' }),
-        item('ace-erp', 'e1'),
-        item('salesforce', 's1'),
-      ],
-    }]);
-    assert.equal(merged.returned, 1, JSON.stringify(merged.items.map((entry) => entry.mergedFrom)));
-    assert.equal(merged.duplicatesRemoved, 4);
-    assert.deepEqual(merged.items[0].mergedFrom, ['ace-erp', 'salesforce']);
-    assert.equal(merged.items[0].canonicalId, 'ACC-0001');
-  });
-
-  await suite.test('two different canonical ids on one system key are not merged and the clash is reported', () => {
-    const merged = mergeLists([{ system: 'ace-erp', more: false, items: [item('ace-erp', 'e1', { canonicalId: 'ACC-0001' }), item('ace-erp', 'e1', { canonicalId: 'ACC-0002' })] }]);
-    assert.equal(merged.returned, 2);
-    assert.deepEqual(merged.conflicts, ['ace-erp:ace-erp_key:e1']);
-    assert.deepEqual(merged.items.map((entry) => entry.canonicalId), ['ACC-0001', 'ACC-0002']);
-    const again = mergeLists([{ system: 'ace-erp', more: false, items: [item('ace-erp', 'e1', { canonicalId: 'ACC-0001' }), item('ace-erp', 'e1', { canonicalId: 'ACC-0002' }), item('ace-erp', 'e1', { canonicalId: 'ACC-0002' })] }]);
-    assert.deepEqual(again.conflicts, ['ace-erp:ace-erp_key:e1'], 'one report for one clash');
-  });
-
-  await suite.test('the higher authority is kept whatever the order, and a tie keeps the first copy seen', () => {
-    const copies = [
-      item('crm', 'k', { canonicalId: 'ACC-0001', authority: 'cross_check', payload: 'check' }),
-      item('shop', 'k', { canonicalId: 'ACC-0001', authority: 'fallback', payload: 'fallback' }),
-      item('erp', 'k', { canonicalId: 'ACC-0001', authority: 'source_of_truth', payload: 'truth' }),
-    ];
-    for (const order of [copies, [...copies].reverse(), [copies[1], copies[2], copies[0]]]) {
-      const merged = mergeLists([{ system: 'all', more: false, items: order }]);
-      assert.equal(merged.items[0].payload, 'truth');
-      assert.equal(merged.items[0].mergedFrom.length, 3);
-    }
-    const tie = mergeLists([{ system: 'all', more: false, items: [item('one', 'k', { canonicalId: 'ACC-0001', payload: 'first' }), item('two', 'k2', { canonicalId: 'ACC-0001', payload: 'second' })] }]);
-    assert.equal(tie.items[0].payload, 'first');
-    assert.equal(tie.items[0].system, 'one');
-    const fallbackBeatsCheck = mergeLists([{ system: 'all', more: false, items: [copies[0], copies[1]] }]);
-    assert.equal(fallbackBeatsCheck.items[0].payload, 'fallback');
-  });
-
-  await suite.test('a total is said only when it is known: a system\'s own total, or a complete list counted here; a cut or incomplete list says more, never a count above what was seen', () => {
-    const rows = (system: string, count: number) => Array.from({ length: count }, (_, i) => item(system, `${system}-${i}`));
-    const own = mergeLists([{ system: 'zendesk', more: true, total: 42, items: rows('zendesk', 10) }]);
-    assert.deepEqual([own.returned, own.more, own.incomplete, own.total], [10, true, true, { value: 42, basis: 'source_total' }]);
-    const complete = mergeLists([{ system: 'zendesk', more: false, total: 10, items: rows('zendesk', 10) }]);
-    assert.deepEqual([complete.more, complete.incomplete, complete.total], [false, false, { value: 10, basis: 'source_total' }]);
-    const noTotal = mergeLists([{ system: 'salesforce', more: false, items: rows('salesforce', 4) }]);
-    assert.deepEqual(noTotal.total, { value: 4, basis: 'counted_here' });
-    const cutNoTotal = mergeLists([{ system: 'salesforce', more: true, total: null, items: rows('salesforce', 4) }]);
-    assert.equal(cutNoTotal.total, undefined, 'a cut list with no total from the source has no count');
-    assert.equal(cutNoTotal.more, true);
-
-    const twoCut = mergeLists([{ system: 'a', more: true, total: 20, items: rows('a', 5) }, { system: 'b', more: false, total: 3, items: rows('b', 3) }]);
-    assert.equal(twoCut.total, undefined, 'two totals cannot be added: the records may overlap');
-    assert.equal(twoCut.more, true);
-    const twoComplete = mergeLists([{ system: 'a', more: false, total: 2, items: [item('a', 'k1', { canonicalId: 'X' }), item('a', 'k2', { canonicalId: 'Y' })] }, { system: 'b', more: false, total: 2, items: [item('b', 'k1', { canonicalId: 'X' }), item('b', 'k3', { canonicalId: 'Z' })] }]);
-    assert.deepEqual([twoComplete.returned, twoComplete.total], [3, { value: 3, basis: 'counted_here' }], 'both complete: counted after the duplicates are removed');
-    const dupInOne = mergeLists([{ system: 'a', more: false, total: 3, items: [item('a', 'k1'), item('a', 'k1'), item('a', 'k2')] }]);
-    assert.deepEqual([dupInOne.returned, dupInOne.duplicatesRemoved, dupInOne.total], [2, 1, { value: 2, basis: 'counted_here' }], 'a source total that counted a record twice is not repeated');
-    const wrongTotal = mergeLists([{ system: 'a', more: false, total: 1, items: rows('a', 3) }]);
-    assert.deepEqual(wrongTotal.total, { value: 3, basis: 'counted_here' }, 'a total below what was seen is not believed');
-    const empty = mergeLists([{ system: 'a', more: false, items: [] }]);
-    assert.deepEqual([empty.returned, empty.total], [0, { value: 0, basis: 'counted_here' }]);
-    assert.deepEqual(mergeLists([]).total, { value: 0, basis: 'counted_here' });
-  });
-
-  await suite.test('a system that did not answer adds nothing and the list is incomplete, with no total; the other systems\' records are still listed', () => {
-    const merged = mergeLists([
-      { system: 'commercetools', more: false, total: 2, items: [item('commercetools', 'a'), item('commercetools', 'b')] },
-      { system: 'zendesk', more: false, failed: true, items: [item('zendesk', 'never listed')] },
-    ]);
-    assert.equal(merged.returned, 2);
-    assert.equal(merged.incomplete, true);
-    assert.equal(merged.more, false);
-    assert.equal(merged.total, undefined);
-    assert.ok(!JSON.stringify(merged).includes('never listed'));
-    assert.deepEqual(mergeLists([{ system: 'zendesk', more: false, failed: true, items: [] }]).total, undefined);
-  });
-
-  await suite.test('list merging does not change its input and gives the same result for the same input', () => {
-    const sources = deepFreeze(clone([
-      { system: 'a', more: false, items: [item('a', '1', { canonicalId: 'X' }), item('a', '2')] },
-      { system: 'b', more: true, total: 9, items: [item('b', '1', { canonicalId: 'X' }), item('b', '3')] },
-    ]));
-    const first = mergeLists(sources);
-    assert.deepEqual(mergeLists(sources), first);
-    const again = mergeLists(clone(sources));
-    assert.deepEqual(again, first);
-    first.items[0].mergedFrom.push('changed');
-    assert.deepEqual(sources[0].items[0], item('a', '1', { canonicalId: 'X' }));
-  });
-
   await suite.test('the merge and freshness modules import only the model and each other, and hold no path, address or secret', () => {
     const SRC = path.resolve(__dirname, '../src');
     for (const folder of ['merge', 'freshness']) {
@@ -742,10 +578,8 @@ async function main() {
   await suite.test('the package exports the merge and the freshness names once each, and they are the ones this test used', () => {
     const exported = jaxIq as Record<string, unknown>;
     assert.equal(exported.mergeFacts, mergeFacts);
-    assert.equal(exported.mergeLists, mergeLists);
-    assert.equal(exported.applyStateMap, applyStateMap);
-    assert.equal(exported.listLossyStateMaps, listLossyStateMaps);
-    assert.equal(exported.valuesAgree, valuesAgree);
+      assert.equal(exported.applyStateMap, applyStateMap);
+      assert.equal(exported.valuesAgree, valuesAgree);
   });
 
   suite.finish();

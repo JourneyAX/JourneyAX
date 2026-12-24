@@ -71,21 +71,3 @@ export interface KeyKindRule {
   /** False while the source field does not exist yet or the connector does not read it: the report ignores such a key. */
   ready: boolean;
 }
-
-/** One identifier read from a record. Absent, null and blank all mean "the record does not carry it". */
-export interface KeySourceKey {
-  keyKind: KeyKind;
-  value?: string | number | null;
-}
-
-/** One record read from one system, reduced to what the key code needs. It carries no personal data. */
-export interface KeySourceRecord {
-  system: ConnectorId;
-  /** The system's own id for the record. */
-  recordId: string;
-  /** A division names its parent's `recordId` (the parent's system key) in the same system. */
-  parentSystemKey?: string;
-  /** Only used to find "matched by name only" candidates. Never copied into a report or a key row. */
-  name?: string;
-  keys: KeySourceKey[];
-}

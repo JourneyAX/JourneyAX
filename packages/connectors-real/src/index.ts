@@ -8,7 +8,6 @@ import { sapS4hana } from './connectors/sap-s4hana';
 
 export * from './types';
 export * from './server';
-export * from './validate';
 export { commercetools, salesforce, googleAnalytics, powerBi, zendesk, sapS4hana };
 
 /** Every real connector, built from the given settings. A connector whose settings are missing is still in the list; it just says it is not connected. */

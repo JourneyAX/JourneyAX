@@ -1,7 +1,7 @@
 import './setup/no-world';
+import { MemoryKeyRepository } from './fixtures/memory-key-repository';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MemoryKeyRepository } from '../src/keys';
 import { sourceIdentityKeys } from '../src/query/source-identity';
 import { minimalDictionary } from './fixtures/minimal.dictionary';
 import { connectorsFixture } from './fixtures/connectors.fixture';

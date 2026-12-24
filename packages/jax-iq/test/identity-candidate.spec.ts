@@ -1,10 +1,11 @@
 import './setup/no-world';
+import { MemoryKeyRepository } from './fixtures/memory-key-repository';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { connectorToolState } from '@journeyax/business-pack';
-import { IqQueryEngine, MemoryKeyRepository, type KeyRow } from '../src';
+import { IqQueryEngine, type KeyRow } from '../src';
 import { buildIqIdentityCandidate } from '../../../scripts/integrations/iq-identity-candidate';
 import { minimalDictionary } from './fixtures/minimal.dictionary';
 import { connectorsFixture } from './fixtures/connectors.fixture';

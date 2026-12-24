@@ -6,7 +6,7 @@ The canonical JourneyAX runtime and JAX IQ call authorized native connector tool
 
 Use the root `npm run dev` and the private settings described in [Local development](../local-development.md). Vendor credentials belong in the ignored `.env.connectors.local`. The connector process reads them and the gateway, Go and models receive only the authorized results. No import or publication runs during startup.
 
-For a controlled source check, use `node --env-file=.env.connectors.local --import tsx packages/connectors-real/scripts/live-check.ts <connector>` with the intended DEV settings. The optional `--writes` path requires explicit approval for the actual business change. Configure production credentials and access through the normal deployment and Studio authoring controls.
+For a controlled source check, use `node --env-file=.env.connectors.local --import tsx packages/connectors-real/scripts/live-check.ts <connector>` with the intended DEV settings. The diagnostic only performs reads. Vendor changes run through the approved JourneyAX workflow. Configure production credentials and access through the normal deployment and Studio authoring controls.
 
 ## Current source setup
 

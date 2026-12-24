@@ -8,7 +8,7 @@ import type { ConnectorId, FactPath, JaxOntologyRelease, ThingName, WhoClause } 
  */
 
 /** The parts of a release the rules read. */
-export type RulesBlock = Pick<JaxOntologyRelease, 'facts' | 'links' | 'bindings' | 'permissionRules' | 'signalRules'>;
+export type RulesBlock = Pick<JaxOntologyRelease, 'facts' | 'bindings' | 'permissionRules'>;
 
 /** Who is asking. Rules cover members of staff only: any other audience is refused, whatever groups it claims. */
 export interface RulePerson {

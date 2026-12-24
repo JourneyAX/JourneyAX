@@ -81,24 +81,6 @@ export function normaliseKeyValue(value: unknown, rule: { caseRule: KeyCaseRule;
 }
 
 /**
- * Reads the number out of a free-text note (a description that says "Account number ..."), with the mapping's extract pattern, which has
- * one capture group. A missing or blank note is `absent`; a note that is too long to test is `too_long`; a note that does not carry the
- * number any more (someone edited it) is `pattern`. The captured text is then read like any other key value.
- */
-export function extractNoteKey(note: unknown, extract: { pattern: string }, rule: { caseRule: KeyCaseRule; pattern?: string }): KeyValueCheck {
-  if (typeof note !== 'string' || note.trim() === '') return { ok: false, reason: 'absent' };
-  if (note.length > MAX_PATTERN_INPUT_LENGTH) return { ok: false, reason: 'too_long' };
-  let found: RegExpExecArray | null;
-  try {
-    found = new RegExp(extract.pattern).exec(note);
-  } catch {
-    return { ok: false, reason: 'pattern' };
-  }
-  if (!found || found[1] === undefined) return { ok: false, reason: 'pattern' };
-  return normaliseKeyValue(found[1], rule);
-}
-
-/**
  * A contact is keyed by its account and a salted hash of its lower-case email, so the key table holds nothing readable. The hash is an
  * HMAC-SHA-256 keyed by the salt, written as 64 hex characters. A contact with no email has no key (the result is `undefined`). A missing
  * salt throws: there is no default.
@@ -122,13 +104,4 @@ export function contactCanonicalId(accountCanonicalId: string, hash: string): st
 export function isKeyedUnder(canonicalId: string, accountCanonicalId: string): boolean {
   const prefix = `${accountCanonicalId}${KEYED_UNDER_SEPARATOR}`;
   return canonicalId.length > prefix.length && canonicalId.startsWith(prefix);
-}
-
-/**
- * The canonical id of a contact under an account, or `undefined` when the contact has no email address (it is listed in the key report,
- * not keyed). The address itself is never part of the result.
- */
-export function contactKeyValue(accountCanonicalId: string, email: string | undefined | null, salt: string): string | undefined {
-  const hash = contactKeyHash(email ?? '', salt);
-  return hash === undefined ? undefined : contactCanonicalId(accountCanonicalId, hash);
 }

@@ -1,4 +1,5 @@
 import './setup/no-world';
+import { MemoryKeyRepository } from './fixtures/memory-key-repository';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -6,8 +7,8 @@ import path from 'node:path';
 import { DuplicateKeyError, MemoryDb, createSuite } from '@journeyax/test-support';
 import * as jaxIq from '@journeyax/jax-iq';
 import {
-  MAX_PATTERN_INPUT_LENGTH, MemoryKeyRepository, checkKeyRow, checkKeyUniqueness, contactCanonicalId, contactKeyHash, contactKeyValue, isKeyedUnder, keyKindRulesOf, nameContainsWords,
-  parseKeyMapping, resolveSubject,
+  MAX_PATTERN_INPUT_LENGTH, checkKeyRow, checkKeyUniqueness, contactCanonicalId, contactKeyHash, isKeyedUnder, nameContainsWords,
+  resolveSubject,
 } from '../src/keys';
 import type { KeyKindRule, KeyRepository, KeyRow, KeyScope, ResolveDeps, ResolveResult, ResolveSystemAnswer } from '../src/keys';
 import { nameWords, normaliseName } from '../src/keys/normalise';
@@ -26,8 +27,11 @@ const TENANT = 'placemakers';
 const ENV = 'dev';
 const NOW = '2026-10-29T09:00:00Z';
 const scope: KeyScope = { tenantId: TENANT, environmentId: ENV, thing: 'Account' };
-const mapping = parseKeyMapping(JSON.parse(readFileSync(path.join(WORKTREE, 'docs/agent-instructions/jax-iq/account-keys.mapping.json'), 'utf8')));
-const kinds = keyKindRulesOf(mapping);
+const { keys: kinds } = JSON.parse(readFileSync(path.join(__dirname, 'fixtures/account-keys.mapping.json'), 'utf8')) as { keys: KeyKindRule[] };
+const contactKeyValue = (accountId: string, email: string | null | undefined, salt: string): string | undefined => {
+  const hash = contactKeyHash(email ?? '', salt);
+  return hash === undefined ? undefined : contactCanonicalId(accountId, hash);
+};
 const BOTH = ['ace-erp', 'salesforce'];
 
 const erpAccounts: Array<{ accountId: string; name: string }> = JSON.parse(readFileSync(path.join(WORKTREE, 'tests/fixtures/connector-contracts/connectors/ace-erp/seed.json'), 'utf8')).collections.account_balances;
@@ -717,7 +721,7 @@ async function main() {
   await suite.test('the module is pure and neutral: it reaches no file, socket or environment, imports only its own files, the model and node:crypto, and holds none of the words the repository guard bans', () => {
     const folder = path.join(WORKTREE, 'packages/jax-iq/src/keys');
     const files = readdirSync(folder).filter((file) => file.endsWith('.ts'));
-    assert.deepEqual(files.sort(), ['index.ts', 'memory-repository.ts', 'mongo-provisioner.ts', 'normalise.ts', 'platform-mapping.ts', 'report.ts', 'repository.ts', 'resolve.ts', 'types.ts']);
+    assert.deepEqual(files.sort(), ['index.ts', 'mongo-provisioner.ts', 'normalise.ts', 'repository.ts', 'resolve.ts', 'types.ts']);
     const guard = JSON.parse(readFileSync(path.join(WORKTREE, 'scripts/guard-config.json'), 'utf8'));
     const banned = new RegExp(`\\b(?:${[...guard.forbiddenIndustryTerms, ...guard.forbiddenAttributeNames].join('|')})\\b`, 'i');
     for (const file of files) {
@@ -731,10 +735,9 @@ async function main() {
     }
   });
 
-  await suite.test('the module index exports the key table, the resolver, the report and the mapping, under names no other module uses', () => {
-    const names = ['KEY_ROLES', 'KEY_STATUSES', 'KEY_USES', 'KEY_EVIDENCE_VALUES', 'MAX_PATTERN_INPUT_LENGTH', 'contactCanonicalId', 'contactKeyHash', 'contactKeyValue', 'extractNoteKey', 'isKeyedUnder',
-      'nameContainsWords', 'normaliseKeyValue', 'KEY_MAPPING_VERSION', 'KeyMappingEntrySchema', 'KeyMappingSchema', 'canonicalRuleOf', 'checkKeyMapping', 'keyKindDefsOf', 'keyKindRulesOf',
-      'parseKeyMapping', 'canonicalKeyId', 'checkKeyRow', 'checkKeyUniqueness', 'systemKeyId', 'MemoryKeyRepository', 'resolveSubject', 'KEY_REPORT_CATEGORIES', 'KEY_REPORT_REASONS', 'buildKeyReport'];
+  await suite.test('the module index exports the key table and the resolver, under names no other module uses', () => {
+    const names = ['KEY_ROLES', 'KEY_STATUSES', 'KEY_USES', 'KEY_EVIDENCE_VALUES', 'MAX_PATTERN_INPUT_LENGTH', 'contactCanonicalId', 'contactKeyHash', 'isKeyedUnder',
+      'nameContainsWords', 'normaliseKeyValue', 'canonicalKeyId', 'checkKeyRow', 'checkKeyUniqueness', 'systemKeyId', 'resolveSubject'];
     for (const name of names) assert.ok(name in jaxIq, `${name} is exported from the package`);
     for (const generic of ['resolve', 'normaliseName', 'nameWords', 'applyCaseRule', 'compareIds']) assert.ok(!(generic in jaxIq), `${generic} is not exported by the keys module`);
   });

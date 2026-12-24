@@ -1,16 +1,7 @@
-/**
- * Proves each real connection with a few harmless reads, the way the chat would use it. Prints what worked and what did not, in plain
- * words, and never prints a secret. Nothing is changed in any vendor system unless --writes is given.
- *
- *   npx tsx --env-file=.env.connectors packages/connectors-real/scripts/live-check.ts [commercetools|salesforce|google-analytics|power-bi|zendesk] [--writes]
- *
- * With --writes it also tries the one change each connector can make, on a throwaway record, and says so:
- *   salesforce      opens one case on the first account it finds, titled "JourneyAX connection check (safe to delete)"
- *   commercetools   adds one unit of the first product it finds to the cart named in CHECK_COMMERCETOOLS_CART_ID (a test cart you made)
- *   zendesk         raises one ticket titled "JourneyAX connection check (safe to delete)" for the agent's own address, then adds an internal note to it
- *
- * Some checks need an id only you know; set these to include them:
- *   CHECK_COMMERCETOOLS_ACCOUNT_ID (a customer id)   CHECK_COMMERCETOOLS_CART_ID   CHECK_COMMERCETOOLS_ORDER_ID (an id or an order number)
+/** Read-only source checks for the configured vendor accounts.
+ * Use the connector credentials for the intended environment. Set an explicit
+ * CHECK_COMMERCETOOLS_ACCOUNT_ID, CHECK_COMMERCETOOLS_CART_ID or
+ * CHECK_COMMERCETOOLS_ORDER_ID to probe a specific owned record.
  */
 import { createRealConnectors } from '../src/index';
 import { RealConnectorServer } from '../src/server';
@@ -18,7 +9,6 @@ import type { Rec } from '../src/types';
 
 const args = process.argv.slice(2);
 const only = args.find((arg) => !arg.startsWith('--'));
-const WRITES = args.includes('--writes');
 
 const server = new RealConnectorServer({ connectors: createRealConnectors(process.env), warn: () => {} });
 let failures = 0;
@@ -63,9 +53,6 @@ async function commercetools() {
   cart ? await check('commercetools', 'get_cart', { cartId: cart }, (p) => `${p.record.lineCount} line(s), total ${p.record.total ?? '?'}`) : skip('get_cart', 'set CHECK_COMMERCETOOLS_CART_ID');
   const order = process.env.CHECK_COMMERCETOOLS_ORDER_ID;
   order ? await check('commercetools', 'get_order', { orderId: order }, (p) => `order ${p.record.orderNumber ?? p.record.orderId}, ${p.record.state}`) : skip('get_order', 'set CHECK_COMMERCETOOLS_ORDER_ID');
-  if (!WRITES) skip('add_to_cart', 'a change; run with --writes');
-  else if (!cart || !sku) skip('add_to_cart', 'needs CHECK_COMMERCETOOLS_CART_ID and a product');
-  else await check('commercetools', 'add_to_cart', { cartId: cart, sku, quantity: 1 }, (p) => `cart now has ${p.record.lineCount} line(s)`);
 }
 
 async function salesforce() {
@@ -77,9 +64,6 @@ async function salesforce() {
   const caseId = cases?.records?.[0]?.caseId;
   if (caseId) await check('salesforce', 'get_case', { caseId }, (p) => `case ${p.record.caseNumber}: ${p.record.subject}`);
   else skip('get_case', 'no case to look at');
-  if (!WRITES) skip('create_case', 'a change; run with --writes');
-  else if (!accountId) skip('create_case', 'needs an account');
-  else await check('salesforce', 'create_case', { accountId, subject: 'JourneyAX connection check (safe to delete)', description: 'Opened by the live check to prove the connection can open a case.', priority: 'low' }, (p) => `opened case ${p.record.caseNumber} (delete it in Salesforce)`);
 }
 
 async function googleAnalytics() {
@@ -104,17 +88,13 @@ async function zendeskCheck() {
   const first = list?.records?.[0]?.ticketId;
   if (first) await check('zendesk', 'get_ticket', { ticketId: first }, (p) => `ticket ${p.record.ticketId}: ${p.record.conversation?.length ?? 0} message(s), ${p.record.status}`);
   else skip('get_ticket', 'no ticket to look at (are the sample tickets loaded? Zendesk\'s search can take a few minutes to find new ones)');
-  if (!WRITES) { skip('create_ticket', 'a change; run with --writes'); skip('add_ticket_note', 'a change; run with --writes'); return; }
-  const email = process.env.ZENDESK_EMAIL;
-  if (!email) { skip('create_ticket', 'needs ZENDESK_EMAIL'); return; }
-  const made = await check('zendesk', 'create_ticket', { subject: 'JourneyAX connection check (safe to delete)', description: 'Made by the connection check. Delete it.', requesterEmail: email, tags: ['connection-check'] }, (p) => `ticket ${p.record.ticketId} raised`);
-  if (made?.record?.ticketId) await check('zendesk', 'add_ticket_note', { ticketId: made.record.ticketId, note: 'Internal note from the connection check.' }, (p) => `note added to ticket ${p.record.ticketId}`);
 }
 
 const RUNNERS: Record<string, () => Promise<void>> = { commercetools, salesforce, 'google-analytics': googleAnalytics, 'power-bi': powerBi, zendesk: zendeskCheck };
 
 async function main() {
-  if (only && !RUNNERS[only]) throw new Error(`Unknown connector "${only}". Use one of: ${Object.keys(RUNNERS).join(', ')}.`);
+  if (args.length > 1 || args.some(arg => arg.startsWith('--'))) throw new Error('This command accepts only an optional connector name and performs read-only checks.');
+  if (only && !Object.hasOwn(RUNNERS, only)) throw new Error(`Unknown connector "${only}". Use one of: ${Object.keys(RUNNERS).join(', ')}.`);
   const health = (server.health().connectors as Array<{ id: string; connected: boolean; missing?: string[] }>);
   for (const id of only ? [only] : Object.keys(RUNNERS)) {
     const state = health.find((entry) => entry.id === id)!;
@@ -122,7 +102,7 @@ async function main() {
     if (!state.connected) { console.log(`    not set up: still needs ${state.missing!.join(', ')}`); skipped++; continue; }
     try { await RUNNERS[id](); } catch (error: any) { failures++; console.log(`    FAILED   ${error?.message ?? error}`); }
   }
-  console.log(`\n${failures ? `${failures} check(s) FAILED` : 'Everything that was tried worked'}${skipped ? `; ${skipped} not tried` : ''}.${WRITES ? '' : ' Nothing was changed in any system.'}`);
+  console.log(`\n${failures ? `${failures} check(s) FAILED` : 'Everything that was tried worked'}${skipped ? `; ${skipped} not tried` : ''}. Nothing was changed in any system.`);
   process.exit(failures ? 1 : 0);
 }
 

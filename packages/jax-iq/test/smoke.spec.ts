@@ -19,7 +19,7 @@ const TENANT = 'placemakers';
 const WORKTREE = path.resolve(__dirname, '../../..');
 const SRC = path.resolve(__dirname, '../src');
 const meta: McpRequestMeta = { tenantId: TENANT, environmentId: 'dev', correlationId: 'corr-smoke' };
-const MODULES = ['model', 'dictionary', 'keys', 'rules', 'plan', 'shape', 'exec', 'merge', 'freshness', 'errors', 'audit', 'ports', 'contracts', 'signals', 'scope', 'query'];
+const MODULES = ['model', 'dictionary', 'keys', 'rules', 'plan', 'shape', 'merge', 'freshness', 'ports', 'scope', 'query'];
 
 /** A sample connector server that is only ever called through `handle`: it never listens. */
 const server = new SampleConnectorServer({ tenants: [TENANT], now: () => new Date('2026-09-01T10:00:00Z') });
@@ -98,7 +98,7 @@ async function main() {
     assert.equal(path.resolve(path.dirname(file), paths['@journeyax/jax-iq'][0]), SRC);
   });
 
-  await suite.test('@journeyax/jax-iq resolves, and the sixteen module stubs are in place and re-exported', () => {
+  await suite.test('@journeyax/jax-iq resolves, and the active modules resolve through the package entry', () => {
     assert.equal(typeof jaxIq, 'object');
     const entry = readFileSync(path.join(SRC, 'index.ts'), 'utf8');
     for (const name of MODULES) {

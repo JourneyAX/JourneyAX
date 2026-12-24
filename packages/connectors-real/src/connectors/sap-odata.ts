@@ -36,11 +36,6 @@ export class SapODataClient {
     }
     return answer;
   }
-  async metadata(service: string): Promise<string> {
-    const answer = await this.request('GET', service, '$metadata', { headers: { accept: 'application/xml' } });
-    if (!/<(?:\w+:)?Edmx\b/.test(answer.text) || answer.text.length > 4_000_000) throw new ToolError('receipt_unavailable', 'SAP did not return bounded OData metadata.');
-    return answer.text;
-  }
   async list(service: string, entity: string, options: { predicates?: Array<{ field: string; value: string }>; fields: string[]; limit: number; skip?: number; expand?: string[] }): Promise<{ records: Rec[]; more: boolean }> {
     const invalidExpansion=options.expand&&(options.expand.length>3||options.expand.some(field=>!ENTITY.test(field)||!options.fields.includes(field)));
     if (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 50 || options.skip !== undefined && (!Number.isSafeInteger(options.skip) || options.skip < 0 || options.skip > 10_000) || !options.fields.length || options.fields.some(f => !ENTITY.test(f)) || invalidExpansion) throw new ToolError('invalid_arguments', 'Invalid bounded SAP read.');

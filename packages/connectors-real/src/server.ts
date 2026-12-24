@@ -4,7 +4,7 @@ import { MemoryJtiStore, verifyScope, hashScopeArguments, readIqPath, type CallS
 import { timingSafeEqual } from 'node:crypto';
 import { ToolError, type RealConnector, type Rec } from './types';
 import { clip } from './http';
-import { validateArguments } from './validate';
+import { validateToolArguments } from '@journeyax/capability-sdk';
 import type { ReplayStore } from '@journeyax/database';
 
 const SERVER_VERSION = '1.0.0';
@@ -63,10 +63,6 @@ export class RealConnectorServer {
     this.warn = options.warn ?? ((message) => console.warn(message));
   }
 
-  connectorIds(): string[] {
-    return [...this.connectors.keys()];
-  }
-
   health(): Rec {
     return {
       ok: true,
@@ -120,7 +116,7 @@ export class RealConnectorServer {
         if (callerScope?.principal.audience === 'shopper' && tool.shopperIdentityFields?.some(field =>
           typeof args[field] !== 'string' || args[field].trim().toLowerCase() !== callerScope.principal.id.trim().toLowerCase()
         )) return rpcError(body.id, -32003, 'This operation must use the authenticated requester.');
-        const problems = validateArguments(tool.inputSchema, args);
+        const problems = validateToolArguments(tool.inputSchema, args);
         if (problems.length > 0) {
           return rpcResult(body.id, toolResult({ ok: false, connector: connectorId, error: { code: 'invalid_arguments', message: problems.join('; ') } }, true));
         }

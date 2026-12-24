@@ -14,5 +14,3 @@ export const ENGINE_SETTINGS = [
   'limit.parallelPerSystem',
   'evidence.retention',
 ] as const;
-
-export type EngineSettingName = (typeof ENGINE_SETTINGS)[number];

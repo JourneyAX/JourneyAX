@@ -28,7 +28,7 @@ async function main() {
     assert.match(out, /Nothing was changed in any system\./);
   });
 
-  await t.test('against a working commercetools it reads, reports plainly, skips what needs an id, and refuses to change anything without --writes', async () => {
+  await t.test('against a working commercetools it reads, reports plainly, and skips reads that need an id', async () => {
     const vendor = await mockVendor((request) => {
       if (request.path === '/oauth/token') return { json: { access_token: 't', expires_in: 3600 } };
       if (request.path.endsWith('/products/search')) return { json: { total: 2, results: [{ id: 'p1', productProjection: { id: 'p1', name: { en: 'Hose reel' }, masterVariant: { sku: 'A-1', prices: [{ value: { currencyCode: 'NZD', centAmount: 4900, fractionDigits: 2 } }] }, variants: [] } }] } };
@@ -46,7 +46,6 @@ async function main() {
     assert.match(out, /ok\s+find_account: 0 of 0 returned/);
     assert.match(out, /skipped\s+get_account: no trade account to look at/);
     assert.match(out, /skipped\s+get_cart: set CHECK_COMMERCETOOLS_CART_ID/);
-    assert.match(out, /skipped\s+add_to_cart: a change; run with --writes/);
     assert.ok(!out.includes(SECRET), 'the secret is never printed');
     assert.equal(vendor.seen.filter((request) => request.method !== 'GET' && request.path !== '/oauth/token' && !request.path.endsWith('/products/search')).length, 0, 'nothing was sent that could change anything (the product search is a read, made with POST)');
     await vendor.close();
@@ -66,6 +65,12 @@ async function main() {
     const { code, out } = await runCheck(['nonsense'], {});
     assert.equal(code, 1);
     assert.match(out, /Unknown connector "nonsense"/);
+  });
+
+  await t.test('a retired write flag is refused', async () => {
+    const { code, out } = await runCheck(['zendesk', '--writes'], {});
+    assert.equal(code, 1);
+    assert.match(out, /read-only checks/);
   });
 
   t.finish();

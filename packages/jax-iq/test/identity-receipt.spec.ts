@@ -1,8 +1,8 @@
 import './setup/no-world';
+import { MemoryKeyRepository } from './fixtures/memory-key-repository';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IqQueryEngine } from '../src/query';
-import { MemoryKeyRepository } from '../src/keys';
 import { minimalDictionary } from './fixtures/minimal.dictionary';
 import { connectorsFixture } from './fixtures/connectors.fixture';
 

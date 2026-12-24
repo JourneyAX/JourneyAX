@@ -1,8 +1,8 @@
-import type { ConnectorId, Environment, KeyKind, ThingName } from '../model';
-import { compareIds, isKeyedUnder } from './normalise';
-import { canonicalKeyId, checkKeyRow, checkKeyUniqueness, systemKeyId } from './repository';
-import type { KeyProblem, KeyRepository, KeyWriteResult } from './repository';
-import type { KeyRow, KeyScope } from './types';
+import type { ConnectorId, Environment, KeyKind, ThingName } from '../../src/model';
+import { compareIds, isKeyedUnder } from '../../src/keys/normalise';
+import { canonicalKeyId, checkKeyRow, checkKeyUniqueness, systemKeyId } from '../../src/keys/repository';
+import type { KeyProblem, KeyRepository, KeyWriteResult } from '../../src/keys/repository';
+import type { KeyRow, KeyScope } from '../../src/keys/types';
 
 const byIdentity = (a: KeyRow, b: KeyRow): number => compareIds(`${a.system}\u0000${a.keyKind}\u0000${a.systemKey}`, `${b.system}\u0000${b.keyKind}\u0000${b.systemKey}`);
 

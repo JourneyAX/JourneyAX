@@ -13,13 +13,13 @@
   "dependencies": {
     "@journeyax/business-pack": "*",
     "@journeyax/capability-sdk": "*",
-    "@journeyax/shared-types": "*",
     "zod": "^3.23.8 || ^4.0.0"
   },
   "devDependencies": {
     "@journeyax/test-support": "*",
     "@types/node": "^20.17.9",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "@journeyax/shared-types": "*"
   }
 }

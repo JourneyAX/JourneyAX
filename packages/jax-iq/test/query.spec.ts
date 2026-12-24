@@ -1,7 +1,8 @@
 import './setup/no-world';
+import { MemoryKeyRepository } from './fixtures/memory-key-repository';
 import assert from 'node:assert/strict';
 import { createSuite } from '@journeyax/test-support';
-import { IqQueryEngine, MemoryKeyRepository, type IqContext, type KeyRow, type LoadedRelease } from '../src';
+import { IqQueryEngine, type IqContext, type KeyRow, type LoadedRelease } from '../src';
 import { minimalDictionary } from './fixtures/minimal.dictionary';
 import { connectorsFixture } from './fixtures/connectors.fixture';
 

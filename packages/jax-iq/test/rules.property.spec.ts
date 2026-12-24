@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createSuite } from '@journeyax/test-support';
 import { ConnectorsSchema, connectorToolState, type ConnectorState, type ConnectorsExtension } from '@journeyax/business-pack';
-import { PermissionRuleSchema, SignalRuleSchema } from '../src/model';
-import type { Binding, FactDef, Formula, LinkDef, PermissionRule, SignalRule, WhoClause } from '../src/model';
-import { allowedFacts, allowedSignals, checkRulesAgainstTable, compileRules, effectiveToolState, stricterToolState, toolStatesFor } from '../src/rules';
+import { PermissionRuleSchema } from '../src/model';
+import type { Binding, FactDef, LinkDef, PermissionRule, WhoClause } from '../src/model';
+import { allowedFacts, compileRules, effectiveToolState, stricterToolState, toolStatesFor } from '../src/rules';
 import type { RulePerson, RulesBlock } from '../src/rules';
 
 /**
@@ -52,8 +52,6 @@ interface World {
   block: RulesBlock;
   connectors: ConnectorsExtension;
   people: RulePerson[];
-  /** What each signal reads, written down while it was built. */
-  reads: Map<string, { facts: string[]; links: string[] }>;
 }
 
 const contract = { unit: 'not_applicable', currency: 'not_applicable', tax: 'not_applicable', asOf: 'retrieved', counts: 'not_applicable' } as const;
@@ -126,34 +124,6 @@ function world(seed: number): World {
     return PermissionRuleSchema.parse({ ruleId: `r${index}-change`, mode: 'change', target: { thing }, who: whoOf(), writeTools });
   });
 
-  const signalRules: SignalRule[] = [];
-  const reads = new Map<string, { facts: string[]; links: string[] }>();
-  for (let index = 0, total = g.between(0, 4); index < total; index++) {
-    const inputs = Array.from({ length: g.between(0, 3) }, (_, position) => ({ name: `i${position}`, fact: g.pick(facts).fact }));
-    const kind = g.pick(['plain', 'list', 'both']);
-    const over = g.pick(links);
-    const itemFacts = facts.filter((fact) => fact.thing === over.to).map((fact) => fact.fact);
-    const first = g.pick(itemFacts);
-    const second = g.pick(itemFacts);
-    const list = { over: over.link, where: kind === 'both'
-      ? { op: 'and', of: [{ op: 'positive', of: { input: first } }, { op: 'is_past', of: { input: second } }] } as Formula
-      : { op: 'positive', of: { input: first } } as Formula };
-    const plain: Formula = inputs.length > 0
-      ? { op: 'positive', of: { input: 'i0' } }
-      : { op: 'compare', cmp: 'gte', left: { setting: 'level.one' }, right: { setting: 'level.two' } };
-    const formula: Formula = kind === 'plain' ? plain
-      : kind === 'list' ? { op: 'any', of: list }
-      : { op: 'and', of: [plain, { op: 'compare', cmp: 'gt', left: { formula: { op: 'count', of: list } }, right: { setting: 'level.one' } }] };
-    const signalId = `s${index}`;
-    signalRules.push(SignalRuleSchema.parse({
-      signalId, name: signalId, meaning: 'A test signal.', appliesTo: 'Alpha', severity: 'watch', inputs, formula, settings: [], status: 'draft', wording: ['A test sentence.'],
-    }));
-    reads.set(signalId, {
-      facts: [...new Set([...inputs.map((input) => input.fact), ...(kind === 'plain' ? [] : kind === 'list' ? [first] : [first, second])])],
-      links: kind === 'plain' ? [] : [over.link],
-    });
-  }
-
   const staff = (...groups: string[]): RulePerson => ({ audience: 'staff', groups });
   const people: RulePerson[] = [
     staff(),
@@ -163,7 +133,7 @@ function world(seed: number): World {
     { audience: 'shopper', groups: [GROUPS[0], GROUPS[1]] },
     { audience: 'robot', groups: [GROUPS[2]] },
   ];
-  return { seed, block: { facts, links, bindings, permissionRules, signalRules }, connectors, people, reads };
+  return { seed, block: { facts, bindings, permissionRules }, connectors, people };
 }
 
 // The oracle, written from the schema's own words, not from the module.
@@ -192,55 +162,13 @@ function oracleFacts(w: World, who: RulePerson): string[] {
   return w.block.facts.filter((fact) => who.audience === 'staff' && ruleAllows(w, who, fact) && toolOpensFact(w, who, fact.fact)).map((fact) => fact.fact).sort();
 }
 
-function oracleSignals(w: World, who: RulePerson): string[] {
-  const facts = new Set(oracleFacts(w, who));
-  return w.block.signalRules.filter((signal) => {
-    const read = w.reads.get(signal.signalId)!;
-    const linksOpen = read.links.every((link) => {
-      const bound = w.block.bindings.filter((binding) => binding.target.kind === 'link' && binding.target.link === link);
-      return bound.length === 0 || bound.some((binding) => stateFor(w, who, binding.system, binding.tool) === 'allow');
-    });
-    return who.audience === 'staff' && linksOpen && read.facts.every((fact) => facts.has(fact));
-  }).map((signal) => signal.signalId).sort();
-}
-
-const gapKey = (ruleId: string, system: string, tool: string, team: string | null): string => JSON.stringify([ruleId, system, tool, team]);
-
-function oracleGaps(w: World): string[] {
-  const teams = new Set<string>();
-  for (const row of w.connectors.policy) for (const group of row.groups) teams.add(group);
-  for (const rule of w.block.permissionRules) for (const one of rule.who) for (const group of one.groups) teams.add(group);
-  const persons = [null, ...teams].map((team) => ({ team, who: { audience: 'staff', groups: team === null ? [] : [team] } as RulePerson }));
-  const covers = (rule: PermissionRule, fact: FactDef): boolean => rule.mode === 'see' && rule.target.thing === fact.thing && (!rule.target.facts || rule.target.facts.includes(fact.fact));
-  const leadsTo = (link: string): string | undefined => (link === 'Alpha.items' ? 'Beta' : link === 'Beta.items' ? 'Gamma' : undefined);
-  const returns = (binding: Binding, fact: FactDef): boolean =>
-    binding.target.kind === 'fact' ? binding.target.fact === fact.fact : leadsTo(binding.target.link) === fact.thing;
-  const found = new Set<string>();
-  for (const rule of w.block.permissionRules) {
-    for (const { team, who } of persons) {
-      if (rule.mode === 'see') {
-        if (admitted(who, rule.who)) continue;
-        for (const fact of w.block.facts.filter((candidate) => covers(rule, candidate))) {
-          if (w.block.permissionRules.some((other) => covers(other, fact) && admitted(who, other.who))) continue;
-          for (const binding of w.block.bindings.filter((candidate) => returns(candidate, fact))) {
-            if (tableState(w, who, binding.system, binding.tool) !== 'blocked') found.add(gapKey(rule.ruleId, binding.system, binding.tool, team));
-          }
-        }
-      } else if (!admitted(who, rule.who)) {
-        for (const named of rule.writeTools ?? []) if (tableState(w, who, named.connectorId, named.tool) !== 'blocked') found.add(gapKey(rule.ruleId, named.connectorId, named.tool, team));
-      }
-    }
-  }
-  return [...found].sort();
-}
-
 async function main() {
   const worlds = Array.from({ length: RUNS }, (_, index) => world(index + 1));
   const listedTools = (w: World): Array<[string, string]> => [
     ...w.connectors.connectors.flatMap((entry): Array<[string, string]> => entry.tools.map((tool) => [entry.connectorId, tool.name])),
     ['sys-one', 'ghost_tool'], ['no-such-system', 'read_a'],
   ];
-  const seen = { staffPeople: 0, factsAllowed: 0, ruleDeniedToolOpen: 0, toolDeniedRuleAdmits: 0, signalsAllowed: 0, signalsDenied: 0, capped: 0, gaps: 0, changeGaps: 0, linkGaps: 0 };
+  const seen = { staffPeople: 0, factsAllowed: 0, ruleDeniedToolOpen: 0, toolDeniedRuleAdmits: 0, capped: 0 };
 
   await suite.test(`the generator is the same every time, and is not the system's: ${RUNS} worlds from seeds 1 to ${RUNS}`, () => {
     assert.deepEqual(JSON.parse(JSON.stringify(world(7))), JSON.parse(JSON.stringify(worlds[6])));
@@ -323,20 +251,19 @@ async function main() {
     }
   });
 
-  await suite.test('a person who is not staff gets no fact, no signal and no open tool, in every world, whatever groups they claim', () => {
+  await suite.test('a person who is not staff gets no fact and no open tool, in every world, whatever groups they claim', () => {
     for (const w of worlds) {
       const rules = compileRules(w.block);
       for (const who of w.people.filter((person) => person.audience !== 'staff')) {
         const states = toolStatesFor(w.connectors, rules.caps, who);
         assert.deepEqual([...allowedFacts(w.block, who, states, rules)], [], `seed ${w.seed}, ${JSON.stringify(who)}`);
-        assert.deepEqual([...allowedSignals(w.block, who, states, rules)], [], `seed ${w.seed}, ${JSON.stringify(who)}`);
         assert.deepEqual([...allowedFacts(w.block, who, () => 'allow', rules)], [], 'not even when every tool is open');
         for (const [system, tool] of listedTools(w)) assert.equal(states(system, tool), 'blocked');
       }
     }
   });
 
-  await suite.test('a stricter table never gives more: raising any row of the table can only shrink the allowed facts and signals', () => {
+  await suite.test('a stricter table never gives more: raising any row of the table can only shrink the allowed facts', () => {
     for (const w of worlds) {
       const g = generator(w.seed + 5000);
       const tighter = ConnectorsSchema.parse({
@@ -348,13 +275,11 @@ async function main() {
         const before = allowedFacts(w.block, who, toolStatesFor(w.connectors, rules.caps, who), rules);
         const after = allowedFacts(w.block, who, toolStatesFor(tighter, rules.caps, who), rules);
         for (const fact of after) assert.ok(before.has(fact), `seed ${w.seed}: ${fact} appeared after the table got stricter`);
-        const signalsBefore = allowedSignals(w.block, who, toolStatesFor(w.connectors, rules.caps, who), rules);
-        for (const signal of allowedSignals(w.block, who, toolStatesFor(tighter, rules.caps, who), rules)) assert.ok(signalsBefore.has(signal), `seed ${w.seed}: ${signal} appeared`);
       }
     }
   });
 
-  await suite.test('fewer rules never give more: dropping a see rule, or one of its clauses, can only shrink the allowed facts and signals', () => {
+  await suite.test('fewer rules never give more: dropping a see rule, or one of its clauses, can only shrink the allowed facts', () => {
     for (const w of worlds) {
       const g = generator(w.seed + 9000);
       const see = w.block.permissionRules.filter((rule) => rule.mode === 'see');
@@ -372,52 +297,8 @@ async function main() {
           const states = toolStatesFor(w.connectors, rules.caps, who);
           const before = allowedFacts(w.block, who, states, rules);
           for (const fact of allowedFacts(smaller, who, states, fewer)) assert.ok(before.has(fact), `seed ${w.seed}: ${fact} appeared with fewer rules`);
-          const signalsBefore = allowedSignals(w.block, who, states, rules);
-          for (const signal of allowedSignals(smaller, who, states, fewer)) assert.ok(signalsBefore.has(signal), `seed ${w.seed}: ${signal} appeared with fewer rules`);
         }
       }
-    }
-  });
-
-  await suite.test('the allowed signals are exactly those whose every fact and list is allowed, and what an allowed signal reads is never a denied fact', () => {
-    for (const w of worlds) {
-      const rules = compileRules(w.block);
-      for (const who of w.people) {
-        const states = toolStatesFor(w.connectors, rules.caps, who);
-        const facts = allowedFacts(w.block, who, states, rules);
-        const actual = [...allowedSignals(w.block, who, states, rules)].sort();
-        assert.deepEqual(actual, oracleSignals(w, who), `seed ${w.seed}, ${JSON.stringify(who)}`);
-        for (const signal of actual) for (const fact of w.reads.get(signal)!.facts) assert.ok(facts.has(fact), `seed ${w.seed}: ${signal} reads the denied ${fact}`);
-        if (who.audience === 'staff') {
-          seen.signalsAllowed += actual.length;
-          seen.signalsDenied += w.block.signalRules.length - actual.length;
-        }
-      }
-    }
-  });
-
-  await suite.test('check R15 finds exactly the (rule, tool, team) triples the oracle finds, in a stable order, and closing them leaves none', () => {
-    for (const w of worlds) {
-      const gaps = checkRulesAgainstTable(w.block, w.connectors);
-      const context = `seed ${w.seed}`;
-      assert.deepEqual(gaps.map((gap) => gapKey(gap.ruleId, gap.connectorId, gap.tool, gap.team)).sort(), oracleGaps(w), context);
-      assert.equal(new Set(gaps.map((gap) => gapKey(gap.ruleId, gap.connectorId, gap.tool, gap.team))).size, gaps.length, `no triple twice: ${context}`);
-      assert.deepEqual(checkRulesAgainstTable(w.block, w.connectors), gaps, `the same list the second time: ${context}`);
-      for (const gap of gaps) {
-        assert.notEqual(gap.tableState, 'blocked');
-        assert.equal(connectorToolState(w.connectors, gap.connectorId, gap.tool, { audience: 'staff', groups: gap.team === null ? [] : [gap.team] }).state, gap.tableState, context);
-        assert.ok(gap.mode === 'change' ? gap.exposes.length === 0 : gap.exposes.length > 0, context);
-        assert.ok(/^Rule \S+ does not let .+\. Close the table row or accept it\.$/.test(gap.message) && !gap.message.includes('\n'), `${context}: ${gap.message}`);
-      }
-      const closed = ConnectorsSchema.parse({
-        ...w.connectors,
-        policy: [...w.connectors.policy, ...gaps.map((gap) => ({ connectorId: gap.connectorId, tool: gap.tool, audience: 'staff', groups: gap.team === null ? [] : [gap.team], state: 'blocked' }))],
-      });
-      assert.deepEqual(checkRulesAgainstTable(w.block, closed), [], `closing every listed row leaves no gap: ${context}`);
-      assert.deepEqual(checkRulesAgainstTable(w.block, undefined), [], 'a pack without the table is closed everywhere');
-      seen.gaps += gaps.length;
-      seen.changeGaps += gaps.filter((gap) => gap.mode === 'change').length;
-      seen.linkGaps += gaps.filter((gap) => gap.mode === 'see' && w.block.bindings.some((binding) => binding.target.kind === 'link' && binding.system === gap.connectorId && binding.tool === gap.tool)).length;
     }
   });
 
@@ -426,12 +307,7 @@ async function main() {
     assert.ok(seen.factsAllowed > 2000, `facts allowed: ${seen.factsAllowed}`);
     assert.ok(seen.ruleDeniedToolOpen > 1000, `facts a rule took away from an open tool: ${seen.ruleDeniedToolOpen}`);
     assert.ok(seen.toolDeniedRuleAdmits > 500, `facts a closed tool took away from a rule that admits: ${seen.toolDeniedRuleAdmits}`);
-    assert.ok(seen.signalsAllowed > 200, `signals allowed: ${seen.signalsAllowed}`);
-    assert.ok(seen.signalsDenied > 200, `signals denied: ${seen.signalsDenied}`);
     assert.ok(seen.capped > 200, `tool states a change rule made stricter: ${seen.capped}`);
-    assert.ok(seen.gaps > 500, `gaps found: ${seen.gaps}`);
-    assert.ok(seen.changeGaps > 50, `change-rule gaps: ${seen.changeGaps}`);
-    assert.ok(seen.linkGaps > 20, `gaps through a link: ${seen.linkGaps}`);
   });
 
   suite.finish();

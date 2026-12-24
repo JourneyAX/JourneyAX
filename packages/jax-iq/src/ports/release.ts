@@ -1,6 +1,5 @@
 import type { ConnectorsExtension, ReleaseVerificationFailureReason } from '@journeyax/business-pack';
 import type { JaxOntologyRelease } from '../model';
-import type { JaxIqErrorCode } from '../errors/codes';
 
 /** One verified release of a tenant: the dictionary and the connector table it is checked against. */
 export interface LoadedRelease {
@@ -20,7 +19,7 @@ export type ReleaseFailureReason = ReleaseVerificationFailureReason | 'ontology_
 /** The answer when no release can be used. `release_mismatch` is for a pinned release the service holds a different copy of. */
 export interface ReleaseFailure {
   ok: false;
-  code: Extract<JaxIqErrorCode, 'release_unavailable' | 'release_mismatch'>;
+  code: 'release_unavailable' | 'release_mismatch';
   reason: ReleaseFailureReason;
   message: string;
 }

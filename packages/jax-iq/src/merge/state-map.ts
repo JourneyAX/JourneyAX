@@ -36,32 +36,3 @@ export function indexStateMaps(maps: readonly StateMap[]): ReadonlyMap<string, S
   }
   return found;
 }
-
-export interface LossyStateMapNote {
-  id: string;
-  from: string;
-  to: string;
-  /** The map says it is lossy. */
-  declaredLossy: boolean;
-  /** Source words that end up as the same result: what a person loses by reading only the result. Only groups of two or more. */
-  collapses: Array<{ to: string; from: string[] }>;
-}
-
-/**
- * The state maps a person should look at before relying on them: every map declared lossy, with the words it merges, and any map that
- * merges words without saying so.
- */
-export function listLossyStateMaps(maps: readonly StateMap[]): LossyStateMapNote[] {
-  const notes: LossyStateMapNote[] = [];
-  for (const map of maps) {
-    const byResult = new Map<string, string[]>();
-    for (const row of map.table) {
-      const words = byResult.get(row.to) ?? [];
-      if (!words.includes(row.from)) words.push(row.from);
-      byResult.set(row.to, words);
-    }
-    const collapses = [...byResult].filter(([, words]) => words.length > 1).map(([to, from]) => ({ to, from }));
-    if (map.lossy || collapses.length > 0) notes.push({ id: map.id, from: map.from, to: map.to, declaredLossy: map.lossy, collapses });
-  }
-  return notes;
-}

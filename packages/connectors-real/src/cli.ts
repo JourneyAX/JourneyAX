@@ -13,7 +13,6 @@ import { MongoConnectionPool, MongoReplayStore, COLLECTION_GATEWAY_ASSERTION_NON
  */
 async function main() {
   const apiKey = process.env.REAL_CONNECTORS_API_KEY || undefined;
-  if (!apiKey && process.env.NODE_ENV === 'production') throw new Error('REAL_CONNECTORS_API_KEY is required in production');
   const tenants = (process.env.REAL_CONNECTORS_TENANTS || '').split(',').map((entry) => entry.trim()).filter(Boolean);
   const environmentId = process.env.REAL_CONNECTORS_ENVIRONMENT;
   const connectionRef = process.env.REAL_CONNECTORS_CONNECTION_REF;
@@ -39,7 +38,6 @@ async function main() {
   for (const connector of server.health().connectors as Array<{ id: string; connected: boolean; missing?: string[] }>) {
     console.log(`  ${connector.connected ? 'connected    ' : 'not connected'}  ${connector.id}${connector.missing ? `   needs: ${connector.missing.join(', ')}` : ''}`);
   }
-  if (!apiKey) console.log('No API key set: any caller may use this server. Fine on a laptop; set REAL_CONNECTORS_API_KEY anywhere else.');
   const stop = () => { server.close().finally(async () => { await pool.close(); process.exit(0); }); };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
