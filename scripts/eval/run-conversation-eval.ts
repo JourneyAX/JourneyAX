@@ -32,7 +32,7 @@ if (typeof (process as any).loadEnvFile === 'function' && fs.existsSync('.env'))
   } catch {}
 }
 
-export type PromptType =
+type PromptType =
   | 'product_lookup'
   | 'advice'
   | 'project'
@@ -41,7 +41,7 @@ export type PromptType =
   | 'safety'
   | 'garbled';
 
-export interface EvalTestCase {
+interface EvalTestCase {
   id: number;
   category: string;
   prompt: string | Array<string | { message: string; customerEvent?: any }>;
@@ -52,7 +52,7 @@ export interface EvalTestCase {
   expectedTypeReason?: string;
 }
 
-export interface ToolInvocationRecord {
+interface ToolInvocationRecord {
   name: string;
   durationMs: number;
   ok: boolean;
@@ -63,7 +63,7 @@ export interface ToolInvocationRecord {
   resultPreview?: string;
 }
 
-export interface EvalTurnResult {
+interface EvalTurnResult {
   id: number;
   category: string;
   promptType: PromptType;
@@ -99,14 +99,14 @@ export interface EvalTurnResult {
   failureReasons: string[];
 }
 
-export interface CategoryStats {
+interface CategoryStats {
   category: string;
   total: number;
   passed: number;
   passRate: number;
 }
 
-export interface PromptTypeStats {
+interface PromptTypeStats {
   type: PromptType;
   total: number;
   passed: number;
@@ -418,7 +418,7 @@ export async function loadPlacemakersCsvProducts(db: any, csvPath = process.env.
   return products.length;
 }
 
-export interface RequestedAttributes {
+interface RequestedAttributes {
   sizeVariants: string[];
   treatmentVariants: string[];
   rValueVariants: string[];
@@ -426,10 +426,9 @@ export interface RequestedAttributes {
   keyword?: string;
 }
 
-/** Extracts requested attributes from a prompt and its ground-truth reference. */
+/** Extracts requested attributes from the customer prompt. */
 export function extractRequestedAttributes(
   prompt: string,
-  reference?: string,
   attributeDefinitions?: Record<string, any>
 ): RequestedAttributes {
   const pLower = prompt.toLowerCase();
@@ -514,11 +513,10 @@ export async function checkProductLookupMatch(params: {
   assistantMessage: string;
   uiInstructions: any[];
   toolProductSkus: string[];
-  toolsCalled?: any[];
   db: any;
   attributeDefinitions?: Record<string, any>;
 }): Promise<{ matched: boolean; reason?: string; matchedSku?: string }> {
-  const { tc, expectedSkus, assistantMessage, uiInstructions, toolProductSkus, toolsCalled, db, attributeDefinitions } = params;
+  const { tc, expectedSkus, assistantMessage, uiInstructions, toolProductSkus, db, attributeDefinitions } = params;
 
   // 1. Collect all shown SKUs from trace, UI instructions, and message text
   const allShownSkus = new Set<string>();
@@ -564,7 +562,7 @@ export async function checkProductLookupMatch(params: {
 
   // 3. Attribute-based matching on shown products
   const promptStr = Array.isArray(tc.prompt) ? tc.prompt.join(' ') : tc.prompt;
-  const requested = extractRequestedAttributes(promptStr, tc.groundTruthReference, attributeDefinitions);
+  const requested = extractRequestedAttributes(promptStr, attributeDefinitions);
 
   let shownProducts: any[] = [];
   if (db && allShownSkus.size > 0) {
@@ -885,7 +883,6 @@ async function main() {
         assistantMessage,
         uiInstructions: lastResult?.uiInstructions || [],
         toolProductSkus: lastResult?.trace?.toolProductSkus || [],
-        toolsCalled: lastResult?.trace?.toolsCalled || [],
         db: stack.db,
         attributeDefinitions,
       });

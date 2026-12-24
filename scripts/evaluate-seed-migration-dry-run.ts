@@ -62,7 +62,7 @@ function resolveGitContext(): { branch: string; commit: string } {
 // ---------------------------------------------------------------------------
 // Per-pack evaluation record
 // ---------------------------------------------------------------------------
-export interface EvaluatedPack {
+interface EvaluatedPack {
   tenantId: string;
   classification: PackClassification;
   source: 'filesystem_pack' | 'not_discovered';
@@ -75,14 +75,14 @@ export interface EvaluatedPack {
   validatedPack: BusinessPackRelease | null;
 }
 
-export interface EvaluatorOptions {
+interface EvaluatorOptions {
   writeReport?: boolean;
   manifestPath?: string;
   manifest?: PortfolioManifest;
   packSources?: ReadonlyArray<OfflinePackSource>;
 }
 
-export interface EvaluatorResult {
+interface EvaluatorResult {
   manifest: PortfolioManifest;
   branch: string;
   commit: string;
@@ -109,7 +109,7 @@ export interface EvaluatorResult {
 // ---------------------------------------------------------------------------
 // Pack discovery — aligned with portfolio manifest
 // ---------------------------------------------------------------------------
-export async function discoverAndEvaluatePacks(
+async function discoverAndEvaluatePacks(
   manifest: PortfolioManifest,
   packSources: ReadonlyArray<OfflinePackSource> = [],
 ): Promise<EvaluatedPack[]> {

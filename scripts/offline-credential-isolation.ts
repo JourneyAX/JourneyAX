@@ -12,7 +12,7 @@
  */
 
 
-export const ISOLATED_CREDENTIAL_KEYS = [
+const ISOLATED_CREDENTIAL_KEYS = [
   // Cache / Redis / Datastores
   'REDIS_URL',
   'REDIS_HOST',
@@ -126,33 +126,12 @@ export const ISOLATED_CREDENTIAL_KEYS = [
   'GATEWAY_ASSERTION_SECRET',
 ] as const;
 
-export interface EgressViolation {
-  timestamp: string;
-  operation: string;
-  target: string;
-  stack?: string;
-}
-
-const recordedViolations: EgressViolation[] = [];
-
-/**
- * Returns a read-only list of all recorded outbound non-loopback egress attempts.
- */
-export function getEgressViolations(): readonly EgressViolation[] {
-  return [...recordedViolations];
-}
-
-/**
- * Clears recorded egress violations.
- */
-export function resetEgressViolations(): void {
-  recordedViolations.length = 0;
-}
+const recordedViolations: string[] = [];
 
 /**
  * Determines whether the specified host is a loopback address or localhost.
  */
-export function isLoopbackHost(host?: string | null): boolean {
+function isLoopbackHost(host?: string | null): boolean {
   if (!host) return true;
   const h = host.toLowerCase().trim();
   // Strip IPv6 brackets if present e.g. [::1] -> ::1
@@ -178,12 +157,7 @@ function recordViolation(operation: string, target: string): Error {
   const err = new Error(
     `[OfflineCredentialIsolation] Localhost-only egress violation: Blocked non-loopback network attempt "${operation}" to "${target}". Only localhost/loopback egress is permitted in isolated canary.`
   );
-  recordedViolations.push({
-    timestamp: new Date().toISOString(),
-    operation,
-    target,
-    stack: err.stack,
-  });
+  recordedViolations.push(`${operation}(${target})`);
   return err;
 }
 
@@ -217,13 +191,13 @@ function patchDns(): void {
 
   if (dns.promises) {
     const origPromiseLookup = dns.promises.lookup;
-    dns.promises.lookup = async function (hostname: any, options?: any) {
+    dns.promises.lookup = async function (hostname: any, ...args: any[]) {
       const hostStr = String(hostname || '');
       if (hostStr && !isLoopbackHost(hostStr)) {
         const err = recordViolation('dns.promises.lookup', hostStr);
         throw err;
       }
-      return origPromiseLookup.apply(this, arguments as any);
+      return origPromiseLookup.apply(this, [hostname, ...args] as any);
     };
 
     for (const method of ['resolve', 'resolve4', 'resolve6', 'resolveCname', 'resolveMx', 'resolveNs', 'resolveTxt', 'resolveSrv', 'resolveAny'] as const) {
@@ -378,7 +352,7 @@ function patchFetch(): void {
 /**
  * Installs the localhost-only egress barrier across node network libraries.
  */
-export function installLocalhostEgressGuard(): void {
+function installLocalhostEgressGuard(): void {
   patchDns();
   patchNet();
   patchHttp();
@@ -390,11 +364,10 @@ export function installLocalhostEgressGuard(): void {
  * Fails closed if any egress violation was recorded.
  */
 export function assertLocalhostOnlyEgress(): void {
-  const violations = getEgressViolations();
-  if (violations.length > 0) {
-    const details = violations.map((v) => `${v.operation}(${v.target})`).join(', ');
+  if (recordedViolations.length > 0) {
+    const details = recordedViolations.join(', ');
     throw new Error(
-      `[OfflineCredentialIsolation] Localhost-only egress assertion failed: ${violations.length} non-loopback network attempt(s) detected: ${details}`
+      `[OfflineCredentialIsolation] Localhost-only egress assertion failed: ${recordedViolations.length} non-loopback network attempt(s) detected: ${details}`
     );
   }
 }
@@ -403,7 +376,7 @@ export function assertLocalhostOnlyEgress(): void {
  * Strips all sensitive credentials, brokers, endpoints, and cache URLs from process.env
  * and sets the offline harness flag.
  */
-export function enforceOfflineCredentialIsolation(): void {
+function enforceOfflineCredentialIsolation(): void {
   process.env.JOURNEYAX_OFFLINE_HARNESS = 'true';
   for (const key of ISOLATED_CREDENTIAL_KEYS) {
     delete process.env[key];

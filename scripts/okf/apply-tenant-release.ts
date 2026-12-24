@@ -1,6 +1,7 @@
 /**
  * Loads a tenant's authored OKF release and catalogue mapping into the environment its services run against, the way the back office
  * would, in small checked steps. It never runs a write without `--apply`.
+ * Set JOURNEYAX_RELEASE_ACTOR to the actual operator for --apply.
  *
  *   npx tsx --env-file=.env --tsconfig tests/public-path/tsconfig.json scripts/okf/apply-tenant-release.ts <tenant> [--environment production] [--version 1.1.0] [--apply]
  *
@@ -36,8 +37,9 @@ const TENANT = (argv[0] && !argv[0].startsWith('--') ? argv[0] : '').toLowerCase
 if (!TENANT) throw new Error('usage: apply-tenant-release.ts <tenant> [--environment production] [--version x.y.z] [--apply]');
 const ENVIRONMENT = (option('environment') || 'production') as 'dev' | 'test' | 'staging' | 'production';
 const APPLY = flag('apply');
-const ACTOR = 'process:claude-code';
-const NOTE = 'Applied by Claude Code on the owner\'s explicit approval in chat (mahaveer.it@gmail.com), 2026-10-13';
+const ACTOR = APPLY ? (process.env.JOURNEYAX_RELEASE_ACTOR?.trim() ?? '') : 'local:rehearsal';
+if (APPLY && !ACTOR) throw new Error('Set JOURNEYAX_RELEASE_ACTOR to the actual operator before applying changes.');
+const NOTE = 'Tenant knowledge and catalogue release';
 const root = path.resolve(__dirname, '../..');
 const read = (file: string) => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');

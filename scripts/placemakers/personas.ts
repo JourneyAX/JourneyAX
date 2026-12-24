@@ -19,8 +19,8 @@ export type Readiness = 'fully ready' | 'partly ready' | 'sample or pending only
 export const READINESS_ORDER: Readiness[] = ['fully ready', 'partly ready', 'sample or pending only', 'not possible yet'];
 const STATE_WORDS: Record<Exclude<SystemState, 'ready'>, string> = { sample: 'sample data only', pending: 'account pending', 'not-connected': 'not connected' };
 
-export interface TeamMapping { team: string; name: string; status: 'live' | 'planned'; agent: string | null; note: string }
-export interface RoleMapping { signIn?: 'guest' | 'buyer'; commercetoolsRole?: string; gap?: string; team?: string; alsoTeams?: string[]; note?: string }
+interface TeamMapping { team: string; name: string; status: 'live' | 'planned'; agent: string | null; note: string }
+interface RoleMapping { signIn?: 'guest' | 'buyer'; commercetoolsRole?: string; gap?: string; team?: string; alsoTeams?: string[]; note?: string }
 export interface Mapping {
   systemStates: { ready: string[]; sample: string[]; pending: string[] };
   systemNotes: Record<string, string>;
@@ -37,12 +37,12 @@ export interface Mapping {
 export interface Sheets { personas: string; useCases: string; accessModel: string; ticketing: string }
 export type SheetNames = Record<keyof Sheets, string>;
 
-export interface LibrarySystem { name: string; state: SystemState; note?: string; personas: number; useCases: number }
-export interface LibraryUseCase {
+interface LibrarySystem { name: string; state: SystemState; note?: string; personas: number; useCases: number }
+interface LibraryUseCase {
   id: string; personaId: string; persona: string; title: string; story: string; workflow: string; feature: string; priority: string; scope: string;
   systems: string[]; readiness: Readiness; missing: string[]; playbooks: string[]; source: string;
 }
-export interface LibraryPersona {
+interface LibraryPersona {
   id: string; kind: 'customer' | 'staff'; side: string; name: string; group: string; description: string; goal: string; channel: string; systems: string[];
   priority: string; roleBasis: string; source: string;
   /** Staff: the team in the pack (or planned). */
@@ -53,11 +53,11 @@ export interface LibraryPersona {
   /** The demo sign-in to try this persona with (an e-mail); none when the persona needs no sign-in or has no login yet. Added by `attachScenarioHelp`. */
   demoLogin?: string;
 }
-export interface LibraryRole {
+interface LibraryRole {
   role: string; side: 'external' | 'business'; scope: string; restriction: string; validation: string; source: string;
   signIn?: 'guest' | 'buyer'; commercetoolsRole?: string; team?: string; alsoTeams?: string[]; gap?: string; note?: string; personas: string[];
 }
-export interface LibraryTeam extends TeamMapping {
+interface LibraryTeam extends TeamMapping {
   personas: string[]; useCases: number; readiness: Record<Readiness, number>; accessRoles: string[];
   /** The systems this team's use cases need that are not ready, most needed first. */
   waitingOn: Array<{ system: string; state: SystemState; useCases: number }>;
@@ -79,7 +79,7 @@ export interface PersonaLibrary {
 
 const rows = (text: string): Array<Record<string, string>> => parse(text, { columns: true, bom: true, skip_empty_lines: true, trim: true, relax_column_count: false });
 const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
-export const splitSystems = (text: string): string[] => text.split(';').map((part) => part.trim()).filter(Boolean);
+const splitSystems = (text: string): string[] => text.split(';').map((part) => part.trim()).filter(Boolean);
 const count = <K extends string>(keys: readonly K[]): Record<K, number> => Object.fromEntries(keys.map((key) => [key, 0])) as Record<K, number>;
 
 /** One system's state; anything the mapping does not name is not connected. */
@@ -106,7 +106,7 @@ const zero = () => count(READINESS_ORDER);
 const kindOf = (id: string): 'customer' | 'staff' => (id.startsWith('C') ? 'customer' : 'staff');
 
 /** Every piece of text in `value` with the shop's own names for things the sheets name differently (whole words, longest name first); keys are left alone. */
-export function renamed<T>(value: T, displayNames: Record<string, string> | undefined): T {
+function renamed<T>(value: T, displayNames: Record<string, string> | undefined): T {
   const entries = Object.entries(displayNames ?? {}).sort((a, b) => b[0].length - a[0].length);
   if (entries.length === 0) return value;
   const lookup = new Map(entries);
@@ -282,9 +282,9 @@ export interface TestCase {
   id: string; login: string; useCase: string | null; playbook: string | null; prompt: string; opensOn: string;
   allow: string[]; ask: string[]; blocked: string[]; shouldSay: string[]; shouldNot: string[]; note?: string;
 }
-export interface LoginInfo { key: string; email: string; fullName: string }
+interface LoginInfo { key: string; email: string; fullName: string }
 
-export interface DemoLoginInfo { email: string; persona?: string; teams: string[] }
+interface DemoLoginInfo { email: string; persona?: string; teams: string[] }
 
 const teamId = (name: string): string => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 

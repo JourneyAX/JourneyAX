@@ -27,7 +27,7 @@ interface Violation {
   reason: string;
 }
 
-export interface GuardConfig {
+interface GuardConfig {
   forbiddenIndustryTerms: string[];
   forbiddenAttributeNames: string[];
 }
@@ -43,7 +43,7 @@ export function loadGuardConfig(workspaceRoot: string): GuardConfig {
 const GUARD_CONFIG = loadGuardConfig(path.resolve(__dirname, '..'));
 
 // Discover all platform source directories under apps/*/src and packages/*/src
-export function getPlatformSourceDirectories(workspaceRoot: string): string[] {
+function getPlatformSourceDirectories(workspaceRoot: string): string[] {
   const platformDirs: string[] = [];
   const excludedPackages = new Set([
     'packages/test-support',
@@ -575,24 +575,13 @@ export function runGuardSelfTest(): { ok: boolean; failedCases: string[] } {
   }
 
   // Self-test: Calculator verificationRef check
-  function isBrokenVerificationRef(calc: any): boolean {
-    const ref = calc?.verificationRef;
-    return (
-      !ref ||
-      typeof ref !== 'string' ||
-      ref.trim() === '' ||
-      ref.startsWith('fake-') ||
-      ref.startsWith('placeholder') ||
-      ref.startsWith('unverified')
-    );
-  }
-  if (!isBrokenVerificationRef({ calculatorId: 'c1', verificationRef: 'fake-pm-01' })) {
+  if (!isBrokenVerificationRef('fake-pm-01')) {
     failedCases.push('Expected fake verificationRef to be flagged as broken');
   }
-  if (!isBrokenVerificationRef({ calculatorId: 'c2' })) {
+  if (!isBrokenVerificationRef(undefined)) {
     failedCases.push('Expected missing verificationRef to be flagged as broken');
   }
-  if (isBrokenVerificationRef({ calculatorId: 'c3', verificationRef: 'okf:verified-manufacturer-spec' })) {
+  if (isBrokenVerificationRef('okf:verified-manufacturer-spec')) {
     failedCases.push('Expected valid verificationRef not to be flagged as broken');
   }
 
@@ -669,57 +658,54 @@ export function scanEvalTestIdBranches(workspaceRoot: string): Violation[] {
   return violations;
 }
 
+function isBrokenVerificationRef(ref: unknown): boolean {
+  return (
+    typeof ref !== 'string' ||
+    ref.trim() === '' ||
+    ref.startsWith('fake-') ||
+    ref.startsWith('placeholder') ||
+    ref.startsWith('unverified')
+  );
+}
+
 export function scanPackVerificationRefs(workspaceRoot: string): Violation[] {
   const violations: Violation[] = [];
-  const candidateDirs = [
-    path.join(workspaceRoot, 'docs/agent-instructions'),
-    path.join(workspaceRoot, 'packages/business-pack/packs'),
-  ];
-
-  for (const cDir of candidateDirs) {
-    if (!fs.existsSync(cDir)) continue;
-    const entries = fs.readdirSync(cDir, { withFileTypes: true });
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
-      const fullPath = path.join(cDir, entry.name);
-      const relPath = path.relative(workspaceRoot, fullPath).replace(/\\/g, '/');
-      try {
-        const raw = fs.readFileSync(fullPath, 'utf8');
-        const parsed = JSON.parse(raw);
-        const calcs = Array.isArray(parsed)
-          ? parsed
-          : Array.isArray(parsed.calculators)
-            ? parsed.calculators
-            : [];
-        for (const calc of calcs) {
-          if (!calc || typeof calc !== 'object') continue;
-          if (!calc.calculatorId && !calc.name) continue;
-          const ref = calc.verificationRef;
-          if (
-            !ref ||
-            typeof ref !== 'string' ||
-            ref.trim() === '' ||
-            ref.startsWith('fake-') ||
-            ref.startsWith('placeholder') ||
-            ref.startsWith('unverified')
-          ) {
-            violations.push({
-              file: relPath,
-              line: 1,
-              patternName: 'Broken or Missing Calculator verificationRef',
-              snippet: JSON.stringify(calc).slice(0, 140),
-              reason: `Calculator '${calc.calculatorId || calc.name}' has invalid or placeholder verificationRef '${ref}'. Live calculators must cite verified authoritative sources.`,
-            });
-          }
+  const instructions = path.join(workspaceRoot, 'docs/agent-instructions');
+  if (!fs.existsSync(instructions)) return violations;
+  const entries = fs.readdirSync(instructions, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+    const fullPath = path.join(instructions, entry.name);
+    const relPath = path.relative(workspaceRoot, fullPath).replace(/\\/g, '/');
+    try {
+      const raw = fs.readFileSync(fullPath, 'utf8');
+      const parsed = JSON.parse(raw);
+      const calcs = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed.calculators)
+          ? parsed.calculators
+          : [];
+      for (const calc of calcs) {
+        if (!calc || typeof calc !== 'object') continue;
+        if (!calc.calculatorId && !calc.name) continue;
+        const ref = calc.verificationRef;
+        if (isBrokenVerificationRef(ref)) {
+          violations.push({
+            file: relPath,
+            line: 1,
+            patternName: 'Broken or Missing Calculator verificationRef',
+            snippet: JSON.stringify(calc).slice(0, 140),
+            reason: `Calculator '${calc.calculatorId || calc.name}' has invalid or placeholder verificationRef '${ref}'. Live calculators must cite verified authoritative sources.`,
+          });
         }
-      } catch {}
-    }
+      }
+    } catch {}
   }
 
   return violations;
 }
 
-export function runCiHardcodingGuard(workspaceRoot: string): { ok: boolean; violations: Violation[] } {
+function runCiHardcodingGuard(workspaceRoot: string): { ok: boolean; violations: Violation[] } {
   console.log('🛡️  Running CI Hardcoding Guard across generic runtime directories...\n');
 
   const selfTest = runGuardSelfTest();

@@ -10,6 +10,7 @@
 
 import * as assert from 'node:assert/strict';
 import * as path from 'node:path';
+import { tmpdir } from 'node:os';
 import * as fs from 'node:fs';
 import {
   RULES,
@@ -121,31 +122,25 @@ console.log('5. Testing pack and calculator verificationRef enforcement...');
 const packViolations = scanPackVerificationRefs(WORKSPACE_ROOT);
 assert.equal(packViolations.length, 0, `Expected 0 broken verificationRefs in repo, found: ${JSON.stringify(packViolations)}`);
 
-// Verify rejection of fake/placeholder calculators
-const badCalc1 = { calculatorId: 'calc-fake-01', verificationRef: 'fake-pm-standard' };
-const badCalc2 = { calculatorId: 'calc-fake-02', verificationRef: 'placeholder-ref' };
-const badCalc3 = { calculatorId: 'calc-fake-03' }; // missing verificationRef
-const badCalc4 = { calculatorId: 'calc-fake-04', verificationRef: '' }; // empty string
-
-function checkCalcRef(calc: any): boolean {
-  const ref = calc?.verificationRef;
-  return (
-    !ref ||
-    typeof ref !== 'string' ||
-    ref.trim() === '' ||
-    ref.startsWith('fake-') ||
-    ref.startsWith('placeholder') ||
-    ref.startsWith('unverified')
-  );
+// Exercise the scanner itself, including both supported file layouts.
+const root = fs.mkdtempSync(path.join(tmpdir(), 'calculator-refs-'));
+try {
+  const dir = path.join(root, 'docs/agent-instructions');
+  fs.mkdirSync(dir, { recursive: true });
+  const invalid = ['fake-pm-standard', 'placeholder-ref', undefined, '', 'unverified-source', '   ', 12]
+    .map((verificationRef, index) => ({ calculatorId: 'bad-' + index, verificationRef }));
+  const valid = { calculatorId: 'good', verificationRef: 'okf:verified-manufacturer-spec' };
+  fs.writeFileSync(path.join(dir, 'list.json'), JSON.stringify([...invalid, valid]));
+  fs.writeFileSync(path.join(dir, 'object.json'), JSON.stringify({ calculators: [valid, ...invalid] }));
+  const violations = scanPackVerificationRefs(root);
+  for (const file of ['list.json', 'object.json']) {
+    const matches = violations.filter(v => v.file.endsWith(file));
+    assert.equal(matches.length, invalid.length);
+    for (const calc of invalid) assert.ok(matches.some(v => v.reason.includes(calc.calculatorId)));
+  }
+} finally {
+  fs.rmSync(root, { recursive: true, force: true });
 }
-
-assert.ok(checkCalcRef(badCalc1), 'Expected badCalc1 with fake ref to be flagged');
-assert.ok(checkCalcRef(badCalc2), 'Expected badCalc2 with placeholder ref to be flagged');
-assert.ok(checkCalcRef(badCalc3), 'Expected badCalc3 with missing ref to be flagged');
-assert.ok(checkCalcRef(badCalc4), 'Expected badCalc4 with empty ref to be flagged');
-
-const goodCalc = { calculatorId: 'calc-real-01', verificationRef: 'okf:verified-as-nzs-timber-span' };
-assert.ok(!checkCalcRef(goodCalc), 'Expected goodCalc with valid ref NOT to be flagged');
 console.log('   ✅ Calculator verificationRef enforcement verified.\n');
 
 console.log('══════════════════════════════════════════════════════════════');

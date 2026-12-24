@@ -20,12 +20,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as assert from 'assert';
 
-export interface RetrievalDownstreamTiming {
+interface RetrievalDownstreamTiming {
   embeddingMs: number;
   vectorSearchMs: number;
 }
 
-export interface RetrievalTraceRecord {
+interface RetrievalTraceRecord {
   reason: string;
   type: string;
   query: string;
@@ -38,7 +38,7 @@ export interface RetrievalTraceRecord {
   downstreamUnavailableReason?: string;
 }
 
-export interface TraceArtifact {
+interface TraceArtifact {
   scenario: string;
   tenantId: string;
   provider: string;
@@ -59,7 +59,7 @@ export interface TraceArtifact {
   }>;
 }
 
-export interface ComparisonResult {
+interface ComparisonResult {
   ok: boolean;
   baselineWallClockMs: number;
   candidateWallClockMs: number;
@@ -68,7 +68,7 @@ export interface ComparisonResult {
   summary: string;
 }
 
-export function parseCliArg(flag: string): string | undefined {
+function parseCliArg(flag: string): string | undefined {
   const idx = process.argv.indexOf(flag);
   if (idx !== -1 && idx + 1 < process.argv.length) {
     return process.argv[idx + 1];
@@ -76,7 +76,7 @@ export function parseCliArg(flag: string): string | undefined {
   return undefined;
 }
 
-export function validateArtifactSchema(label: string, data: any): TraceArtifact {
+function validateArtifactSchema(label: string, data: any): TraceArtifact {
   if (!data || typeof data !== 'object') {
     throw new Error(`[${label}] Artifact must be a non-null object.`);
   }
@@ -176,7 +176,7 @@ export function validateArtifactSchema(label: string, data: any): TraceArtifact 
   return data as TraceArtifact;
 }
 
-export function normalizeText(text: string): string {
+function normalizeText(text: string): string {
   return text
     .toLowerCase()
     .replace(/[*_#`~]/g, '')
@@ -184,7 +184,7 @@ export function normalizeText(text: string): string {
     .trim();
 }
 
-export function deepNormalize(obj: any): any {
+function deepNormalize(obj: any): any {
   if (obj === null || obj === undefined) return obj;
   if (typeof obj === 'string') return normalizeText(obj);
   if (typeof obj === 'number' || typeof obj === 'boolean') return obj;
@@ -200,7 +200,7 @@ export function deepNormalize(obj: any): any {
   return obj;
 }
 
-export function compareRetrievalSequences(
+function compareRetrievalSequences(
   baseline: RetrievalTraceRecord[],
   candidate: RetrievalTraceRecord[]
 ): void {
@@ -274,7 +274,7 @@ export function compareRetrievalSequences(
   }
 }
 
-export function compareTraceArtifacts(baselineRaw: any, candidateRaw: any): ComparisonResult {
+function compareTraceArtifacts(baselineRaw: any, candidateRaw: any): ComparisonResult {
   const baseline = validateArtifactSchema('baseline', baselineRaw);
   const candidate = validateArtifactSchema('candidate', candidateRaw);
 
@@ -319,7 +319,7 @@ export function compareTraceArtifacts(baselineRaw: any, candidateRaw: any): Comp
   };
 }
 
-export function loadArtifact(label: string, filePath: string): TraceArtifact {
+function loadArtifact(label: string, filePath: string): TraceArtifact {
   const fullPath = path.resolve(process.cwd(), filePath);
   if (!fs.existsSync(fullPath)) {
     throw new Error(`[${label}] Artifact file not found at: ${fullPath}`);

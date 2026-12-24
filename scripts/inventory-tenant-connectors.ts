@@ -6,7 +6,7 @@
  *    manifest path / inline portfolio supplied by the caller).
  *    No tenant names, industries, residencies, or migration priorities are
  *    hardcoded inside this implementation file.
- * 2. Discovers Business Packs dynamically from packs/ and classifies each as:
+ * 2. Discovers Business Packs from explicitly supplied snapshots and database evidence and classifies each as:
  *      ACTIVE_PORTFOLIO  — in activePortfolio list
  *      PARKED            — in parked list (does NOT affect active readiness)
  *      SYNTHETIC_FIXTURE — tenantId ends with _fixture suffix
@@ -53,7 +53,7 @@ import Ajv from 'ajv';
 // Portfolio Manifest types
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface PortfolioTenantEntry {
+interface PortfolioTenantEntry {
   tenantId: string;
   displayName: string;
   industry: string;
@@ -83,26 +83,14 @@ export const DEFAULT_PORTFOLIO_MANIFEST_PATH = path.resolve(
 );
 
 /** Authoritative manifest JSON schema path relative to the repo root. */
-export const PORTFOLIO_MANIFEST_SCHEMA_PATH = path.resolve(
+const PORTFOLIO_MANIFEST_SCHEMA_PATH = path.resolve(
   __dirname,
   '../config/portfolio-manifest.schema.json'
 );
 
-export const REQUIRED_CUSTOMER_TENANTS = [
-  'workweargroup',
-  'royalcyber',
-  'abercrombie',
-  'caroma',
-  'caroma-nz',
-  'placemakers',
-  'momentec',
-  'garts',
-  'dragonshield',
-];
-
 let compiledManifestValidator: any = null;
 
-export function getPortfolioManifestSchemaValidator() {
+function getPortfolioManifestSchemaValidator() {
   if (!compiledManifestValidator) {
     if (!fs.existsSync(PORTFOLIO_MANIFEST_SCHEMA_PATH)) {
       throw new Error(`Portfolio manifest schema not found at: ${PORTFOLIO_MANIFEST_SCHEMA_PATH}`);
@@ -207,7 +195,7 @@ export function loadPortfolioManifest(manifestPath = DEFAULT_PORTFOLIO_MANIFEST_
 
 export type PackClassification = 'ACTIVE_PORTFOLIO' | 'PARKED' | 'SYNTHETIC_FIXTURE' | 'UNREGISTERED';
 
-export type ProjectSource = 'filesystem_pack' | 'non_prod_db' | 'not_discovered' | 'synthetic_fixture';
+type ProjectSource = 'filesystem_pack' | 'non_prod_db' | 'not_discovered' | 'synthetic_fixture';
 
 export interface DiscoveredProject {
   tenantId: string;
@@ -222,7 +210,7 @@ export interface DiscoveredProject {
   packCandidate?: BusinessPackRelease;
 }
 
-export interface ComputedAuditResult {
+interface ComputedAuditResult {
   tenantId: string;
   name: string;
   source: ProjectSource;
@@ -252,7 +240,7 @@ export interface ComputedAuditResult {
   migrationStatus: 'CANDIDATE_PACK_VALIDATED' | 'FIXTURE_EVALUATION_ONLY' | 'PARKED' | 'BLOCKED';
 }
 
-export interface SafeDatabaseEnvironment {
+interface SafeDatabaseEnvironment {
   uri?: string;
   mode: 'connected' | 'offline_safe' | 'rejected_production';
   warning?: string;
@@ -332,7 +320,7 @@ export function resolveSafeDatabaseEnvironment(
 /**
  * Queries real non-production MongoDB collections when a safe URI is available.
  */
-export async function queryNonProductionDatabase(uri: string): Promise<DatabaseEvidence> {
+async function queryNonProductionDatabase(uri: string): Promise<DatabaseEvidence> {
   const evidence: DatabaseEvidence = {
     connected: false,
     releases: new Map(),
@@ -510,7 +498,7 @@ export function classifyTenant(
 }
 
 /**
- * Discovers projects from filesystem packs/ and the database, then merges
+ * Discovers projects from explicit snapshots and the database, then merges
  * with the active portfolio list to produce not_discovered entries for
  * active tenants that are missing.
  *
@@ -523,7 +511,6 @@ export async function discoverProjects(
   packSources: ReadonlyArray<OfflinePackSource> = []
 ): Promise<DiscoveredProject[]> {
   const discovered: DiscoveredProject[] = [];
-  const fixtureSuffix = manifest.syntheticFixtureSuffix ?? '_fixture';
 
   // 1. Explicitly supplied offline pack sources (test fixtures or an explicit migration source root).
   //    The runtime BusinessPackLoader is never used here: runtime filesystem fallback is prohibited and
@@ -759,7 +746,7 @@ function buildCandidatePack(spec: DiscoveredProject): BusinessPackRelease | null
   return pack;
 }
 
-export interface MockProductRecord {
+interface MockProductRecord {
   sku: string;
   projectId: string;
   tenantId: string;
@@ -772,7 +759,6 @@ export interface MockProductRecord {
 export async function auditProject(
   project: DiscoveredProject,
   dbEvidence: DatabaseEvidence,
-  options: { writeReport?: boolean } = {},
   capabilityRegistry: CapabilityRegistryService = new CapabilityRegistryService()
 ): Promise<ComputedAuditResult> {
   const blockers: string[] = [];
@@ -1040,7 +1026,7 @@ export function readOfflinePackSourcesFromExplicitRoot(sourcesRoot: string): Off
   return sources;
 }
 
-export interface InventoryOptions {
+interface InventoryOptions {
   writeReport?: boolean;
   manifestPath?: string;
   manifest?: PortfolioManifest;
@@ -1085,7 +1071,7 @@ export async function runTenantConnectorInventory(
   const results: ComputedAuditResult[] = [];
 
   for (const project of discoveredProjects) {
-    const auditRes = await auditProject(project, dbEvidence, options, capabilityRegistry);
+    const auditRes = await auditProject(project, dbEvidence, capabilityRegistry);
     results.push(auditRes);
   }
 

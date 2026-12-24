@@ -3,6 +3,7 @@
  * gate -> a new pack release. Nothing else about the pack changes, and the script checks that: it rehearses the whole sequence on an
  * in-memory copy of the live project and refuses to write if anything other than the model policy (and the release's own manifest)
  * would differ from the pack that is live today. Nothing is written to the live databases without --apply.
+ * Set JOURNEYAX_RELEASE_ACTOR to the actual operator for --apply.
  *
  *   npx tsx --env-file=.env --tsconfig tests/public-path/tsconfig.json scripts/placemakers/switch-model.ts <tenant>
  *        --provider anthropic --model claude-sonnet-5-5 [--fallback-provider anthropic --fallback-model claude-haiku-4-5]
@@ -28,8 +29,9 @@ const FALLBACK_PROVIDER = option('fallback-provider') ?? ''; const FALLBACK_MODE
 if (!TENANT || !PROVIDER || !MODEL) throw new Error('usage: switch-model.ts <tenant> --provider <p> --model <m> [--fallback-provider <p> --fallback-model <m>] [--environment production] [--apply]');
 const ENVIRONMENT = (option('environment') || 'production') as 'dev' | 'test' | 'staging' | 'production';
 const APPLY = flag('apply');
-const ACTOR = 'process:claude-code';
-const NOTE = `Model switched to ${PROVIDER}/${MODEL} by Claude Code on the owner's instruction in chat (mahaveer.it@gmail.com), ${new Date().toISOString().slice(0, 10)}; nothing else changed`;
+const ACTOR = APPLY ? (process.env.JOURNEYAX_RELEASE_ACTOR?.trim() ?? '') : 'local:rehearsal';
+if (APPLY && !ACTOR) throw new Error('Set JOURNEYAX_RELEASE_ACTOR to the actual operator before applying changes.');
+const NOTE = `Model changed to ${PROVIDER}/${MODEL}`;
 const root = path.resolve(__dirname, '../..');
 const log = (line = '') => console.log(line);
 const section = (title: string) => log(`\n── ${title} ${'─'.repeat(Math.max(2, 78 - title.length))}`);

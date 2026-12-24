@@ -67,12 +67,6 @@ async function runAudit() {
     id: c.id,
   }));
 
-  const okfRelationships = (okfContent.relationships || []).map((r: any) => ({
-    from: r.from,
-    to: r.to,
-    type: r.type,
-  }));
-
   const aliases = (authoringSpec.aliases || []).map((a: any) => ({
     id: a.id,
     concept: a.concept,
@@ -121,8 +115,6 @@ async function runAudit() {
   for (const item of prompts) {
     const promptStr = Array.isArray(item.prompt) ? item.prompt.join(' | ') : item.prompt;
     const promptLower = promptStr.toLowerCase();
-    const purposeLower = item.purpose.toLowerCase();
-    const refLower = item.groundTruthReference.toLowerCase();
 
     const applicableConcepts: string[] = [];
     const applicableRelationships: string[] = [];

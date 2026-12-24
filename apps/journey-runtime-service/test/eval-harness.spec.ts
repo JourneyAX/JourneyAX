@@ -100,7 +100,6 @@ describe('Evaluation Harness & Validity Checks (Task S4)', () => {
 
     const req = extractRequestedAttributes(
       'Do you have 100x50 H3.2 treated timber in stock?',
-      undefined,
       attrDefs
     );
     assert.ok(req.sizeVariants.includes('100x50'));

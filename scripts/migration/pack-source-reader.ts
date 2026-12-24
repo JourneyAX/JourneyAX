@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { BusinessPackRelease, BusinessPackReleaseSchema, validateBusinessPack } from '@journeyax/business-pack';
 
-export interface MigrationReaderOptions {
+interface MigrationReaderOptions {
   sourceDir: string;
   expectedTenantId?: string;
   environmentId?: 'dev' | 'test' | 'staging' | 'production';
@@ -85,6 +85,9 @@ export class MigrationPackSourceReader {
       );
     }
 
+    const spacePlanner = readJson('extensions/space-planner.json', null)
+      ?? readJson('experience/space-planner.json', null);
+
     const candidate = {
       manifest: {
         ...rawManifest,
@@ -106,11 +109,7 @@ export class MigrationPackSourceReader {
       experience: readJson('experience/cards-and-theme.json', {}),
       evaluations: readJsonArray('evaluations'),
       extensions: {
-        ...(readJson('extensions/space-planner.json', null)
-          ? { spacePlanner: readJson('extensions/space-planner.json', null) }
-          : readJson('experience/space-planner.json', null)
-          ? { spacePlanner: readJson('experience/space-planner.json', null) }
-          : {}),
+        ...(spacePlanner ? { spacePlanner } : {}),
         ...readJson('extensions.json', {}),
       },
     };

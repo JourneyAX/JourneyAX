@@ -258,4 +258,3 @@ export const CapabilityBindingsCollectionSchema = z.object({
 
 export type ToolDefinition = z.infer<typeof ToolDefinitionSchema>;
 export type ToolBinding = z.infer<typeof ToolBindingSchema>;
-export type StageBinding = z.infer<typeof StageBindingSchema>;

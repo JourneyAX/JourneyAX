@@ -1,8 +1,5 @@
-// Enforce offline mode BEFORE any module imports so that .env is never loaded
-process.env.JOURNEYAX_OFFLINE_HARNESS = 'true';
+import { assertOfflineCredentialIsolation, assertLocalhostOnlyEgress } from './offline-credential-isolation';
 process.env.NODE_ENV = 'test';
-delete process.env.TEST_MONGODB_URI;
-delete process.env.MONGODB_URI;
 
 /**
  * portfolio-inventory.spec.ts
@@ -28,6 +25,8 @@ import * as path from 'path';
 import { rawLegacyFixture } from '../packages/business-pack/test/fixtures/legacy-pack.fixture';
 
 import {
+  resolveSafeDatabaseEnvironment,
+  tenantEnvKey,
   loadPortfolioManifest,
   validatePortfolioManifest,
   classifyTenant,
@@ -85,6 +84,40 @@ function emptyDbEvidence() {
 }
 
 async function run(): Promise<void> {
+  assertOfflineCredentialIsolation();
+  // Exercise URI selection with local values only. No database connection is opened.
+  // 1a. Safe test URI via TEST_MONGODB_URI
+  const safeEnv = { TEST_MONGODB_URI: 'mongodb://localhost:27017/journeyax_test' };
+  const resSafe = resolveSafeDatabaseEnvironment(safeEnv);
+  assert.equal(resSafe.mode, 'connected');
+  assert.equal(resSafe.uri, 'mongodb://localhost:27017/journeyax_test');
+  assert.equal(safeEnv.TEST_MONGODB_URI, 'mongodb://localhost:27017/journeyax_test', 'Safe URI must NOT be cleared');
+
+  // 1b. MONGODB_URI is strictly ignored (no fallback permitted)
+  const fallbackEnv = { MONGODB_URI: 'mongodb://localhost:27017/should_not_connect' };
+  const resFallback = resolveSafeDatabaseEnvironment(fallbackEnv);
+  assert.equal(resFallback.mode, 'offline_safe', 'Must NOT fall back to MONGODB_URI');
+  assert.equal(resFallback.uri, undefined);
+
+  // Production-like hosts are rejected before any connection attempt.
+  const prodEnv1 = { TEST_MONGODB_URI: 'mongodb+srv://cluster0.prod.mongodb.net/journeyax' };
+  const resProd1 = resolveSafeDatabaseEnvironment(prodEnv1);
+  assert.equal(resProd1.mode, 'rejected_production');
+  assert.equal(resProd1.uri, undefined);
+  assert.match(resProd1.warning || '', /Production-like MongoDB URI detected/);
+
+  // 1d. Production keyword in DB URI
+  const prodEnv2 = { TEST_MONGODB_URI: 'mongodb://db-prod.internal:27017/production_commerce' };
+  const resProd2 = resolveSafeDatabaseEnvironment(prodEnv2);
+  assert.equal(resProd2.mode, 'rejected_production');
+  assert.equal(resProd2.uri, undefined);
+
+  // 1e. Empty URI -> offline safe mode
+  const emptyEnv = {};
+  const resEmpty = resolveSafeDatabaseEnvironment(emptyEnv);
+  assert.equal(resEmpty.mode, 'offline_safe');
+  assert.equal(resEmpty.uri, undefined);
+
   // ── Test 1: classifyTenant correctness & UNREGISTERED classification ──────
   console.log('1. Testing classifyTenant correctness & explicit UNREGISTERED classification...');
   {
@@ -201,6 +234,38 @@ async function run(): Promise<void> {
     console.log('   ✅ PASS: Synthetic fixture classified as FIXTURE_EVALUATION_ONLY — never a customer pack.\n');
   }
 
+  // A recorded approval cannot substitute for an active release pointer.
+  {
+    const evidence = emptyDbEvidence();
+    evidence.connected = true;
+    evidence.cutovers.set(tenantEnvKey('test_tenant'), {
+      tenantId: 'test_tenant', environmentId: 'production', status: 'pending',
+      approvalRecord: { approvedBy: 'admin@local', approvedAt: '2026-09-24T00:00:00Z' },
+    });
+    const pendingProject: DiscoveredProject = {
+      classification: 'ACTIVE_PORTFOLIO',
+      tenantId: 'test_tenant',
+      name: 'Test Tenant',
+      source: 'filesystem_pack' as const,
+      industry: 'Retail',
+      commerceMode: 'quote' as const,
+      externalConnectors: [],
+      model: { provider: 'custom', model: 'tenant_configured' },
+      dataResidency: 'au',
+    };
+
+    const auditRes = await auditProject(pendingProject, evidence);
+    assert.equal(
+      auditRes.cutoverRecordState,
+      'PENDING_APPROVAL',
+      'Approval presence with status pending must NOT be VERIFIED_ACTIVE'
+    );
+    assert.ok(
+      auditRes.blockers.some((b) => b.includes('Cutover status is not actively verified')),
+      'Must contain cutover verification blocker'
+    );
+  }
+
   // ── Test 5: Real Dual Invocation of Inventory & Evaluator against Arbitrary Manifest ──
   console.log('5. Invoking both inventory and evaluator against an arbitrary temporary manifest (Finding 4)...');
   {
@@ -266,6 +331,17 @@ async function run(): Promise<void> {
       }
       const packSources = readOfflinePackSourcesFromExplicitRoot(tempDir);
       assert.equal(packSources.length, 1);
+      // A migrated snapshot may carry either layout. The extension wins when both exist.
+      const experienceFile = path.join(tenantDir, 'experience/space-planner.json');
+      const extensionFile = path.join(tenantDir, 'extensions/space-planner.json');
+      const readPlanner = () => readOfflinePackSourcesFromExplicitRoot(tempDir)[0].pack.extensions?.spacePlanner;
+      assert.equal(readPlanner(), undefined);
+      const planner = fs.readFileSync(path.join(__dirname, '../tests/fixtures/business-packs/placemakers-space-planner.json'), 'utf8');
+      fs.writeFileSync(experienceFile, planner);
+      assert.equal(readPlanner()?.enabled, true);
+      fs.mkdirSync(path.dirname(extensionFile), { recursive: true });
+      fs.writeFileSync(extensionFile, JSON.stringify({ ...JSON.parse(planner), enabled: false }));
+      assert.equal(readPlanner()?.enabled, false);
       // 5a. Invoke inventory via manifestPath (read-only)
       const invFromPath = await runTenantConnectorInventory({
         manifestPath: tempManifestPath,
@@ -660,6 +736,21 @@ async function run(): Promise<void> {
   {
     const results = await runTenantConnectorInventory({ writeReport: false });
 
+    const manifest = loadPortfolioManifest();
+    const fixtures = results.filter((r) => r.source === 'synthetic_fixture');
+    assert.deepEqual(fixtures.map((r) => r.tenantId).sort(), manifest.syntheticFixtures.map((f) => f.tenantId).sort());
+    for (const r of results) {
+      if (r.blockers.length) {
+        assert.equal(r.immutableReleaseReadiness, 'NOT_READY');
+        assert.notEqual(r.migrationStatus, 'CANDIDATE_PACK_VALIDATED');
+      }
+      assert.equal(r.parityResult, 'UNEVALUATED');
+    }
+    for (const fixture of fixtures) {
+      assert.equal(fixture.migrationStatus, 'FIXTURE_EVALUATION_ONLY');
+      assert.ok(fixture.blockers.some(b => b.startsWith('Synthetic test fixture:')));
+      assert.deepEqual(fixture.connectionRefMappings, [], 'An offline fixture has no configured connector bindings');
+    }
     // Filter to active portfolio only
     const activeResults = results.filter((r) => r.classification === 'ACTIVE_PORTFOLIO');
     const parkedResults = results.filter((r) => r.classification === 'PARKED');
@@ -689,6 +780,7 @@ async function run(): Promise<void> {
     for (const result of activeResults) {
       assert.equal(result.source, 'not_discovered');
       assert.equal(result.migrationStatus, 'BLOCKED');
+      assert.ok(result.blockers.some(b => b.includes('not discovered')));
     }
 
     console.log('\n   Four-Project Active Portfolio Readiness Matrix:');
@@ -779,6 +871,8 @@ async function run(): Promise<void> {
     console.log('   ✅ PASS: Clean subprocess executed with cleared database variables and verified no transitive import loaded .env.\n');
   }
 
+  assertOfflineCredentialIsolation();
+  assertLocalhostOnlyEgress();
   console.log('🎉 ALL PORTFOLIO INVENTORY & GOVERNANCE TESTS PASSED.\n');
 }
 

@@ -14,7 +14,7 @@ import * as fs from 'fs';
 import { parseArgs } from 'node:util';
 import { extractProductAttributes } from '../packages/ingestion/src';
 
-export interface ReindexOptions {
+interface ReindexOptions {
   db?: any;
   tenantId: string;
   attributeDefinitions: NonNullable<Parameters<typeof extractProductAttributes>[1]>;
@@ -23,7 +23,7 @@ export interface ReindexOptions {
   log?: (msg: string) => void;
 }
 
-export interface ReindexResult {
+interface ReindexResult {
   totalScanned: number;
   totalUpdated: number;
   extractedCounts: Record<string, number>;

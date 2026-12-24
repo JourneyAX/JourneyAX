@@ -7,6 +7,7 @@
       "journey-core",
       "canary",
       "public-path",
+      "architecture-closure",
       "portfolio-migration-offline",
       "capability-sdk",
       "connector-contract-fixtures",
@@ -207,6 +208,10 @@
     "public-path": {
       "cwd": ".",
       "command": "npx tsx --tsconfig tests/public-path/tsconfig.json tests/public-path/public-path.spec.ts && npx tsx --tsconfig tests/public-path/tsconfig.json tests/public-path/cards-render.spec.tsx && npx tsx --tsconfig tests/public-path/tsconfig.json tests/public-path/release-lifecycle.spec.ts"
+    },
+    "architecture-closure": {
+      "cwd": ".",
+      "command": "node --import tsx scripts/architecture-closure.spec.ts"
     },
     "portfolio-migration-offline": {
       "cwd": ".",

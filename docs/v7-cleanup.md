@@ -250,3 +250,65 @@ V7 uses two different ingestion entry points. The small Ingestion package extrac
 **Operator changes.** Reindex with `npx tsx scripts/reindex-product-attributes.ts --tenant <id> --mapping <catalog-mapping.json> --dry-run` first. Both arguments are required. The old fallback could apply one merchant's definitions to other projects. Configure `INGEST_PAGE_ORIGINS` on Product Service with the approved HTTPS origins for browser imports and install Playwright Chromium there. Set `INGEST_WORKER_CWD` if the web app is outside the expected sibling directory.
 
 **Verification scope.** Local CSV replay includes a stock change from five to zero. Local PDF and HTML checks cover text extraction, project isolation, chunk order and embedding alignment. The import tests substitute storage and embedding responses. A separate headless Chrome check extracted a product and a support guide from local HTML with page requests blocked. No merchant data was reindexed.
+
+## Scripts and packs
+
+The root `packs/` directory was already retired. V7 loads the active or pinned database release. A legacy directory is an input to an explicit offline command. Keep any local snapshots outside the checkout.
+
+The review covered 42 tracked files under the root scripts directory at the starting commit, seven scripts in application and connector workspaces, 55 Business Pack source and defaults files, two Pack Eval source files and two shared pack fixtures. It checked symbol references, shell functions, startup and CI commands, registry lookups, CLI branches, tests and explicit file reads. A helper with only an external operator caller is labelled separately below. The static reference scan covered 1,110 tracked code files. Its 816 declarations include types and constants as well as named functions and methods.
+
+### Automatically invoked scripts
+
+| File under scripts | Caller and function-level decision |
+|---|---|
+| `dev/start.mjs` | Root dev command checks port availability, starts Turbo and forwards signals. |
+| `dev/stack-config.mjs` and `dev/stack-config.test.mjs` | Service list, vendor variable filter and development profile checks serve startup and service supervision. Temporary profiles exercise port collisions and live-mode refusal. |
+| `dev/watch-service.mjs` | Backend dev commands watch compiler output, restart on a clean build, stop the old child and handle termination. |
+| `cloudbuild-detect.sh`, `cloudbuild-build-push.sh`, `cloudbuild-deploy.sh`, `cloudbuild-update-urls.sh` | Four separate steps named by `cloudbuild.yaml`. Detect services, build and wait for slots, provision deployment references and roll out services, then resolve service URLs. Removing any one breaks the deployment plan. |
+| `run-all-tests.mjs` and `test-suites.json` | Parse flags, expand and deduplicate suites, run commands, collect structured failures and write the summary. Registered the missing storefront configuration test here. |
+| `architecture-closure.spec.ts` | Two tests assert a 503 with no theme when a tenant has no canonical configuration. Replaced top-level await so the repository test runner can execute the file. |
+| `ci-hardcoding-guard.ts`, `guard-config.json` and `tests/ci-hardcoding-guard.spec.ts` | Load rules, discover platform code, handle comments, inspect evaluation branches and scan calculator citations. The scanner and self-check now share one predicate. Regression tests exercise the real scanner on arrays and envelopes. The obsolete Business Pack directory scan is gone. |
+| `canary/placemakers.canary.json` | Scenario input to public-path tests and operator checks. Keep as source. |
+| `offline-credential-isolation.ts` | The portfolio suite imports this first. It clears inherited credentials in that test process, checks loopback destinations for DNS, sockets, HTTP and fetch, and fails on recorded external attempts. Removed the unused reset and copies of the violation log. |
+| `portfolio-inventory.spec.ts` | Constructs temporary manifests and isolated evidence, checks URI selection, discovery, classification, readiness, cutover, parity and the dry run. It now covers both planner layouts and precedence. |
+| `inventory-tenant-connectors.spec.ts` | Removed. This unregistered runner duplicated the portfolio suite and relied on a second tenant list. Its distinct checks now run in the registered suite, using the manifest for customer and fixture membership. |
+
+### Operator commands and shared helpers
+
+Run these only for the indicated operation. An import count of zero is normal for a CLI. The cleanup ran local checks and left operator data jobs, deployment, publication and vendor calls alone.
+
+| File under scripts | What is used |
+|---|---|
+| `inventory-tenant-connectors.ts` | The inventory command validates the portfolio schema, classifies tenants, resolves explicit sources, optionally reads non-production evidence, scans for secrets and direct URLs, builds and audits candidates and reports blockers. Removed the redundant tenant list, unused discovery suffix and per-project report parameter. Report output stays with the outer command. |
+| `evaluate-seed-migration-dry-run.ts` | Resolves Git context, discovers and validates supplied releases and checks migration readiness without writing by default. Both migration commands use the same manifest and source reader. |
+| `migration/pack-source-reader.ts` | Reads a supplied manifest, model policy, component files and arrays, then validates the release. Reads the planner once, preferring the extension over the older experience location. There is no implicit checkout root. |
+| `migration/build-placemakers-okf-draft.ts` | Builds concepts, hashes, relationships and draft evidence, validates and evaluates the draft used in publication tests. Preserve authoring inputs and their unverified status. |
+| `inventory/capture-pack-structure.ts` and `inventory/placemakers-inventory.ts` | Operator snapshot of published structure and read-only tenant inventory. The table and formatting helpers build the dated report. |
+| `okf/snapshot-catalogue.ts`, `okf/ingest-taxonomy.ts` | Snapshot source categories and derive, audit, evaluate and export the knowledge draft. Retained the ingest, authoring and scenarios JSON under `okf/tenants` because Studio, runtime tests and the publishing command read them. |
+| `okf/apply-tenant-release.ts` and `placemakers/switch-model.ts` | Operator commands for release planning, rehearsal, publication, verification, rollback and isolated model changes. The service wiring and in-memory gate check changes before an explicit write. Both commands now require `JOURNEYAX_RELEASE_ACTOR` for `--apply` so a previous operator's approval is never reused. This field records attribution only. |
+| `placemakers/import-personas.ts` and `placemakers/personas.ts` | Read source sheets, map systems, derive team and role readiness, validate and serialize the library, attach scenario help and generate case notes and coverage. Project Service tests reuse the helper functions. |
+| `placemakers/ingest-content-pages.ts`, `placemakers/ingest-product-guides.ts` | Collect web articles and shared product guides, deduplicate, link to SKUs and maintain the corresponding document collections. Operator-only write and removal modes were preserved. |
+| `ensure-database-indices.ts` and `reindex-product-attributes.ts` | Explicit index maintenance and tenant-scoped product attribute backfills. Reindexing is also imported by runtime and catalogue tests. |
+| `integrations/iq-identity-candidate.ts`, `integrations/iq-retail-ticket-candidate.ts` | Build scoped identity or customer-access and connector changes in memory and validate the dictionary. The first has an IQ test. The second has an external recovery caller but no tracked V7 application caller. Retained it to protect that workflow. |
+| `eval/run-conversation-eval.ts` | Classify prompts, load catalogue evidence, extract requested attributes and expected SKUs, evaluate product and advice answers, check for internal IDs, calculate timings and produce reports. Runtime tests import the scoring helpers. Removed ignored reference and tool arguments. |
+| `eval/compare-catalogue-sources.ts`, `eval/run-okf-coverage-audit.ts`, `benchmark-placemakers-latency.ts` | Compare indexed and database results, report knowledge gaps, or validate and compare two saved traces. Removed an unused relationship projection, unused prompt transformations and CLI-only exports. These are manually invoked diagnostics. |
+
+### Pack and workspace boundaries
+
+| Source group under Business Pack | Functions and consumers |
+|---|---|
+| Access, skill access, tool states, connector policy | Resolve role and skill entitlements, choose the most specific tool state and restrict usable connectors. Caller identity and permissions determine the available operations. |
+| Catalogue mapping, mapping checks, integrity and scope | Resolve fields, extract price and availability, inspect actual catalogue fields and build scoped queries. Product Service and Studio need the same mapping rules. |
+| Commerce capabilities and settings, model policy compiler, routing policy | Compile permitted commerce operations, provider candidates, model overrides and the publishable default route from merchant configuration. |
+| Journey schema, compiler, validator and exports | Validate authored graphs, generate stage IDs and compile a graph into journey definitions for publication. |
+| Welcome, dashboard, operational desks, customer profiles and support handoff | Resolve the persona greeting, dashboard queries and records, staff work surfaces, identity and support settings. |
+| Plugins, space planner validator and validator | Check plugin access, room layouts, compatible equipment, formulas and the complete release before publication. |
+| Barrel files, defaults and field schemas | The exported schemas build the release validator and supply defaults even when a field has no direct application import. Checksum and verification also cover historical shapes. |
+
+- `packages/business-pack/src` serves publication, runtime, Studio and commerce. Schema and default files define release shape, policy and catalogue bindings. The validators check access, tools, connectors, content and references. Journey compilation remains available for configured graphs. The unused stage-binding type alias was removed. The schema that validates stage bindings remains in use.
+- `publisher.ts` publishes and rolls back through the transaction and activation helpers. `release-verifier.ts` and `checksum.ts` check release integrity. The repository and loader read active and pinned versions. Commerce and Runtime call those methods directly, including checkout and paid-order delivery.
+- `packages/pack-eval/src/index.ts` exposes the evaluation runner. Project Service calls `runSuite` during publication. Rendered SKU extraction is used for the product assertions. The shared test factory and planner JSON under `tests/fixtures/business-packs` supply connector isolation and planner tests.
+- In the web app, `discover-placemakers-sitemap.ts` discovers links, `transform-placemakers-sitemap.ts` prepares page input, `transform-placemakers-csv.ts` escapes fields and maps leaf categories, and `ingest-project.ts` and `run-ingest.ts` execute the two import paths described above.
+- Runtime's `guard-mongo-integration.ts` checks the integration test database selection. The real connector package's `live-check.ts` routes operator checks to provider functions through a dispatch table. Those callbacks remain in use.
+
+**Local verification.** The uncached workspace build passed 25 of 25 targets. The full run passed 71 of 71 suites, including the newly registered storefront check and the consolidated portfolio tests. The four Cloud Build shell files passed Bash syntax checks. Live publication, database maintenance and vendor calls were excluded from these checks.
