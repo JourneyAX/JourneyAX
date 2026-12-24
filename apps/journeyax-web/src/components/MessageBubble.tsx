@@ -6,7 +6,7 @@ import { JourneyMessage } from '@/lib/types';
 import { useStorefrontConfig } from '@/context/StorefrontConfigContext';
 import { sanitizeMessageText } from '../lib/sanitize';
 import { WorkedSummary } from './shell/WorkedFold';
-import { orderIdForRef, orderRef, rememberOrder } from './canvas/money';
+import { orderIdForRef, rememberOrder } from './canvas/money';
 import { readableUserText } from '@/lib/chat/readableText';
 import { linkProps } from '@/lib/links';
 import { useAuth } from '@/context/AuthContext';
@@ -163,7 +163,7 @@ function renderMarkdown(text: string) {
 
 // Parse **bold**, *italic* and links: [text](address) and a bare web address both become a tappable link that opens in a new tab.
 // Only http(s) addresses are linked, and the text is never treated as markup.
-const INLINE_RE = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()[\]]*[^\s<>()[\].,;:!?'"])|\*\*(.+?)\*\*|\*(.+?)\*|\b(ord_[a-f0-9]{32})\b|#([A-F0-9]{8})\b/g;
+const INLINE_RE = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()[\]]*[^\s<>()[\].,;:!?'"])|\*\*(.+?)\*\*|\*(.+?)\*|#?\b(ord_[a-f0-9]{32})\b|#([A-F0-9]{8})\b/g;
 
 /** A web address as a short readable label ("placemakers.co.nz/online/pergolas"). */
 function shortAddress(url: string): string {
@@ -214,7 +214,7 @@ function parseBold(text: string) {
 function OrderReference({ orderId }: { orderId: string }) {
   const cfg = useStorefrontConfig();
   const { user } = useAuth();
-  return <button type="button" className="msg__link msg__link--btn" onClick={() => { void openOrderSurface(orderId, cfg.projectId, isStaffRole(user?.role)); }}>{`#${orderRef(orderId)}`}</button>;
+  return <button type="button" className="msg__link msg__link--btn" onClick={() => { void openOrderSurface(orderId, cfg.projectId, isStaffRole(user?.role)); }}>{`#${orderId}`}</button>;
 }
 
 /** "PlaceMakers (Fletcher Building)" → PM, "Caroma Industries Ltd" → CI:

@@ -6,17 +6,15 @@ export function formatMoney(amount: number | null | undefined, symbol?: string, 
   return `${symbol || '$'}${figure}${currency ? ` ${currency}` : ''}`;
 }
 
-/** A short order reference for people ("A1B2C3D4") from the long order id. */
-export function orderRef(orderId: string | undefined | null): string {
-  const id = String(orderId || '').replace(/^ord_/, '');
-  return id ? id.slice(-8).toUpperCase() : '';
-}
-
-/** Order numbers people have seen in this tab, so "#A1B2C3D4" in a message can open the order it names. */
-const knownOrders = new Map<string, string>();
+// Support and commerce use the exact order number, including its prefix and case.
+// Earlier messages can still contain a shortened reference. Resolve it only
+// when it identifies exactly one order already seen in this tab.
+const knownOrders = new Map<string, string | undefined>();
 export function rememberOrder(orderId: string | undefined | null): void {
-  const ref = orderRef(orderId);
-  if (ref && orderId) knownOrders.set(ref, orderId);
+  if (!orderId) return;
+  const legacy = orderId.slice(-8).toUpperCase();
+  if (!knownOrders.has(legacy)) knownOrders.set(legacy, orderId);
+  else if (knownOrders.get(legacy) !== orderId) knownOrders.set(legacy, undefined);
 }
 export function orderIdForRef(ref: string): string | undefined {
   return knownOrders.get(String(ref).toUpperCase());

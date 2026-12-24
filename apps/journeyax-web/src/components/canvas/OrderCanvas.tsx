@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { openCanvas } from '@/lib/shell/sidePanelStore';
-import { formatMoney, orderRef } from './money';
+import { formatMoney } from './money';
 
 interface Party { name?: string; email?: string; phone?: string; address?: { line1?: string; line2?: string; city?: string; state?: string; postalCode?: string; country?: string } }
 interface OrderView {
@@ -58,7 +58,7 @@ export default function OrderCanvas({ orderId }: { orderId: string }) {
         <div className="cv__order-head">
           <div>
             <div className="cv__eyebrow">Order</div>
-            <div className="cv__order-no">#{orderRef(order.orderId)}</div>
+            <div className="cv__order-no">#{order.orderId}</div>
             {when(order.paidAt || order.createdAt) && <div className="cv__meta">{paid ? 'Paid' : 'Started'} {when(order.paidAt || order.createdAt)}</div>}
           </div>
           <span className={`cv__chip ${paid ? 'cv__chip--ok' : 'cv__chip--wait'}`}>{paid ? 'Paid' : order.status === 'pending_payment' ? 'Waiting for payment' : order.status === 'failed' ? 'Payment not completed' : order.status === 'cancelled' ? 'Payment cancelled' : order.status}</span>

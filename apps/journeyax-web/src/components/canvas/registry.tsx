@@ -13,7 +13,6 @@ import OrderCanvas from './OrderCanvas';
 import OperationalDeskCanvas from './desks/OperationalDeskCanvas';
 import DashboardCanvas from './dashboard/DashboardCanvas';
 import { getDashboardState } from '@/lib/shell/dashboardStore';
-import { orderRef } from './money';
 
 /** A working surface needs room for lines, prices and a payment form. */
 export const CANVAS_MIN_WIDTH = 560;
@@ -27,7 +26,7 @@ registerCanvas({
 });
 registerCanvas({
   kind: 'order',
-  title: (request) => `Order${request.orderId ? ` #${orderRef(request.orderId)}` : ''}`,
+  title: (request) => `Order${request.orderId ? ` #${request.orderId}` : ''}`,
   minWidth: CANVAS_MIN_WIDTH,
   ready: (request) => !!request.orderId,
 });

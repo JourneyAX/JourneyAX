@@ -301,9 +301,9 @@ export function placedAtText(iso: string | undefined | null): string | undefined
 export function mapOrderStatusCard(order: NonNullable<JourneyState['placedOrder']>) {
   return {
     orderId: order.orderId,
-    orderRef: String(order.orderId || '').replace(/^ord_/, '').slice(-8).toUpperCase(),
+    orderRef: order.orderId,
     status: order.status,
-    statusText: `Order #${String(order.orderId || '').replace(/^ord_/, '').slice(-8).toUpperCase()} is ${order.status}.`,
+    statusText: `Order #${order.orderId} is ${order.status}.`,
     placedAt: placedAtText(order.paidAt),
     lines: (order.lines || []).map((l) => ({
       sku: l.sku, title: l.name || l.sku, imageUrl: usableImage(l.imageUrl),

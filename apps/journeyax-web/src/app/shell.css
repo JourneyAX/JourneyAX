@@ -340,7 +340,7 @@
 .app-layout .msg__bubble--ai strong { color: var(--ax-text); }
 .app-layout .msg__bubble--ai .msg__link { color: var(--ax-link-tenant, var(--ax-accent)); text-decoration: underline; text-underline-offset: 2px; word-break: break-word; }
 /* An order number in a reply is a button that looks like a link. */
-.app-layout .msg__bubble--ai .msg__link--btn { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.app-layout .msg__bubble--ai .msg__link--btn { overflow-wrap: anywhere; background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; }
 .app-layout .msg__bubble--ai .msg__link:hover { text-decoration-thickness: 2px; }
 .app-layout .msg__bubble--user {
   background: var(--ax-fill-strong); color: var(--ax-text); border-radius: 18px; padding: 11px 16px;
@@ -632,7 +632,7 @@ li[data-active="true"] > .ax-agentlist__row { background: var(--ax-fill); }
 .cv__notice { margin: 0 0 14px; padding: 10px 12px; border-radius: 6px; background: #e9f5ee; color: #1f6b43; font-size: 14px; font-weight: 600; }
 .cv__order-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
 .cv__eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; color: var(--ax-muted); font-weight: 700; }
-.cv__order-no { font-size: 22px; font-weight: 800; letter-spacing: 0.02em; }
+.cv__order-no { overflow-wrap: anywhere; font-size: 22px; font-weight: 800; letter-spacing: 0.02em; }
 .cv__order-total { font-size: 22px; font-weight: 800; }
 .cv__chip { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .cv__chip--ok { background: #e1f3e8; color: #1f6b43; }

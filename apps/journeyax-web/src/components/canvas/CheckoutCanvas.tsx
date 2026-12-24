@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useJourney } from '@/context/JourneyContext';
 import { openCanvas } from '@/lib/shell/sidePanelStore';
-import { formatMoney, orderRef } from './money';
+import { formatMoney } from './money';
 
 declare global { interface Window { Stripe?: (key: string) => any } }
 
@@ -123,7 +123,7 @@ export default function CheckoutCanvas({ orderId, payment }: { orderId: string; 
         <div className="cv__order-head">
           <div>
             <div className="cv__eyebrow">Paying for order</div>
-            <div className="cv__order-no">#{orderRef(orderId)}</div>
+            <div className="cv__order-no">#{orderId}</div>
           </div>
           <div className="cv__order-total">{money(totals.total)}</div>
         </div>

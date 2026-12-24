@@ -39,6 +39,7 @@ test('an order card uses the committed purchase values and cannot be fabricated 
   const shown = await executeAgentTool('present_card', { cardType: 'orderStatus', state: { orderId, status: 'refunded', lines: [], totals: { total: 0.01 } } }, ctx);
   assert.equal(shown.ok, true);
   const card = ctx.presentedCards[0].state;
+  assert.equal(card.orderRef, orderId, 'the number shown to support must resolve in commerce');
   assert.equal(card.status, 'paid');
   assert.equal(card.totals.total, 23);
   assert.equal(card.totals.tax, 3);

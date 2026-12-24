@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { buildReviewEvent, reviewFingerprint } from '../reviewEvent';
 import { readableAnswers, readableUserText } from '../../chat/readableText';
-import { formatMoney, orderIdForRef, orderRef, rememberOrder } from '../../../components/canvas/money';
+import { formatMoney, orderIdForRef, rememberOrder } from '../../../components/canvas/money';
 import { answerSummary } from '@journeyax/ui-cards/answers';
 
 let passed = 0;
@@ -55,12 +55,16 @@ check('money is the order\'s own, a short order number is readable, and a number
   assert.equal(formatMoney(120, 'NZ$'), 'NZ$120');
   assert.equal(formatMoney(null), 'Price on request');
   assert.equal(formatMoney(0, '$', undefined, true), 'Price on request');
-  assert.equal(orderRef('ord_0123456789abcdef0123456789abcdef'), '89ABCDEF');
+});
+
+check('the receipt displays the commerce number and old abbreviations fail closed on collision', () => {
   const id = 'ord_ffeeddccbbaa99887766554433221100';
   rememberOrder(id);
-  assert.equal(orderRef(id), '33221100');
+  const other = 'ord_0123456789abcdef0123456733221100';
   assert.equal(orderIdForRef('33221100'), id);
   assert.equal(orderIdForRef('00000000'), undefined);
+  rememberOrder(other);
+  assert.equal(orderIdForRef('33221100'), undefined);
 });
 
 console.log(`✅ web: before you pay: ${passed} passed, 0 failed`);
