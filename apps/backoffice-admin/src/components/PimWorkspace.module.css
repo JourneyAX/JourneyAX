@@ -1,0 +1,133 @@
+.pim {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--jx-gray-900, #172445);
+}
+.pim header,
+.list label,
+.pim header span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pim header {
+  margin: 18px 0;
+}
+.pim small,
+.pim p {
+  color: var(--jx-gray-600, #536176);
+  display: block;
+  margin: 5px 0;
+}
+.pim [role='alert'] {
+  color: #af2938;
+}
+.tiles,
+.layout {
+  display: grid;
+  gap: 16px;
+  margin: 18px 0;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+}
+.tiles button,
+.detail,
+.list {
+  padding: 18px;
+  border: 1px solid var(--jx-gray-200, #dae2ef);
+  background: var(--jx-white, #fff);
+  border-radius: 14px;
+  text-align: left;
+  color: inherit;
+}
+.tiles button {
+  cursor: pointer;
+  font: inherit;
+}
+.tiles button svg {
+  float: right;
+  color: #375ce2;
+}
+.tiles b {
+  font-size: 25px;
+  display: block;
+}
+.pim button[aria-pressed='true'] {
+  background: #edf3ff;
+  color: #153b93;
+  box-shadow: inset 3px 0 #3662d8;
+}
+.layout {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+}
+.list,
+.detail {
+  max-height: 68vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.row {
+  padding: 15px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-top: 1px solid #e5e9f1;
+  color: inherit;
+  gap: 16px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.row:hover {
+  background: #f3f6fc;
+}
+.row span:last-child {
+  min-width: 96px;
+  text-align: right;
+  text-transform: capitalize;
+}
+.pim input,
+.pim textarea {
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #d0d9e7;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+.detail textarea {
+  width: 100%;
+  display: block;
+  margin: 5px 0 10px;
+  resize: vertical;
+}
+.detail label,
+.detail summary,
+.detail h3 {
+  display: block;
+  margin-top: 16px;
+  text-transform: capitalize;
+  font-weight: 600;
+}
+.detail summary {
+  cursor: pointer;
+}
+.list header {
+  margin-top: 0;
+}
+@media (max-width: 950px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .list {
+    max-height: 38vh;
+  }
+  .detail {
+    max-height: none;
+  }
+}

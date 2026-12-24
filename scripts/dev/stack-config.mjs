@@ -16,7 +16,7 @@ export const services = [
 ];
 
 // Vendor credentials belong only to the connector process, not the Next.js apps.
-export const vendorKey = key => /^(SALESFORCE_|CTP_|COMMERCETOOLS_|ZENDESK_|SAP_|GA4_|GOOGLE_ANALYTICS_|POWER_BI_|POWERBI_)/.test(key);
+export const vendorKey = key => /^(AKENEO_|SALESFORCE_|CTP_|COMMERCETOOLS_|ZENDESK_|SAP_|GA4_|GOOGLE_ANALYTICS_|POWER_BI_|POWERBI_)/.test(key);
 
 export function developmentConfig(root, ambient = process.env) {
   const file = resolve(root, ambient.JOURNEYAX_ENV_FILE || '.env.development.local');

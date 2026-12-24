@@ -28,7 +28,7 @@ export type ProjectStatus = 'active' | 'draft' | 'archived';
 /** The storefront's closing surface. 'quote' = B2B project quote (BOM, finishes,
  *  approve & pay); 'cart' = B2C retail (bag, sizes, checkout). Declared per brand. */
 export type CommerceMode = 'quote' | 'cart';
-export type MemberRole    = 'owner' | 'admin' | 'manager' | 'analyst' | 'viewer';
+export type MemberRole    = 'owner' | 'admin' | 'manager' | 'product-manager' | 'analyst' | 'viewer';
 
 // ── Project Configuration ──────────────────────────────────────
 

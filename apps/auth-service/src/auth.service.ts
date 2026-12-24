@@ -18,7 +18,7 @@ export interface User {
   email: string;
   passwordHash: string;
   tenantId: string;
-  role: 'admin' | 'buyer' | 'manager';
+  role: 'admin' | 'buyer' | 'manager' | 'product-manager';
   fullName: string;
   isActive: boolean;
   createdAt: Date;

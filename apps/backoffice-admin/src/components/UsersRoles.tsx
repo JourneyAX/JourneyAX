@@ -12,6 +12,7 @@ import { authedFetch } from "../lib/authed-fetch";
 const ROLES = [
   { id: "owner", label: "Owner", description: "Full workspace & billing administration" },
   { id: "admin", label: "Admin", description: "Publishing, configuration & user management" },
+  { id: "product-manager", label: "Product manager", description: "Enrich ERP drafts and submit products for independent review" },
   { id: "manager", label: "Manager", description: "Workflow review, catalog & analytics" },
   { id: "analyst", label: "Analyst", description: "Reporting and analytics viewing" },
   { id: "viewer", label: "Viewer", description: "Read-only workspace visibility" },

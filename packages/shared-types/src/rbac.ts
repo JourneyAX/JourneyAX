@@ -8,9 +8,10 @@
  * string checks scattered across the codebase.
  */
 
-type Role = 'admin' | 'manager' | 'buyer' | 'guest';
+type Role = 'product-manager' | 'admin' | 'manager' | 'buyer' | 'guest';
 
 export type Permission =
+  | 'pim.read' | 'pim.edit' | 'pim.approve'
   | 'project.read'
   | 'project.list'
   | 'config.edit'
@@ -32,23 +33,24 @@ export type Permission =
 const GUEST: Permission[] = ['chat.use'];
 const BUYER: Permission[] = [...GUEST, 'project.read', 'order.read', 'knowledge.read'];
 const MANAGER: Permission[] = [
-  ...BUYER,
+  ...BUYER, 'pim.read', 'pim.edit',
   'config.edit', 'config.publish', 'knowledge.verify', 'knowledge.revoke', 'knowledge.ingest', 'knowledge.delete',
   'order.manage', 'analytics.read', 'user.read',
 ];
 // Platform admin: everything, including cross-tenant + secret rotation + user mgmt.
-const ADMIN: Permission[] = [...MANAGER, 'project.list', 'secret.rotate', 'user.manage'];
+const ADMIN: Permission[] = [...MANAGER, 'pim.approve', 'project.list', 'secret.rotate', 'user.manage'];
 
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   guest: GUEST,
   buyer: BUYER,
+  'product-manager': ['project.read', 'pim.read', 'pim.edit'],
   manager: MANAGER,
   admin: ADMIN,
 };
 
 function normaliseRole(role?: string): Role {
   const r = (role || 'guest').toLowerCase();
-  return r === 'admin' || r === 'manager' || r === 'buyer' || r === 'guest' ? (r as Role) : 'guest';
+  return r === 'product-manager' || r === 'admin' || r === 'manager' || r === 'buyer' || r === 'guest' ? (r as Role) : 'guest';
 }
 
 /** Does this role hold this permission? */

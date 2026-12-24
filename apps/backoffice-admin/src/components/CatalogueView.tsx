@@ -6,6 +6,7 @@
  */
 import React, { useEffect, useState } from "react";
 import { Search, RefreshCw, X, ExternalLink } from "lucide-react";
+import { PimWorkspace } from "./PimWorkspace";
 import type { Project } from "../lib/api";
 import { authedFetch } from "../lib/authed-fetch";
 
@@ -21,6 +22,7 @@ interface ItemDetail {
 }
 
 export function CatalogueView({ project }: { project: Project }) {
+  const [pim, setPim] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [q, setQ] = useState("");
@@ -53,6 +55,7 @@ export function CatalogueView({ project }: { project: Project }) {
   useEffect(() => { setQ(""); load(""); }, [load]);
   useEffect(() => { const t = setTimeout(() => load(q), 350); return () => clearTimeout(t); }, [q]);
 
+  if (pim) return <PimWorkspace key={project.projectId} projectId={project.projectId} close={() => setPim(false)} />;
   const cur = project.pricing?.symbol || "$";
 
   return (
@@ -71,6 +74,7 @@ export function CatalogueView({ project }: { project: Project }) {
           </p>
         </div>
         <div className="actions">
+          {process.env.NEXT_PUBLIC_COMMERCE_ENVIRONMENT === "dev" && <button className="btn" onClick={() => setPim(true)}>JAX PIM</button>}
           <button className="btn" onClick={() => load(q, true)} disabled={loading}>
             <RefreshCw size={13} style={{ verticalAlign: "-2px", marginRight: 6 }} />{loading ? "Loading…" : "Refresh"}
           </button>
