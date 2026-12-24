@@ -159,6 +159,25 @@ test('warranty reads linked product PDFs and keeps another product’s warranty 
   assert.equal(missing.found, false);
 });
 
+test('warranty excerpts share one link per source page and retain their original text', async () => {
+  const ctx = context();
+  const url = product.documents[0].url;
+  ctx.lastWarranty = { found: true, guides: [
+    { guideId: 'a', title: 'Maker warranty', url: url + '#page=1' },
+    { guideId: 'b', title: 'Exclusions', url: url + '#page=2' },
+  ], passages: [
+    { guideId: 'a', text: 'Written terms.' },
+    { guideId: 'b', text: 'Exclusions apply.' },
+    { guideId: 'a', text: 'Keep your receipt.' },
+  ] };
+  const shown = await executeAgentTool('present_card', { cardType: 'warranty', state: {} }, ctx);
+  assert.equal(shown.ok, true);
+  assert.deepEqual(ctx.presentedCards.at(-1)!.state.items, [
+    { title: 'Maker warranty', text: 'Written terms.\n\nKeep your receipt.', url: url + '#page=1' },
+    { title: 'Exclusions', text: 'Exclusions apply.', url: url + '#page=2' },
+  ]);
+});
+
 test('ordinary marketing guarantees are not reported as written warranty terms', async () => {
   const ctx = context();
   ctx.productGuideRepo!.addForTest({ tenantId: 'merchant-a', skus: ['CAB-A'], docId: 'marketing', title: 'Product guide',

@@ -221,6 +221,10 @@ assert.equal(foundMessageOf({ conversationPolicy: { foundMessage: 'Have a look a
 assert.equal(foundMessageOf({ conversationPolicy: { foundMessage: { 'en-NZ': 'Kia ora, these are ours.', default: 'x' } } }, 'en-NZ'), 'Kia ora, these are ours.');
 const fallback = (reply: string, onlyQuestions: boolean, hasProducts: boolean, classes: any[]) =>
   chooseWithheldFallback({ reply, onlyQuestions, hasProducts, withheldClasses: classes, foundMessage: 'FOUND', withheldMessage: 'REFUSAL' });
+const pending = { reply: '', onlyQuestions: false, hasProducts: true, foundMessage: 'FOUND', withheldMessage: 'REFUSAL', pendingPrompt: 'Review this request?' };
+assert.equal(chooseWithheldFallback({ ...pending, withheldClasses: [] }), pending.pendingPrompt);
+assert.equal(chooseWithheldFallback({ ...pending, withheldClasses: ['safety_instruction'] }), 'REFUSAL');
+assert.equal(chooseWithheldFallback({ ...pending, withheldClasses: [], reply: 'Please review.' }), undefined);
 assert.equal(fallback('', false, true, ['warranty']), 'FOUND', 'products found, a warranty line removed');
 assert.equal(fallback('', false, true, ['installation_step', 'requirement']), 'FOUND');
 assert.equal(fallback('', false, true, ['safety_instruction']), 'REFUSAL', 'a safety line removed: the tenant refusal');

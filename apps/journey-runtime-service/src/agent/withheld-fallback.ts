@@ -34,11 +34,14 @@ export function chooseWithheldFallback(input: {
   reply: string;
   onlyQuestions: boolean;
   hasProducts: boolean;
+  pendingPrompt?: string;
   withheldClasses: Iterable<ClaimClass>;
   foundMessage: string;
   withheldMessage: string;
 }): string | undefined {
   const cautious = [...input.withheldClasses].some((claim) => CAUTION_CLASSES.has(claim));
+  // A review card is waiting for consent. Never describe it as a product search or imply a write succeeded.
+  if (!cautious && !input.reply && input.pendingPrompt) return input.pendingPrompt;
   const showFound = input.hasProducts && !cautious;
   if (!input.reply) return showFound ? input.foundMessage : input.withheldMessage;
   if (input.onlyQuestions) return showFound ? undefined : input.withheldMessage;

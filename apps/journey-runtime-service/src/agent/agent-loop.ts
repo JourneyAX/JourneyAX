@@ -25,7 +25,7 @@ import { iqContextNote } from './iq-tools';
 import { chooseWithheldFallback, foundMessageOf, needsRepair } from './withheld-fallback';
 import { instructionsForCards, withPendingApprovals } from './card-instructions';
 import { recordCaseAction } from '../desks/case-progress';
-import { outcomeWording, takePendingConfirmation, readPending } from './confirmation';
+import { defaultPrompt, outcomeWording, takePendingConfirmation, readPending } from './confirmation';
 import { checkSubmission, findForm, noteSubmission, submissionAllowed, thanksFor } from './forms';
 import agentLoopDefaults from '../defaults/agent-loop.json';
 import { chooseCardSkus, productCardMode } from './auto-card';
@@ -1423,7 +1423,9 @@ function extractToolResultCount(result: any): number | undefined {
       const replacement = chooseWithheldFallback({
         reply: finalAssistantText,
         onlyQuestions: Boolean(finalAssistantText) && hasOnlyQuestions(finalAssistantText),
-        hasProducts: toolContext.presentedCards.length > 0 || Boolean(toolContext.lastProducts && !toolContext.lastProducts.relaxed && toolContext.lastProducts.skus.length > 0),
+        pendingPrompt: toolContext.presentedCards.some(card => card.cardType === 'confirm' && card.state.pending)
+          ? defaultPrompt(toolContext.confirmationWording) : undefined,
+        hasProducts: toolContext.presentedCards.some(card => card.cardType === 'products') || Boolean(toolContext.lastProducts && !toolContext.lastProducts.relaxed && toolContext.lastProducts.skus.length > 0),
         withheldClasses: [...shaper.getWithheldClasses()],
         foundMessage: foundMessageOf(release, locale),
         withheldMessage: getWithheldFallbackMessage(release, locale),

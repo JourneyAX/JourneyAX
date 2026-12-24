@@ -2422,7 +2422,7 @@ export async function executeAgentTool(
       const recordState = cardType === 'records' ? deskRecordCard(ctx.lastOperationalView, args.state?.recordId) : undefined;
       if (cardType === 'records' && !recordState) return { ok: false, code: 'record_source_required', error: 'Read the permitted desk and selected record this turn before showing a records card. Model-written rows are not accepted.' };
       const state: any = receiptCard ? {
-        orderId: receipt.orderId, orderRef: String(receipt.orderId).replace(/^ord_/, '').slice(-8).toUpperCase(),
+        orderId: receipt.orderId, orderRef: receipt.orderId,
         status: receipt.status, placedAt: receipt.paidAt || receipt.createdAt,
         lines: receipt.lines.map((line: any) => ({ sku: line.sku, title: line.title, qty: line.quantity, price: line.unitPrice, lineTotal: line.lineTotal, currency: receipt.currency })),
         totals: { subtotal: receipt.subtotal, discount: receipt.discount, tax: receipt.tax, total: receipt.total, currency: receipt.currency },
@@ -2650,10 +2650,16 @@ export async function executeAgentTool(
         if (!read?.found) return { ok: false, error: 'Read this product’s warranty first; the card can only contain returned source facts.' };
         const items: Array<{ title: string; text: string; url?: string }> = [];
         if (read.catalogue) items.push({ title: read.catalogue.label, text: read.catalogue.duration, ...(read.catalogue.sourceUrl ? { url: read.catalogue.sourceUrl } : {}) });
+        // Several excerpts can cite one PDF page. Keep its evidence together under one link.
+        const sources = new Map<string, { title: string; text: string; url?: string }>();
         for (const passage of read.passages || []) {
           const guide = read.guides?.find((guide: any) => guide.guideId === passage.guideId);
-          items.push({ title: guide?.title || passage.guide, text: passage.text, ...(guide?.url ? { url: guide.url } : {}) });
+          const key = guide?.url || passage.guideId;
+          const previous = sources.get(key);
+          if (previous) previous.text += '\n\n' + passage.text;
+          else sources.set(key, { title: guide?.title || passage.guide, text: passage.text, ...(guide?.url ? { url: guide.url } : {}) });
         }
+        items.push(...sources.values());
         if (!items.length && read.warranty?.terms) items.push({ title: read.warranty.title || read.title || read.productOrBrand, text: read.warranty.terms });
         if (!items.length) return { ok: false, error: 'No source-owned warranty card items are available.' };
         for (const key of Object.keys(state)) delete state[key];
