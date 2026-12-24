@@ -13,5 +13,3 @@ export const BusinessProfileSchema = z.object({
   complianceCertifications: z.array(z.string()).optional(),
   contactEmail: z.string().email().optional(),
 });
-
-export type BusinessProfile = z.infer<typeof BusinessProfileSchema>;

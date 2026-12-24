@@ -47,6 +47,3 @@ export const EvaluationSuiteSchema = z.object({
   sourceFixtures: z.object({ productSkus: z.array(z.string().min(1).max(120)).max(100) }).strict().optional(),
   scenarios: z.array(ScenarioSchema).min(1),
 });
-
-export type Scenario = z.infer<typeof ScenarioSchema>;
-export type EvaluationSuite = z.infer<typeof EvaluationSuiteSchema>;

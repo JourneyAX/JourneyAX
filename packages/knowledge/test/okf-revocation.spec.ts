@@ -8,7 +8,7 @@ import {
   loadActiveOkfRevocations,
   publishOkfRelease,
   pruneOkfRevocationEvents,
-  withKnowledgeEntityHash,
+  computeKnowledgeEntityHash,
   COLLECTION_OKF_REVOCATION_EVENTS,
 } from '../src';
 import { buildOkfContent, conceptId } from './fixtures';
@@ -34,8 +34,11 @@ async function setup() {
 /** Corrected release: same graph, but the revoked concept's content really changed (re-hashed, records re-bound). */
 async function publishCorrected(db: MemoryDb, content: any, mutate: (concept: any) => any) {
   const next = structuredClone(content);
-  next.concepts = next.concepts.map((concept: any) => concept.conceptId === WOOD
-    ? withKnowledgeEntityHash(mutate(concept)) : concept);
+  next.concepts = next.concepts.map((concept: any) => {
+    if (concept.conceptId !== WOOD) return concept;
+    const corrected = mutate(concept);
+    return { ...corrected, contentHash: computeKnowledgeEntityHash(corrected) };
+  });
   const hash = next.concepts.find((concept: any) => concept.conceptId === WOOD).contentHash;
   next.verifications = next.verifications.map((record: any) =>
     record.targetType === 'concept' && record.targetId === WOOD ? { ...record, contentHash: hash } : record);

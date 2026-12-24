@@ -165,8 +165,6 @@ export const CANONICAL_CONTENT_KEYS = [
   'checksumSchemaVersion',
 ] as const;
 
-export type CanonicalContentKey = typeof CANONICAL_CONTENT_KEYS[number];
-
 /**
  * Checksum schema versions this build understands.
  *  - absent / 1: legacy canonical JSON (explicit nulls are preserved).
@@ -182,8 +180,6 @@ export const CustomerEventsPolicySchema = z.object({
   autoTurnEvents: z.array(z.string()).default([]),
   recordOnlyEvents: z.array(z.string()).default([]),
 });
-
-export type CustomerEventsPolicy = z.infer<typeof CustomerEventsPolicySchema>;
 
 export const ConversationPolicySchema = z.object({
   fencingRules: z.array(z.string()).default([]),
@@ -472,9 +468,4 @@ export function normalizeLegacyStoredContent(content: BusinessPackContent): Busi
 // Backward compatibility aliases
 export const BusinessPackReleaseSchema = BusinessPackContentSchema;
 export type BusinessPackRelease = BusinessPackContent;
-export type ConversationPolicy = z.infer<typeof ConversationPolicySchema>;
 export type RoutingPolicy = z.infer<typeof RoutingPolicySchema>;
-export type FactRegistry = z.infer<typeof FactRegistrySchema>;
-export type FactDefinition = z.infer<typeof FactDefinitionSchema>;
-export type KnowledgeModelRef = z.infer<typeof KnowledgeModelRefSchema>;
-export type OperationalState = z.infer<typeof OperationalStateSchema>;

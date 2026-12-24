@@ -14,5 +14,3 @@ export const ManifestSchema = z.object({
   status: z.enum(['draft', 'active', 'archived', 'rolled_back']).default('active'),
   dependencies: z.record(z.string(), z.string()).optional(),
 });
-
-export type Manifest = z.infer<typeof ManifestSchema>;

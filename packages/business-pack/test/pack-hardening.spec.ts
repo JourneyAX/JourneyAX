@@ -224,11 +224,8 @@ async function main() {
       const doc = storedReleaseDoc(content, GOLDEN);
       const { db } = createMockDb({
         releases: [doc],
-        pointers: [{ tenantId: 'placemakers', environmentId: 'production', activeVersion: '1.0.0' }],
+        pointers: [{ tenantId: 'placemakers', environmentId: 'production', activeVersion: '1.0.0', checksum: GOLDEN }],
       });
-      const loader = new BusinessPackLoader({ db });
-      const loaded = await quiet(() => loader.loadFromMongo('placemakers', 'production'));
-      assert.equal(loaded, null, `loader must fail closed for version ${JSON.stringify(bad)}`);
       await rejectsWith(
         () => quiet(() => new BusinessPackLoader({ db }).loadPublished('placemakers', 'production')),
         /No published Business Pack found/,
@@ -246,8 +243,7 @@ async function main() {
       packData: { ...validFixture(), checksumSchemaVersion: 3 },
     };
     const { db } = createMockDb({ releases: [doc] });
-    const loaded = await quiet(() => new BusinessPackLoader({ db }).loadFromMongo('placemakers', 'production', '1.0.0'));
-    assert.equal(loaded, null);
+    await rejectsWith(() => quiet(() => new BusinessPackLoader({ db }).loadPinned('placemakers', 'production', '1.0.0', GOLDEN)), /unavailable or invalid/, 'unsupported version');
   });
 
   await test('rollback rejects a target release with unsupported checksumSchemaVersion', async () => {
@@ -331,8 +327,7 @@ async function main() {
       const content: any = { ...validFixture() };
       delete content[field];
       const { db } = createMockDb({ releases: [storedReleaseDoc(content, GOLDEN)] });
-      const loaded = await quiet(() => new BusinessPackLoader({ db }).loadFromMongo('placemakers', 'production', '1.0.0'));
-      assert.equal(loaded, null, `loader must reject stored release missing '${field}'`);
+      await rejectsWith(() => quiet(() => new BusinessPackLoader({ db }).loadPinned('placemakers', 'production', '1.0.0', GOLDEN)), /unavailable or invalid/, `missing ${field}`);
     }
   });
 
@@ -363,7 +358,7 @@ async function main() {
 
     // Loader re-verifies such a legacy release against the checksum that hashed `extensions: {}`
     const { db } = createMockDb({ releases: [storedReleaseDoc(legacyContent, GOLDEN)] });
-    const loaded = await quiet(() => new BusinessPackLoader({ db }).loadFromMongo('placemakers', 'production', '1.0.0'));
+    const loaded = await quiet(() => new BusinessPackLoader({ db }).loadPinned('placemakers', 'production', '1.0.0', GOLDEN));
     assert.ok(loaded, 'legacy release lacking extensions must still verify');
     assert.deepEqual(loaded!.extensions, {});
 
@@ -371,8 +366,7 @@ async function main() {
     const v2Content: any = { ...legacyContent, checksumSchemaVersion: 2 };
     const v2Doc = storedReleaseDoc(v2Content, GOLDEN);
     const { db: db2 } = createMockDb({ releases: [v2Doc] });
-    const loadedV2 = await quiet(() => new BusinessPackLoader({ db: db2 }).loadFromMongo('placemakers', 'production', '1.0.0'));
-    assert.equal(loadedV2, null);
+    await rejectsWith(() => quiet(() => new BusinessPackLoader({ db: db2 }).loadPinned('placemakers', 'production', '1.0.0', GOLDEN)), /unavailable or invalid/, 'v2 missing extensions');
 
     // ...and publication never applies normalization
     const { db: db3 } = createMockDb();
@@ -499,8 +493,7 @@ async function main() {
     const content: any = { ...validFixture(), routingPolicy: { defaultJourneyId: 'ghost', fallbackOnCatalogSearch: true } };
     const checksum = computePackChecksum(content);
     const { db } = createMockDb({ releases: [storedReleaseDoc(content, checksum)] });
-    const loaded = await quiet(() => new BusinessPackLoader({ db }).loadFromMongo('placemakers', 'production', '1.0.0'));
-    assert.equal(loaded, null);
+    await rejectsWith(() => quiet(() => new BusinessPackLoader({ db }).loadPinned('placemakers', 'production', '1.0.0', checksum)), /unavailable or invalid/, 'unknown default journey');
   });
 
   await test('project-service publication contains no positional or fabricated default journey', () => {
@@ -625,10 +618,10 @@ async function main() {
       packData: validFixture(),
     };
     const loadedFlat = await quiet(() =>
-      new BusinessPackLoader({ db: createMockDb({ releases: [flatDoc] }).db }).loadFromMongo('placemakers', 'production', '1.0.0')
+      new BusinessPackLoader({ db: createMockDb({ releases: [flatDoc] }).db }).loadPinned('placemakers', 'production', '1.0.0', GOLDEN)
     );
     const loadedNested = await quiet(() =>
-      new BusinessPackLoader({ db: createMockDb({ releases: [nestedDoc] }).db }).loadFromMongo('placemakers', 'production', '1.0.0')
+      new BusinessPackLoader({ db: createMockDb({ releases: [nestedDoc] }).db }).loadPinned('placemakers', 'production', '1.0.0', GOLDEN)
     );
     assert.ok(loadedFlat && loadedNested);
     assert.deepEqual(loadedFlat, loadedNested);
@@ -644,14 +637,9 @@ async function main() {
     ];
     for (const doc of bad) {
       const { db } = createMockDb({ releases: [doc] });
-      const loaded = await quiet(() =>
-        new BusinessPackLoader({ db }).loadFromMongo(
-          (doc as any).tenantId === 99 ? (99 as any) : 'placemakers',
-          'production',
-          '1.0.0'
-        )
-      );
-      assert.equal(loaded, null);
+      await rejectsWith(() => quiet(() => new BusinessPackLoader({ db }).loadPinned(
+        doc.tenantId === 99 ? (99 as any) : 'placemakers', 'production', '1.0.0', GOLDEN
+      )), /unavailable or invalid/, 'malformed envelope');
     }
   });
 

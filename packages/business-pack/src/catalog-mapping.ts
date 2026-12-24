@@ -93,7 +93,6 @@ export const CatalogMappingSchema = z.object({
   componentCategoryRules: z.record(z.string().min(1), ComponentCategoryRuleSchema).optional(),
 }).strict();
 
-export type CatalogMappingInput = z.infer<typeof CatalogMappingSchema>;
 export type PriceSource = z.infer<typeof PriceSourceSchema>;
 
 export interface ResolvedCatalogMapping {

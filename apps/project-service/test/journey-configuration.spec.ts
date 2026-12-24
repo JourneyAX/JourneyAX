@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { JourneyConfigurationService } from '../src/journey-configuration.service';
+import { compileGraphToJourneyDefinition } from '@journeyax/business-pack';
 import { CapabilityRegistryService } from '../src/capability-registry.service';
 import { ProjectService } from '../src/project.service';
 
@@ -21,7 +21,6 @@ async function runJourneyConfigTests() {
     }
   }
 
-  const journeyService = new JourneyConfigurationService();
   const capabilityService = new CapabilityRegistryService();
 
   // Test 1: Capability Registry provides universal platform schemas ONLY (no commerce in core)
@@ -44,33 +43,32 @@ async function runJourneyConfigTests() {
   });
 
   // Test 2: Journey Graph Validation rejects missing trigger
-  await test('2. validateAndCompileGraph rejects journey graph without trigger node', () => {
+  await test('2. The Business Pack compiler rejects a journey graph without a trigger', () => {
     const graph = {
       nodes: [
-        { id: 'action_1', data: { kind: 'action.recommendation', label: 'Recommend Products' } },
+        { id: 'action_1', position: { x: 0, y: 0 }, data: { kind: 'action.recommendation', label: 'Recommend Products' } },
       ],
       edges: [],
     };
-    const res = journeyService.validateAndCompileGraph('test-proj', 'Test Project', graph);
-    assert.equal(res.valid, false);
-    assert.ok(res.errors.some((e) => e.includes('Trigger node')));
+    const res = compileGraphToJourneyDefinition(graph.nodes, graph.edges, { journeyId: 'test-proj' });
+    assert.equal(res.success, false);
+    assert.match(res.errors?.join(' ') ?? '', /trigger node/i);
   });
 
   // Test 3: Journey Graph Validation compiles valid graph
-  await test('3. validateAndCompileGraph compiles valid graph with trigger and action nodes', () => {
+  await test('3. The Business Pack compiler compiles a valid graph with trigger and action nodes', () => {
     const graph = {
       nodes: [
-        { id: 'node_trigger', data: { kind: 'trigger.intent', label: 'User Intent' } },
-        { id: 'node_action', data: { kind: 'action.recommendation', label: 'Recommendation' } },
+        { id: 'node_trigger', position: { x: 0, y: 0 }, data: { kind: 'trigger.intent', label: 'User Intent' } },
+        { id: 'node_action', position: { x: 0, y: 100 }, data: { kind: 'action.recommendation', label: 'Recommendation' } },
       ],
       edges: [
         { id: 'e1', source: 'node_trigger', target: 'node_action' },
       ],
     };
-    const res = journeyService.validateAndCompileGraph('test-proj', 'Test Project', graph);
-    assert.equal(res.valid, true);
-    assert.ok(res.compiledJourney);
-    assert.equal(res.compiledJourney.journeyId, 'test-proj');
+    const res = compileGraphToJourneyDefinition(graph.nodes, graph.edges, { journeyId: 'test-proj' });
+    assert.equal(res.success, true);
+    assert.equal(res.journeyDefinition?.journeyId, 'test-proj');
   });
 
   // Test 4: Dynamic capability discovery without automatic commerce capability injection

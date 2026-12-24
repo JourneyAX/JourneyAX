@@ -364,7 +364,7 @@ async function main() {
     const doc = release();
     const { db } = createMockDb({ releases: [doc], pointers: [pointerFor(doc.checksum)] });
     const loader = new BusinessPackLoader({ db } as any);
-    const pack = await quiet(() => loader.loadFromMongo('placemakers', 'production'));
+    const pack = await quiet(() => loader.loadPublished('placemakers', 'production'));
     assert.ok(pack);
     assert.equal(pack!.manifest.tenantId, 'placemakers');
     const metadata = getVerifiedBusinessPackMetadata(pack!);
@@ -410,8 +410,7 @@ async function main() {
     ]) {
       const { db } = createMockDb({ releases: [doc], pointers: [pointer] });
       const loader = new BusinessPackLoader({ db } as any);
-      assert.equal(await quiet(() => loader.loadFromMongo('placemakers', 'production')), null);
-      assert.equal(await quiet(() => loader.hasPublishedPackAsync('placemakers', 'production')), false);
+      await assert.rejects(() => quiet(() => loader.loadPublished('placemakers', 'production')), /No published Business Pack found/);
     }
   });
 
@@ -438,8 +437,7 @@ async function main() {
     for (const c of cases) {
       const { db } = createMockDb({ releases: c.releases, pointers: c.pointers });
       const loader = new BusinessPackLoader({ db } as any);
-      const pack = await quiet(() => loader.loadFromMongo('placemakers', 'production'));
-      assert.equal(pack, null, `loader must fail closed for: ${c.name}`);
+      await assert.rejects(() => quiet(() => loader.loadPublished('placemakers', 'production')), /No published Business Pack found/, c.name);
     }
   });
 
@@ -447,7 +445,7 @@ async function main() {
     const doc = release(content(), { version: '2.0.0', versionId: '2.0.0' }); // envelope says 2.0.0, content 1.0.0
     const { db } = createMockDb({ releases: [doc] });
     const loader = new BusinessPackLoader({ db } as any);
-    assert.equal(await quiet(() => loader.loadFromMongo('placemakers', 'production', '2.0.0')), null);
+    await assert.rejects(() => quiet(() => loader.loadPinned('placemakers', 'production', '2.0.0', doc.checksum)), /unavailable or invalid/);
   });
 
   async function rollbackFixture(target: any) {

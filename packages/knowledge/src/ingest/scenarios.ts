@@ -48,7 +48,6 @@ export const ScenarioFileSchema = z.object({
   /** Concept names a person has reviewed as reading like a safety, operational or evidence phrase; reaching them in words may escalate or ask. */
   acceptedRoutingCollisions: z.array(z.string().min(1)).default([]),
 }).strict();
-export type ScenarioFile = z.infer<typeof ScenarioFileSchema>;
 
 export interface ScenarioError { code: 'unknown_concept' | 'ambiguous_concept' | 'duplicate_scenario' | 'unknown_fact'; where: string; message: string }
 

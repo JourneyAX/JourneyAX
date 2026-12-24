@@ -51,12 +51,9 @@ export function compileGraphToJourneys(
   }
 
   const triggerNodes = nodes.filter((n) => n.data?.kind?.startsWith('trigger.'));
-  const effectiveTriggers = triggerNodes.length > 0 ? triggerNodes : [nodes[0]];
-
   const journeys: JourneyDefinition[] = [];
 
-  for (let idx = 0; idx < effectiveTriggers.length; idx++) {
-    const triggerNode = effectiveTriggers[idx];
+  for (const [idx, triggerNode] of triggerNodes.entries()) {
     const triggerId = triggerNode.id;
     const triggerKind = triggerNode.data?.kind || 'trigger.intent';
     const triggerLabel = triggerNode.data?.label || `Journey ${idx + 1}`;
@@ -152,7 +149,7 @@ export function compileGraphToJourneys(
     // Determine journey ID:
     const journeySlug = sanitizeStageId(triggerLabel.replace(/^Journey\s*\d+:\s*/i, ''));
     const journeyId =
-      effectiveTriggers.length === 1
+      triggerNodes.length === 1
         ? options.journeyId
         : `${options.journeyId}_${journeySlug || triggerId}`;
 
@@ -170,7 +167,7 @@ export function compileGraphToJourneys(
     const triggerIntentsList: string[] = triggerIntent ? [triggerIntent] : [];
 
     const goals =
-      effectiveTriggers.length === 1 && options.goals && options.goals.length > 0
+      triggerNodes.length === 1 && options.goals && options.goals.length > 0
         ? options.goals
         : extractedGoalTokens.size > 0
         ? Array.from(extractedGoalTokens)

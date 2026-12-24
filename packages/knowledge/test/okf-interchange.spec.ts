@@ -6,13 +6,12 @@ import {
   exportOkfBundle,
   GcsOkfArtifactStore,
   importOkfBundle,
-  MemoryOkfArtifactStore,
   okfArtifactChecksum,
   processOkfExport,
   readOkfZip,
   validateOkfReleaseContent,
 } from '../src';
-import { buildStoredOkfRelease } from './fixtures';
+import { buildStoredOkfRelease, MemoryOkfArtifactStore } from './fixtures';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -226,15 +225,25 @@ See [metrics](../references/metrics/purchasers.md).
   await assert.rejects(() => assertOkfReferenceReady(db as any, ref, scope), /artifact/i);
 
   const originalFetch = globalThis.fetch;
-  let uploadUrl = '';
   try {
-    globalThis.fetch = (async (url: any) => {
-      uploadUrl = String(url);
-      return new Response('{}', { status: 200 });
-    }) as any;
     const gcs = new GcsOkfArtifactStore('isolated-test', async () => 'fake-token');
-    await gcs.put('placemakers/test/release/checksum/bundle.zip', archive, first.checksum);
-    assert.match(uploadUrl, /ifGenerationMatch=0/);
+    const key = 'placemakers/test/release/checksum/bundle.zip';
+    const requests: URL[] = [];
+    let downloadStatus = 200;
+    globalThis.fetch = async (url, init) => {
+      requests.push(new URL(String(url)));
+      if (init?.method === 'POST') return new Response(null, { status: 412 });
+      return new Response(downloadStatus === 200 ? Buffer.from(archive) : null, { status: downloadStatus });
+    };
+    assert.equal(await gcs.put(key, archive, first.checksum), `gs://isolated-test/${key}`);
+    assert.equal(requests.length, 2, 'a retry downloads the existing object once for verification');
+    assert.equal(requests[0].searchParams.get('ifGenerationMatch'), '0');
+    assert.equal(requests[1].searchParams.get('alt'), 'media');
+    assert.equal(await gcs.verify(key, 'f'.repeat(64)), false);
+    downloadStatus = 404;
+    assert.equal(await gcs.verify(key, first.checksum), false);
+    downloadStatus = 403;
+    await assert.rejects(() => gcs.verify(key, first.checksum), /403/);
   } finally { globalThis.fetch = originalFetch; }
   console.log('✅ OKF interchange suite passed');
 }

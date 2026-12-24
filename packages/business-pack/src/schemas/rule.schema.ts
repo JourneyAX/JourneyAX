@@ -22,10 +22,3 @@ export const RuleDefinitionSchema = z.object({
   parameters: z.record(z.string(), z.any()).default({}),
   remediationMessage: z.string().optional(),
 });
-
-export const RulesCollectionSchema = z.object({
-  version: z.string().default('1.0.0'),
-  rules: z.array(RuleDefinitionSchema),
-});
-
-export type RuleDefinition = z.infer<typeof RuleDefinitionSchema>;

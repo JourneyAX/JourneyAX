@@ -61,5 +61,3 @@ export const ExperienceSchema = z.object({
     defaultCardRenderer: '@journeyax/ui-cards',
   }),
 });
-
-export type Experience = z.infer<typeof ExperienceSchema>;

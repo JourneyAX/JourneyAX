@@ -142,7 +142,7 @@ export class PublicationGateValidator implements ReleaseValidationPort {
       }
 
       // 3. Verify loading through the actual PackRepository from isolated DB
-      const packRepo = new PackRepository('/non/existent/dev/dir', isolatedDb);
+      const packRepo = new PackRepository(isolatedDb);
       const loadedActivePack = await packRepo.loadActivePack(projectId, 'test');
       if (!loadedActivePack || loadedActivePack.manifest.tenantId !== projectId) {
         return {

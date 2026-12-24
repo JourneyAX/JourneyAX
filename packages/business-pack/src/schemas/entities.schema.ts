@@ -22,5 +22,3 @@ export const EntitiesSchema = z.object({
   version: z.string().default('1.0.0'),
   entities: z.array(EntityDefinitionSchema).default([]),
 });
-
-export type Entities = z.infer<typeof EntitiesSchema>;

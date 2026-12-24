@@ -37,7 +37,4 @@ export const CalculatorDefinitionSchema = z.object({
   claimClass: z.string().optional(),
 });
 
-export type CalculatorInput = z.infer<typeof CalculatorInputSchema>;
-export type CalculatorFormulaStep = z.infer<typeof CalculatorFormulaStepSchema>;
-export type CalculatorOutput = z.infer<typeof CalculatorOutputSchema>;
 export type CalculatorDefinition = z.infer<typeof CalculatorDefinitionSchema>;

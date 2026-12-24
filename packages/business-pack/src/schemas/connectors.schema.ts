@@ -87,7 +87,6 @@ export const ConnectorsSchema = z.object({
   policy: z.array(ConnectorPolicyRowSchema).max(2000).default([]),
 }).strict();
 
-export type ConnectorTool = z.infer<typeof ConnectorToolSchema>;
 export type ConnectorDefinition = z.infer<typeof ConnectorSchema>;
 export type ConnectorPolicyRow = z.infer<typeof ConnectorPolicyRowSchema>;
 export type ConnectorsExtension = z.infer<typeof ConnectorsSchema>;

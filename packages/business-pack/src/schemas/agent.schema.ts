@@ -20,7 +20,6 @@ export const JourneyPlaybookUnionSchema = z.union([
 ]);
 
 export type JourneyPlaybookStage = z.infer<typeof JourneyPlaybookStageSchema>;
-export type JourneyPlaybook = z.infer<typeof JourneyPlaybookSchema>;
 
 export function normalizePlaybookStages(
   playbook?: unknown
@@ -53,11 +52,6 @@ export const AgentDefinitionSchema = z.object({
   journeyPlaybook: JourneyPlaybookUnionSchema.optional(),
   /** Ids of the skills (pack `extensions.skills`) this agent carries, in order. */
   skills: z.array(z.string()).optional(),
-});
-
-export const AgentsCollectionSchema = z.object({
-  version: z.string().default('1.0.0'),
-  agents: z.array(AgentDefinitionSchema),
 });
 
 export type AgentDefinition = z.infer<typeof AgentDefinitionSchema>;

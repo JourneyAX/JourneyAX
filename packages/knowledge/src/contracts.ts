@@ -407,8 +407,6 @@ export const OkfRevocationEventSchema = z.object({
 }).strict();
 
 export type OkfConcept = z.infer<typeof ConceptSchema>;
-export type OkfRelationship = z.infer<typeof RelationshipSchema>;
-export type OkfSource = z.infer<typeof SourceSchema>;
 export type OkfEvidenceChunk = z.infer<typeof EvidenceChunkSchema>;
 export type OkfVerificationRecord = z.infer<typeof VerificationRecordSchema>;
 export type OkfReleaseContent = z.infer<typeof OkfReleaseContentSchema>;

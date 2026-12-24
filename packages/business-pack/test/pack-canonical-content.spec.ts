@@ -359,7 +359,7 @@ async function runCanonicalContentTestSuite() {
 
     // 3. Loader loads release from Mongo
     const loader = new BusinessPackLoader({ db: mockDb });
-    const loaded = await loader.loadFromMongo('placemakers', 'production', '1.0.0');
+    const loaded = await loader.loadPinned('placemakers', 'production', '1.0.0', expectedGoldenLegacyChecksum);
     assert.ok(loaded, 'Loader must successfully load and validate the stored release');
     assert.equal(computePackChecksum(loaded), expectedGoldenLegacyChecksum);
 
@@ -435,11 +435,10 @@ async function runCanonicalContentTestSuite() {
     };
 
     const loader = new BusinessPackLoader({ db: mockDbWithTamperedDoc });
-    const loaded = await loader.loadFromMongo('placemakers', 'production', '1.0.0');
-    assert.equal(
-      loaded,
-      null,
-      'Release with tampered checksum must fail closed and return null'
+    await assert.rejects(
+      () => loader.loadPinned('placemakers', 'production', '1.0.0', expectedGoldenLegacyChecksum),
+      /unavailable or invalid/,
+      'Release with tampered checksum must fail closed',
     );
     console.log('  ✅ PASS: 10. Tampered checksum is rejected (fails closed)');
   }

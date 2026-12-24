@@ -35,8 +35,3 @@ export function toolStateFor(toolId: string, table: ToolStates | undefined, prin
   const prompt = winners.find((row) => row.state === strictest.state && row.prompt)?.prompt;
   return { state: strictest.state, via: 'row', ...(prompt ? { prompt } : {}) };
 }
-
-/** The tools of a list the person may be offered (not blocked), in the order given, with the state each has. */
-export function offeredTools(toolIds: string[], table: ToolStates | undefined, principal: Pick<Principal, 'audience' | 'groups'>): Array<{ toolId: string } & EffectiveToolState> {
-  return toolIds.map((toolId) => ({ toolId, ...toolStateFor(toolId, table, principal) })).filter((entry) => entry.state !== 'blocked');
-}

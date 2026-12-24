@@ -82,13 +82,6 @@ export const JourneyDefinitionSchema = z.object({
   metadata: z.record(z.string(), z.any()).optional(),
 });
 
-export const JourneysCollectionSchema = z.object({
-  version: z.string().default('1.0.0'),
-  journeys: z.array(JourneyDefinitionSchema),
-});
-
 export type JourneyDefinition = z.infer<typeof JourneyDefinitionSchema>;
 export type JourneyStage = z.infer<typeof JourneyStageSchema>;
-export type ConditionalFactRequirementGroup = z.infer<typeof ConditionalFactRequirementGroupSchema>;
 export type StageExitCondition = z.infer<typeof StageExitConditionSchema>;
-export type CapabilityPlanItem = z.infer<typeof CapabilityPlanItemSchema>;

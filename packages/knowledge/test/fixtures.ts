@@ -1,6 +1,8 @@
 import {
   computeKnowledgeEntityHash,
   computeKnowledgeChecksum,
+  okfArtifactChecksum,
+  type OkfArtifactStore,
   type OkfReleaseContent,
 } from '../src';
 
@@ -361,3 +363,19 @@ export function buildStoredOkfRelease(content = buildOkfContent()): any {
 }
 
 export const conceptId = id;
+
+export class MemoryOkfArtifactStore implements OkfArtifactStore {
+  private readonly objects = new Map<string, Uint8Array>();
+
+  async put(key: string, bytes: Uint8Array, checksum: string): Promise<string> {
+    if (okfArtifactChecksum(bytes) !== checksum.replace(/^sha256:/, '')) throw new Error('OKF artifact checksum mismatch');
+    if (this.objects.has(key) && !await this.verify(key, checksum)) throw new Error('Immutable OKF artifact collision');
+    if (!this.objects.has(key)) this.objects.set(key, new Uint8Array(bytes));
+    return `gs://isolated-okf-test/${key}`;
+  }
+
+  async verify(key: string, checksum: string): Promise<boolean> {
+    const bytes = this.objects.get(key);
+    return !!bytes && okfArtifactChecksum(bytes) === checksum.replace(/^sha256:/, '');
+  }
+}

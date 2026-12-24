@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { readFile, readdir, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { compareKnowledgeKeys, computeKnowledgeChecksum, computeKnowledgeEntityHash, stableKnowledgeJson } from './checksum';
 import { OkfTenantPolicySchema } from './policy';
@@ -382,28 +381,4 @@ export function importOkfBundle(input: Uint8Array | OkfBundleFiles, tenantId: st
     evaluation: { reportId: 'not-evaluated', passed: false, evaluatedAt: '1970-01-01T00:00:00.000Z', scenarioCount: 0, failedScenarioCount: 0 },
   });
   return { kind: 'imported_okf_bundle', draft, files, declaredVersion, diagnostics };
-}
-
-export async function importOkfDirectory(root: string, tenantId: string): Promise<ImportedOkfBundle> {
-  const rootStats = await lstat(root);
-  if (!rootStats.isDirectory() || rootStats.isSymbolicLink()) throw new Error('OKF import root must be a real directory');
-  const files: OkfBundleFiles = Object.create(null);
-  let total = 0;
-  async function walk(directory: string, depth: number): Promise<void> {
-    if (depth > 12) throw new Error('OKF directory exceeds depth limit');
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
-      const absolute = path.join(directory, entry.name);
-      const relative = safeOkfPath(path.relative(root, absolute).split(path.sep).join('/'));
-      const stats = await lstat(absolute);
-      if (stats.isSymbolicLink()) throw new Error(`OKF symlink prohibited: ${relative}`);
-      if (stats.isDirectory()) { await walk(absolute, depth + 1); continue; }
-      if (!stats.isFile() || stats.size > 8 * 1024 * 1024) throw new Error(`Invalid OKF file: ${relative}`);
-      if (Object.keys(files).length >= 2000) throw new Error('OKF bundle exceeds file-count limit');
-      total += stats.size;
-      if (total > 64 * 1024 * 1024) throw new Error('OKF bundle exceeds total size limit');
-      files[relative] = await readFile(absolute);
-    }
-  }
-  await walk(root, 0);
-  return importOkfBundle(files, tenantId);
 }

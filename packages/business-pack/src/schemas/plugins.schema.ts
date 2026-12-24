@@ -47,5 +47,4 @@ export const PluginsSchema = z.object({
 }).strict();
 
 export type Plugin = z.infer<typeof PluginSchema>;
-export type PluginAccessRow = z.infer<typeof PluginAccessRowSchema>;
 export type PluginsExtension = z.infer<typeof PluginsSchema>;

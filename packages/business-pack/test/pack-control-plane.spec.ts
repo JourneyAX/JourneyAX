@@ -4,6 +4,7 @@ import { publishBusinessPack, rollbackBusinessPack } from '../src/publisher';
 import { computePackChecksum } from '../src/checksum';
 import { BusinessPackLoader } from '../src/loader';
 import { BusinessPackReleaseSchema } from '../src/schemas/business-pack.schema';
+import { rawLegacyFixture } from './fixtures/legacy-pack.fixture';
 
 async function runPackControlPlaneTests() {
   console.log('📦 Running Immutable Business Pack Control Plane Suite...\n');
@@ -365,21 +366,20 @@ async function runPackControlPlaneTests() {
     }
   });
 
-  // ── TEST 4: hasPublishedPackAsync Queries Database Pointer ─────────────
-  await test('hasPublishedPackAsync queries database pointer when cache is cold', async () => {
-    const loader = new BusinessPackLoader();
-
-    // With cold cache and invalid tenant, async check returns false
-    const exists = await loader.hasPublishedPackAsync('unregistered-tenant-999', 'production');
-    assert.equal(exists, false);
-  });
-
   await test('loader closes clients it opens on successful, missing and failed reads', async () => {
     const global = globalThis as any;
     const previous = global.__non_webpack_require__;
     let connected = 0;
     let closed = 0;
     let connectFails = false;
+    let releaseExists = true;
+    const tenantId = rawLegacyFixture.manifest.tenantId;
+    const version = rawLegacyFixture.manifest.version;
+    const release = BusinessPackReleaseSchema.parse({
+      ...rawLegacyFixture,
+      manifest: { ...rawLegacyFixture.manifest, environmentId: 'test' },
+    });
+    const checksum = computePackChecksum(release);
     class FakeMongoClient {
       async connect() {
         connected++;
@@ -388,7 +388,9 @@ async function runPackControlPlaneTests() {
       db() {
         return {
           collection: (name: string) => ({
-            findOne: async () => name === 'business_pack_pointers' ? { activeVersion: '1.0.0', checksum: 'fixture' } : null,
+            findOne: async () => name === 'business_pack_pointers'
+              ? { activeVersion: version, checksum }
+              : releaseExists ? { ...release, tenantId, environmentId: 'test', version, checksum } : null,
           }),
         };
       }
@@ -401,14 +403,15 @@ async function runPackControlPlaneTests() {
     };
     try {
       const loader = new BusinessPackLoader({ mongoDbUri: 'mongodb://isolated.invalid' });
-      assert.equal(await loader.hasPublishedPackAsync('tenant-a', 'test'), true);
+      assert.equal((await loader.loadPublished(tenantId, 'test')).manifest.version, version);
       assert.equal(closed, 1);
-      assert.equal(await loader.loadFromMongo('tenant-a', 'test'), null);
+      loader.invalidate();
+      releaseExists = false;
+      await assert.rejects(() => loader.loadPublished(tenantId, 'test'), /No published Business Pack found/);
       assert.equal(closed, 2);
       connectFails = true;
-      assert.equal(await loader.hasPublishedPackAsync('tenant-a', 'test'), false);
-      assert.equal(await loader.loadFromMongo('tenant-a', 'test'), null);
-      assert.equal(connected, 4);
+      await assert.rejects(() => loader.loadPublished(tenantId, 'test'), /No published Business Pack found/);
+      assert.equal(connected, 3);
       assert.equal(closed, connected);
     } finally {
       if (previous === undefined) delete global.__non_webpack_require__;
@@ -544,6 +547,7 @@ async function runPackControlPlaneTests() {
                 tenantId: 'chk-tenant',
                 environmentId: 'production',
                 activeVersion: '1.0.0',
+                checksum: legitimateChecksum,
               }),
             };
           }
@@ -557,66 +561,15 @@ async function runPackControlPlaneTests() {
       };
     }
 
-    // 1. Missing checksum (undefined) rejected -> returns null
-    {
-      const loader = new BusinessPackLoader({ db: createMockDb({ checksum: undefined }) });
-      const res = await loader.loadFromMongo('chk-tenant', 'production', '1.0.0');
-      assert.equal(res, null, 'Release without checksum field must be rejected');
+    for (const checksum of [undefined, null, '', '   ', 'f'.repeat(64)]) {
+      const loader = new BusinessPackLoader({ db: createMockDb({ checksum }) });
+      await assert.rejects(() => loader.loadPublished('chk-tenant', 'production'), /No published Business Pack found/);
     }
 
-    // 2. Null checksum rejected -> returns null
-    {
-      const loader = new BusinessPackLoader({ db: createMockDb({ checksum: null }) });
-      const res = await loader.loadFromMongo('chk-tenant', 'production', '1.0.0');
-      assert.equal(res, null, 'Release with null checksum must be rejected');
-    }
-
-    // 3. Empty string checksum rejected -> returns null
-    {
-      const loader = new BusinessPackLoader({ db: createMockDb({ checksum: '' }) });
-      const res = await loader.loadFromMongo('chk-tenant', 'production', '1.0.0');
-      assert.equal(res, null, 'Release with empty checksum string must be rejected');
-    }
-
-    // 4. Blank/whitespace-only checksum rejected -> returns null
-    {
-      const loader = new BusinessPackLoader({ db: createMockDb({ checksum: '   ' }) });
-      const res = await loader.loadFromMongo('chk-tenant', 'production', '1.0.0');
-      assert.equal(res, null, 'Release with whitespace checksum must be rejected');
-    }
-
-    // 5. Checksum mismatch rejected -> returns null
-    {
-      const loader = new BusinessPackLoader({ db: createMockDb({ checksum: 'deadbeef1234567890abcdef1234567890abcdef1234567890abcdef12345678' }) });
-      const res = await loader.loadFromMongo('chk-tenant', 'production', '1.0.0');
-      assert.equal(res, null, 'Release with mismatched checksum must be rejected');
-    }
-
-    // 6. Valid matching checksum accepted -> returns parsed release
-    {
-      const loader = new BusinessPackLoader({ db: createMockDb({ checksum: legitimateChecksum }) });
-      const res = await loader.loadFromMongo('chk-tenant', 'production', '1.0.0');
-      assert.ok(res, 'Release with valid matching checksum must be accepted');
-      assert.equal(res?.manifest.packId, 'chk-test-pack');
-      assert.equal(res?.manifest.version, '1.0.0');
-    }
-
-    // 7. loadPublished in production fails closed when checksum is missing/mismatched
-    {
-      const origEnv = process.env.NODE_ENV;
-      process.env.NODE_ENV = 'production';
-      try {
-        const loader = new BusinessPackLoader({ db: createMockDb({ checksum: 'invalid_checksum' }) });
-        await assert.rejects(
-          async () => {
-            await loader.loadPublished('chk-tenant', 'production', '1.0.0');
-          },
-          /No published Business Pack found/
-        );
-      } finally {
-        process.env.NODE_ENV = origEnv;
-      }
-    }
+    const loader = new BusinessPackLoader({ db: createMockDb({ checksum: legitimateChecksum }) });
+    const loaded = await loader.loadPublished('chk-tenant', 'production');
+    assert.equal(loaded.manifest.packId, 'chk-test-pack');
+    assert.equal(loaded.manifest.version, '1.0.0');
   });
 
   // ── TEST 7: rollbackBusinessPack verifies release checksum on rollback ──

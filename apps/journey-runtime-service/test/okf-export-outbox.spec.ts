@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { MemoryOkfArtifactStore } from '@journeyax/knowledge';
-import { buildStoredOkfRelease } from '../../../packages/knowledge/test/fixtures';
+import { buildStoredOkfRelease, MemoryOkfArtifactStore } from '../../../packages/knowledge/test/fixtures';
 import { OutboxWorkerService } from '../src/kernel/outbox-worker.service';
 
 async function main() {

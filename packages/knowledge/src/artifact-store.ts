@@ -2,8 +2,6 @@ import { createHash } from 'node:crypto';
 
 export interface OkfArtifactStore {
   put(key: string, bytes: Uint8Array, checksum: string): Promise<string>;
-  get(key: string): Promise<Uint8Array>;
-  exists(key: string): Promise<boolean>;
   verify(key: string, checksum: string): Promise<boolean>;
 }
 
@@ -16,28 +14,6 @@ export function okfArtifactKey(input: { tenantId: string; environmentId: string;
 
 export function okfArtifactChecksum(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
-}
-
-/** Isolated tests can use this store without cloud credentials. */
-export class MemoryOkfArtifactStore implements OkfArtifactStore {
-  private readonly objects = new Map<string, Uint8Array>();
-  constructor(private readonly bucket = 'isolated-okf-test') {}
-  async put(key: string, bytes: Uint8Array, checksum: string): Promise<string> {
-    if (okfArtifactChecksum(bytes) !== checksum.replace(/^sha256:/, '')) throw new Error('OKF artifact checksum mismatch');
-    const existing = this.objects.get(key);
-    if (existing && okfArtifactChecksum(existing) !== checksum.replace(/^sha256:/, '')) throw new Error('Immutable OKF artifact collision');
-    if (!existing) this.objects.set(key, new Uint8Array(bytes));
-    return `gs://${this.bucket}/${key}`;
-  }
-  async get(key: string): Promise<Uint8Array> {
-    const found = this.objects.get(key);
-    if (!found) throw new Error(`OKF artifact not found: ${key}`);
-    return new Uint8Array(found);
-  }
-  async exists(key: string): Promise<boolean> { return this.objects.has(key); }
-  async verify(key: string, checksum: string): Promise<boolean> {
-    return this.objects.has(key) && okfArtifactChecksum(this.objects.get(key)!) === checksum.replace(/^sha256:/, '');
-  }
 }
 
 /** Uses GCS JSON API with generation precondition zero for write-once snapshots. */
@@ -53,12 +29,6 @@ export class GcsOkfArtifactStore implements OkfArtifactStore {
     const result = await client.getAccessToken();
     if (!result.token) throw new Error('GCS access token unavailable');
     return result.token;
-  }
-
-  private objectUrl(key: string, media = false): string {
-    if (!key || key.split('/').some((part) => !part || part === '.' || part === '..')) throw new Error('Invalid GCS object key');
-    const url = `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(this.bucket)}/o/${encodeURIComponent(key)}`;
-    return media ? `${url}?alt=media` : url;
   }
 
   async put(key: string, bytes: Uint8Array, checksum: string): Promise<string> {
@@ -77,21 +47,12 @@ export class GcsOkfArtifactStore implements OkfArtifactStore {
     return `gs://${this.bucket}/${key}`;
   }
 
-  async get(key: string): Promise<Uint8Array> {
-    const response = await fetch(this.objectUrl(key, true), { headers: { Authorization: `Bearer ${await this.token()}` } });
-    if (!response.ok) throw new Error(`GCS artifact read failed: HTTP ${response.status}`);
-    return new Uint8Array(await response.arrayBuffer());
-  }
-
-  async exists(key: string): Promise<boolean> {
-    const response = await fetch(this.objectUrl(key), { headers: { Authorization: `Bearer ${await this.token()}` } });
-    if (response.status === 404) return false;
-    if (!response.ok) throw new Error(`GCS metadata read failed: HTTP ${response.status}`);
-    return true;
-  }
-
   async verify(key: string, checksum: string): Promise<boolean> {
-    if (!await this.exists(key)) return false;
-    return okfArtifactChecksum(await this.get(key)) === checksum.replace(/^sha256:/, '');
+    if (!key || key.split('/').some((part) => !part || part === '.' || part === '..')) throw new Error('Invalid GCS object key');
+    const url = `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(this.bucket)}/o/${encodeURIComponent(key)}?alt=media`;
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${await this.token()}` } });
+    if (response.status === 404) return false;
+    if (!response.ok) throw new Error(`GCS artifact read failed: HTTP ${response.status}`);
+    return okfArtifactChecksum(new Uint8Array(await response.arrayBuffer())) === checksum.replace(/^sha256:/, '');
   }
 }

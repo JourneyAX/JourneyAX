@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { ProjectController } from './project.controller';
 import { ProjectService } from './project.service';
 import { CapabilityRegistryService } from './capability-registry.service';
-import { JourneyConfigurationService } from './journey-configuration.service';
 import { BusinessPackPublicationService } from './business-pack-publication.service';
 import { PublicationGateValidator } from './publication-gate-validator';
 import { OkfAuthoringService } from './okf-authoring.service';
@@ -14,7 +13,6 @@ import { createIsolatedEvaluationRuntime } from '../../journey-runtime-service/s
   providers: [
     ProjectService,
     CapabilityRegistryService,
-    JourneyConfigurationService,
     { provide: PublicationGateValidator, useFactory: () => new PublicationGateValidator(undefined, createIsolatedEvaluationRuntime) },
     {
       provide: OkfAuthoringService,
@@ -52,7 +50,6 @@ import { createIsolatedEvaluationRuntime } from '../../journey-runtime-service/s
   exports: [
     ProjectService,
     CapabilityRegistryService,
-    JourneyConfigurationService,
     PublicationGateValidator,
     BusinessPackPublicationService,
     OkfAuthoringService,

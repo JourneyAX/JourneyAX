@@ -11,33 +11,15 @@ import { EnvironmentId } from '@journeyax/journey-core';
 export class PackRepository {
   private loader: BusinessPackLoader;
 
-  constructor(dbOrOptions?: any, db?: any) {
-    const database =
-      dbOrOptions && typeof dbOrOptions.collection === 'function'
-        ? dbOrOptions
-        : db && typeof db.collection === 'function'
-        ? db
-        : dbOrOptions && dbOrOptions.db
-        ? dbOrOptions.db
-        : undefined;
-
-    const mongoDbUri =
-      dbOrOptions && typeof dbOrOptions.mongoDbUri === 'string'
-        ? dbOrOptions.mongoDbUri
-        : undefined;
-
-    this.loader = new BusinessPackLoader({
-      db: database,
-      mongoDbUri,
-    });
+  constructor(db?: { collection(name: string): unknown }) {
+    this.loader = new BusinessPackLoader({ db });
   }
 
   async loadActivePack(
     tenantId: string,
-    environmentId: EnvironmentId = 'production',
-    version?: string
+    environmentId: EnvironmentId = 'production'
   ): Promise<BusinessPackRelease> {
-    return this.loader.loadPublished(tenantId, environmentId, version);
+    return this.loader.loadPublished(tenantId, environmentId);
   }
 
   async loadPinnedPack(

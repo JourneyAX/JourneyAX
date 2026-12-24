@@ -41,14 +41,6 @@ export function stableJsonV2(value: unknown): string {
 }
 
 /**
- * Canonical JSON serializer alias for backward compatibility.
- * Defaults to the legacy algorithm unless checksumSchemaVersion === 2.
- */
-export function stableJson(value: unknown): string {
-  return stableJsonLegacy(value);
-}
-
-/**
  * Validates a checksum schema version. Absent means the legacy algorithm (1).
  * Anything outside SUPPORTED_CHECKSUM_SCHEMA_VERSIONS (0, 3, 999, negatives, strings, null,
  * non-integers) is rejected: an unknown version must never be hashed with a guessed algorithm.

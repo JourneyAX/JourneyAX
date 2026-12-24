@@ -55,5 +55,4 @@ export const FormDefinitionSchema = z.object({
 
 export const FormsSchema = z.array(FormDefinitionSchema).max(20);
 
-export type FormField = z.infer<typeof FormFieldSchema>;
 export type FormDefinition = z.infer<typeof FormDefinitionSchema>;

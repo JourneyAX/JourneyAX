@@ -107,3 +107,21 @@ The PlaceMakers DEV release **1.3.74** loaded with a verified checksum and its c
 Canary runs the storefront release smoke checks in `npm run demo:e2e` and the full regression suite. Operators can run the same scenarios against a deployed storefront using the [canary command](okf-platform-implementation.md#evaluation-public-path-and-customer-wording-phase-7). The checks cover SSE, customer card schemas, leaked internals, currency and purchase signals. The duplicate October transcript generator was retired and its evidence remains in `docs/canary`.
 
 Pack Eval runs inside Studio publication through `PublicationGateValidator`. Every blocking suite runs against the staged candidate with isolated storage and the configured evaluation runtime. Exact tenant, version and checksum matching, answer and SKU assertions, and the gate's rollback proof still apply. The unused standalone HTTP evaluator, ambient database loading and file-based suite override were removed.
+
+## Knowledge and Business Pack
+
+The audit traced 827 declarations in 79 TypeScript source files against the V7 applications, workspace packages, operator scripts and tests. Schema fields can be referenced through persisted merchant configuration, so the audit followed schema composition and configured entry points in addition to code imports.
+
+| Source files | Where V7 uses them |
+|---|---|
+| Knowledge `contracts`, `validator`, `checksum`, `repository`, `limits` | Studio validates and publishes immutable OKF releases. Runtime loads pinned content and applies revocation. Business Pack publication verifies OKF references and any required export artifact. |
+| Knowledge `gate`, `policy`, `claim-classes`, `basket-commerce`, `category-scope`, `card-answers` and platform defaults | Runtime resolves tenant business context, permissible claims, catalogue boundaries and answers. Studio uses the same gate for previews. |
+| Knowledge `authoring`, `insight`, `acceptance`, `server-evaluation` | Studio hashes draft changes, surfaces verification work and coverage, and evaluates the draft before release. |
+| Knowledge `interchange`, `okf-archive`, `artifact-store` | Studio imports and exports OKF ZIP bundles. The runtime worker writes and verifies required immutable GCS artifacts. |
+| Knowledge `ingest/*`, `evaluation` and evaluation templates | The OKF source inventory and taxonomy commands build authoring drafts, provenance, verification worklists and coverage reports. |
+| Business Pack `schemas/*`, `journey/*`, `validator`, `routing-policy` | Studio preview and server publication compile and validate configuration. The runtime and migration checks consume the published contracts. |
+| Business Pack `publisher`, `release-verifier`, `checksum`, `loader`, `repository` | Studio publishes and rolls back with transactional pointer updates. Runtime and IQ read the active or explicitly pinned checksum-verified release. |
+| Business Pack `catalog-mapping`, `catalog-mapping-check`, `catalog-scope`, `catalog-integrity`, `commerce-capabilities`, `commerce-settings`, `model-policy-compiler`, `space-planner-validator` and defaults | Studio compiles pricing, tools and model policy, checks catalogue mappings and validates planner references. Product, commerce and runtime services use the published settings. |
+| Business Pack `access`, `skill-access`, `tool-states`, `plugins`, `connector-policy`, `welcome`, `dashboard`, `operational-desks`, `support-handoff`, `customer-profiles` | Runtime, IQ and Studio use these for persona permissions, tools, connector scope, and the customer and staff experience. |
+
+Removed the uncalled OKF filesystem-directory reader, moved the in-memory artifact store into test fixtures, and reduced GCS verification to one download and checksum comparison. Removed the unused pointer-only probe, version-only release read, unused schemas and helpers, and the uncalled Studio graph-validation wrapper. Active reads use an authoritative pointer. Pinned reads require a version and checksum. Existing stored-release compatibility, ZIP validation, and regular Studio publication remain covered. The regular test run now also executes the existing GCS outbox, commerce compilation, historical-price and BSON round-trip tests.

@@ -32,5 +32,3 @@ export const VocabularySchema = z.object({
   slotMappings: z.record(z.string(), SlotMappingSchema).default({}),
   prohibitedTerms: z.array(z.string()).default([]),
 });
-
-export type Vocabulary = z.infer<typeof VocabularySchema>;

@@ -4,7 +4,7 @@ import { ProjectService } from '../src/project.service';
 import {
   buildServerOwnedOkfContent,
   publishOkfRelease,
-  withKnowledgeEntityHash,
+  computeKnowledgeEntityHash,
   type OkfReleaseContent,
 } from '../../../packages/knowledge/src';
 import { buildOkfContent } from '../../../packages/knowledge/test/fixtures';
@@ -58,7 +58,7 @@ function okfContent(): OkfReleaseContent {
   const { index: _index, evaluation: _evaluation, ...draft } = content;
   draft.concepts = draft.concepts.map((concept: any) => {
     const { journeyRef: _journeyRef, contentHash: _hash, ...rest } = concept;
-    return withKnowledgeEntityHash(rest) as any;
+    return { ...rest, contentHash: computeKnowledgeEntityHash(rest) };
   });
   // Hashes of concepts changed, so re-bind the verification records that point at them.
   const hashById = new Map(draft.concepts.map((concept: any) => [concept.conceptId, concept.contentHash]));

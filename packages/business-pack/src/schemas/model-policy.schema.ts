@@ -35,6 +35,5 @@ export const ModelPolicySchema = z.object({
   policies: z.array(ModelPolicyItemSchema),
 });
 
-export type ResidencyAttestation = z.infer<typeof ResidencyAttestationSchema>;
 export type ModelPolicy = z.infer<typeof ModelPolicySchema>;
 export type ModelPolicyItem = z.infer<typeof ModelPolicyItemSchema>;

@@ -128,11 +128,5 @@ export const SpacePlannerExtensionSchema = z.object({
   }),
 });
 
-export type RoomTypeDefinition = z.infer<typeof RoomTypeDefinitionSchema>;
 export type ComponentReference = z.infer<typeof ComponentReferenceSchema>;
-export type IsolationRule = z.infer<typeof IsolationRuleSchema>;
-export type LayoutRules = z.infer<typeof LayoutRulesSchema>;
-export type CompatibilityClassification = z.infer<typeof CompatibilityClassificationSchema>;
-export type CalculationFormula = z.infer<typeof CalculationFormulaSchema>;
-export type SpacePlannerDefaults = z.infer<typeof SpacePlannerDefaultsSchema>;
 export type SpacePlannerExtension = z.infer<typeof SpacePlannerExtensionSchema>;

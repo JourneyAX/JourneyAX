@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { principalFrom } from '@journeyax/shared-types';
-import { BusinessPackContentSchema, offeredTools, toolStateFor, ToolStatesSchema, type ToolStates } from '../src';
+import { BusinessPackContentSchema, toolStateFor, ToolStatesSchema, type ToolStates } from '../src';
 
 let passed = 0;
 function check(name: string, fn: () => void) {
@@ -73,10 +73,5 @@ check('among rows of the same specificity the strictest wins, and its own wordin
   assert.equal(state('t', blocked, person('manager')).state, 'blocked');
 });
 
-check('offered tools leave out the blocked ones and keep the order', () => {
-  const tools = ['search_products', 'update_cart', 'hand_off_to_human', 'create_quote'];
-  assert.deepEqual(offeredTools(tools, table, person('customer')).map((t) => `${t.toolId}:${t.state}`), ['search_products:allow', 'update_cart:ask']);
-  assert.deepEqual(offeredTools(tools, table, person('manager', ['sales'])).map((t) => `${t.toolId}:${t.state}`), ['search_products:allow', 'update_cart:allow', 'hand_off_to_human:allow', 'create_quote:ask']);
-});
 
 console.log(`✅ tool states: ${passed} passed, 0 failed`);

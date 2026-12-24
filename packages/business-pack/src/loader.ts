@@ -81,8 +81,7 @@ export class BusinessPackLoader {
   }
 
   /**
-   * Loads an immutable published Business Pack by tenantId and optional version.
-   * If version is omitted, loads the currently active release for the specified environment.
+   * Loads the currently active immutable Business Pack for the tenant and environment.
    *
    * Database-only published release loader:
    * Backoffice draft -> validation/compiler -> immutable database release -> active pointer -> runtime
@@ -93,17 +92,16 @@ export class BusinessPackLoader {
    */
   async loadPublished(
     tenantId: string,
-    environmentId: 'dev' | 'test' | 'staging' | 'production' = 'production',
-    version?: string
+    environmentId: 'dev' | 'test' | 'staging' | 'production' = 'production'
   ): Promise<BusinessPackRelease> {
-    const cacheKey = `${tenantId}:${environmentId}:${version || 'latest'}`;
+    const cacheKey = `${tenantId}:${environmentId}:latest`;
     const cached = this.cache.get(cacheKey);
     if (cached && Date.now() - cached.loadedAt < this.cacheTtlMs) {
       return cached.pack;
     }
 
     // 1. Authoritative lookup from MongoDB business_pack_releases & pointers
-    const mongoPack = await this.loadFromMongo(tenantId, environmentId, version);
+    const mongoPack = await this.loadFromMongo(tenantId, environmentId);
     if (mongoPack) {
       this.cache.set(cacheKey, { pack: mongoPack, loadedAt: Date.now() });
       return mongoPack;
@@ -111,7 +109,7 @@ export class BusinessPackLoader {
 
     // Fail closed: No filesystem fallback permitted
     throw new Error(
-      `[BusinessPackLoader] No published Business Pack found for tenant='${tenantId}', env='${environmentId}', version='${version || 'latest'}'`
+      `[BusinessPackLoader] No published Business Pack found for tenant='${tenantId}', env='${environmentId}'`
     );
   }
 
@@ -134,7 +132,7 @@ export class BusinessPackLoader {
     const cached = this.cache.get(cacheKey);
     if (cached && Date.now() - cached.loadedAt < this.cacheTtlMs) return cached.pack;
 
-    const pack = await this.loadFromMongo(tenantId, environmentId, version, normalizedChecksum);
+    const pack = await this.loadFromMongo(tenantId, environmentId, { version, checksum: normalizedChecksum });
     if (!pack) {
       throw new Error(
         `[BusinessPackLoader] Pinned Business Pack unavailable or invalid for tenant='${tenantId}', env='${environmentId}', version='${version}'`
@@ -164,25 +162,16 @@ export class BusinessPackLoader {
   /**
    * Loads the pack directly from MongoDB collections.
    */
-  async loadFromMongo(
+  private async loadFromMongo(
     tenantId: string,
     environmentId: 'dev' | 'test' | 'staging' | 'production',
-    version?: string,
-    expectedChecksum?: string
+    pin?: { version: string; checksum: string }
   ): Promise<BusinessPackRelease | null> {
     try {
       return await this.readDatabase(async db => {
-        let targetVersion = version;
-        let pointerChecksum: string | undefined = expectedChecksum?.trim();
-
-        if (expectedChecksum !== undefined && !pointerChecksum) {
-          console.error(
-            `[BusinessPackLoader] Pinned checksum for '${tenantId}' (${environmentId}) v${version || '<missing>'} is blank`
-          );
-          return null;
-        }
-
-        if (!targetVersion) {
+        let targetVersion = pin?.version;
+        let pointerChecksum = pin?.checksum;
+        if (!pin) {
           // Resolve active pointer from business_pack_pointers
           const pointerCol = db.collection(COLLECTION_BUSINESS_PACK_POINTERS);
           const pointer = await pointerCol.findOne({ tenantId, environmentId });
@@ -223,26 +212,19 @@ export class BusinessPackLoader {
           );
           return null;
         }
-        const parsed = {
-          data: attachVerifiedMetadata(verification.release.content, {
-            tenantId,
-            environmentId,
-            version: targetVersion,
-            checksum: verification.release.checksum,
-          }),
-        };
-        const rawChecksum = verification.release.checksum;
+        const { content, checksum } = verification.release;
+        const pack = attachVerifiedMetadata(content, { tenantId, environmentId, version: targetVersion, checksum });
 
         // Sanitized audit logging (never logs secrets)
         const modelPolicyId =
-          (parsed.data.modelPolicy as any)?.id ||
-          parsed.data.modelPolicy?.defaultPolicy ||
+          (pack.modelPolicy as any)?.id ||
+          pack.modelPolicy?.defaultPolicy ||
           'unspecified';
         console.log(
-          `[BusinessPackLoader] Loaded active release: source=database tenant='${tenantId}' env='${environmentId}' version='${targetVersion}' checksum='${rawChecksum.slice(0, 16)}...' modelPolicyId='${modelPolicyId}'`
+          `[BusinessPackLoader] Loaded active release: source=database tenant='${tenantId}' env='${environmentId}' version='${targetVersion}' checksum='${checksum.slice(0, 16)}...' modelPolicyId='${modelPolicyId}'`
         );
 
-        return parsed.data;
+        return pack;
       });
     } catch (err: any) {
       console.warn(`[BusinessPackLoader] Mongo load error for '${tenantId}':`, err.message);
@@ -260,35 +242,9 @@ export class BusinessPackLoader {
     }
     const prefix = environmentId ? `${tenantId}:${environmentId}:` : `${tenantId}:`;
     for (const key of this.cache.keys()) {
-      if (key.startsWith(prefix) || (!environmentId && key.startsWith(`${tenantId}:`))) {
+      if (key.startsWith(prefix)) {
         this.cache.delete(key);
       }
-    }
-  }
-
-  /**
-   * Asynchronously checks whether a published pack exists in cache or in MongoDB pointers.
-   */
-  async hasPublishedPackAsync(
-    tenantId: string,
-    environmentId: 'dev' | 'test' | 'staging' | 'production' = 'production'
-  ): Promise<boolean> {
-    const cacheKey = `${tenantId}:${environmentId}:latest`;
-    if (this.cache.has(cacheKey)) return true;
-
-    try {
-      return (await this.readDatabase(async db => {
-        const pointerCol = db.collection(COLLECTION_BUSINESS_PACK_POINTERS);
-        const pointer = await pointerCol.findOne({ tenantId, environmentId });
-        return Boolean(
-          (pointer?.activeVersionId || pointer?.activeVersion) &&
-          typeof pointer?.checksum === 'string' &&
-          pointer.checksum.trim()
-        );
-      })) ?? false;
-    } catch (err: any) {
-      console.warn(`[BusinessPackLoader] MongoDB pointer check warning for '${tenantId}':`, err.message);
-      return false;
     }
   }
 }
