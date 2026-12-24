@@ -26,7 +26,8 @@
     "dotenv": "^17.4.2",
     "journey-runtime-service": "*",
     "@journeyax/jax-iq": "*",
-    "@journeyax/test-support": "*"
+    "@journeyax/test-support": "*",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "^20.17.9",

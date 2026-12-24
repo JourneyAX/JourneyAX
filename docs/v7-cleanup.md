@@ -329,3 +329,28 @@ The baseline had 343 TypeScript test entry points. The full runner reached 321 o
 | Evaluation | The CSV loader and scorer now share a mapping lookup relative to the evaluation script. The timber size and treatment check uses the same file from either working directory. Internal identifier checks cover leaked IDs and valid customer-facing item numbers. |
 
 The full registry covers 340 TypeScript test files and the startup Node test. The two routing and MongoDB cutover specs stay behind the explicit test database guard. Run them separately in an isolated integration environment. Test doubles and in-memory repositories keep the offline checks independent of live customer records.
+
+## Repository root
+
+The V7 root has 14 tracked files. Startup, release tooling, hosting providers and repository instructions still use them. No tracked top-level file was safe to drop.
+
+| Files | What uses them |
+| --- | --- |
+| `package.json`, `package-lock.json` | npm resolves 11 apps and 14 packages. The lock records local links and nested packages as well as registry versions. No registry package was added or upgraded during this pass. |
+| `tsconfig.json` | Root TypeScript scripts and tsx use the compiler defaults, including decorator metadata. Each app has a separate build config. |
+| `turbo.json` | Orders shared builds, forwards the declared environment and keeps development watchers running. |
+| `.gitignore`, `.env.example` | Protect private profiles and keys and document optional endpoints. The actual development launcher reads two private local profiles. |
+| `.dockerignore`, `Dockerfile.template` | Limit the context, install workspaces from the lock, build the selected backend and dependencies, then run the compiled workspace entry point. Project and Runtime use nested output. Preserve service-local modules for dependencies with different versions. |
+| `cloudbuild.yaml` | Runs detection, build and push, deployment, and service URL updates. GitHub Actions also uses the shared image template. A runtime edit must rebuild Project because it imports the runtime evaluation adapter. |
+| `.vercelignore` | Keep manifests while excluding backend application source, credentials and generated outputs. Both frontend build commands use the root Turbo graph. |
+| `AGENTS.md`, `CLAUDE.md` | Shared contributor instructions and the reference that loads them. |
+| `HANDOFF.md`, `README.md` | Historical interface agreements and current setup instructions. Use the local development guide for active port overrides. |
+
+### Direct tooling dependencies
+
+- Turbo orchestrates workspace tasks. The DEV launcher imports dotenv and the service watcher starts the root TypeScript compiler. tsx loads offline checks, inventory and knowledge operators.
+- Connector inventory uses Ajv, MongoDB and dotenv. Persona import and conversation evaluation parse CSV. The release and model operators load reflect-metadata.
+- Root scripts import Business Pack, Database, JAX IQ and Knowledge. The test-support workspace provides the in-memory store for isolated publication evaluations.
+- Commerce and Product import body-parser, Analytics imports dotenv, Runtime uses Express middleware and Project validates config with Zod. Declaring them directly allows production workspace installs to resolve them without relying on Nest or a sibling package to install them.
+
+The dependency cleanup removed 43 local entries outside the lock, including the retired sample connector link and old Activepieces dependencies. A fresh checkout already excludes them. Existing operator profiles, source inputs, worktrees, SAP work and connector secrets are outside this cleanup.

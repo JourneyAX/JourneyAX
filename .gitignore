@@ -2,8 +2,6 @@ node_modules/
 .next/
 .next-preview/
 .next-*/
-.env.local
-.env
 .DS_Store
 .vercel
 
@@ -17,7 +15,6 @@ node_modules/
 dist/
 .turbo/
 *.tsbuildinfo
-.env.bak.*
 setup-vercel-envs.js
 .env*
 !/.env.example
@@ -38,6 +35,7 @@ output/
 *-sa-key.json
 *service-account*.json
 secrets/
+credentials-*.json
 
 # Python bytecode
 __pycache__/

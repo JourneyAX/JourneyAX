@@ -35,6 +35,8 @@ on:
       - 'packages/**'
       - 'package.json'
       - 'package-lock.json'
+      - '.dockerignore'
+      - 'turbo.json'
       - 'Dockerfile.template'
       - 'cloudbuild.yaml'
       - '.github/workflows/deploy-production.yml'
@@ -109,7 +111,7 @@ jobs:
           echo "$CHANGED"
 
           # Core files changed → deploy everything
-          if echo "$CHANGED" | grep -qE "^(package\.json|package-lock\.json|Dockerfile\.template|cloudbuild\.yaml)$"; then
+          if echo "$CHANGED" | grep -qE "^(package\.json|package-lock\.json|\.dockerignore|turbo\.json|Dockerfile\.template|cloudbuild\.yaml)$"; then
             echo "⚠️  Core files changed → deploying ALL services"
             echo "services=${ALL_SERVICES}" >> $GITHUB_OUTPUT
             echo "has_changes=true" >> $GITHUB_OUTPUT
@@ -127,13 +129,17 @@ jobs:
           fi
 
           # Per-service detection (skip frontend apps — they go to Vercel)
+          # Project Service compiles the runtime evaluation adapter from source.
+          if grep -q "^apps/journey-runtime-service/" <<< "$CHANGED"; then
+            CHANGED+=$'\napps/project-service/'
+          fi
           SERVICES=()
-          for svc in api-gateway auth-service project-service product-service organization-service agent-commerce-service; do
+          while read -r svc; do
             if echo "$CHANGED" | grep -q "^apps/${svc}/"; then
               SERVICES+=("\"${svc}\"")
               echo "  → ${svc} changed"
             fi
-          done
+          done <<< "$(jq -r '.[]' <<< "$ALL_SERVICES")"
 
           if [ ${#SERVICES[@]} -eq 0 ]; then
             echo "has_changes=false" >> $GITHUB_OUTPUT

@@ -9,9 +9,12 @@
 *.tsbuildinfo
 
 # Environment files
-.env
-.env.local
-.env.*.local
+**/.env*
+**/*.env.*
+**/secrets
+**/credentials-*.json
+**/*-sa-key.json
+**/*service-account*.json
 
 # Vercel internal
 **/.vercel
@@ -32,9 +35,11 @@ apps/product-service/src
 apps/organization-service/src
 apps/agent-commerce-service/src
 apps/analytics-service/src
+apps/jax-iq-service/src
+apps/journey-runtime-service/src
 
-# Heavy packages not needed for any Vercel frontend
-packages/ingestion
+# Keep the ingestion workspace manifest for resolution
+packages/ingestion/src
 
 # Scripts, docs & infra
 scripts
@@ -43,10 +48,7 @@ data
 scratch
 skills
 
-# Root-level scratch/test files
-check-*.ts
-test-*.js
-test-*.ts
+# Backend deployment files
 Dockerfile.template
 cloudbuild.yaml
 cloudbuild-*.yaml

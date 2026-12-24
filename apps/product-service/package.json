@@ -22,7 +22,8 @@
     "pngjs": "^7.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "@journeyax/cache": "*"
+    "@journeyax/cache": "*",
+    "body-parser": "^1.20.3"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",

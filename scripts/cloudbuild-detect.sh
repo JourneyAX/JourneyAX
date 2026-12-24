@@ -42,7 +42,7 @@ PROJECT_ID="${PROJECT_ID}"
 COMMIT_SHA="${COMMIT_SHA}"
 EOF
 
-# The 6 core services (v1 scope per deployment plan §10.5)
+# Backend services built by the shared image template
 ALL_SVCS=(
   "api-gateway"
   "auth-service"
@@ -102,7 +102,7 @@ echo ""
 # ── Rules (evaluated in order, first match wins) ─────────────────────────────
 
 # 1. True infra changes → full rebuild
-if grep -qE "^(Dockerfile\.template|cloudbuild\.yaml|package-lock\.json|turbo\.json)$" <<< "${FILTERED}"; then
+if grep -qE "^(\.dockerignore|Dockerfile\.template|cloudbuild\.yaml|package-lock\.json|turbo\.json)$" <<< "${FILTERED}"; then
   echo "⚠️  Core infra files changed → deploying ALL services"
   SERVICES_TO_DEPLOY=("${ALL_SVCS[@]}")
 
@@ -123,6 +123,10 @@ elif grep -q "^packages/" <<< "${FILTERED}"; then
 
 # 5. Only specific service(s) changed → targeted rebuild
 else
+  # Project Service compiles the runtime evaluation adapter from source.
+  if grep -q "^apps/journey-runtime-service/" <<< "$FILTERED"; then
+    FILTERED+=$'\napps/project-service/'
+  fi
   for SVC in "${ALL_SVCS[@]}"; do
     if grep -q "^apps/${SVC}/" <<< "${FILTERED}"; then
       SERVICES_TO_DEPLOY+=("${SVC}")

@@ -1,19 +1,24 @@
 # ── Build artifacts ────────────────────────────────
-dist/
-.turbo/
-*.tsbuildinfo
-.next/
+**/dist
+**/.turbo
+**/.next
+**/.next-*
 
 # ── Dependencies (re-installed inside the image) ──
-node_modules/
+**/node_modules
 
 # ── Env / secrets ─────────────────────────────────
-.env
-.env.*
-!.env.example
+**/.env*
+**/*.env.*
+**/secrets
+**/credentials-*.json
+**/*-sa-key.json
+**/*service-account*.json
+**/.vercel
+**/*.tsbuildinfo
+**/.DS_Store
 
 # ── IDE / OS ──────────────────────────────────────
-.DS_Store
 .idea/
 .vscode/
 *.swp
@@ -38,4 +43,3 @@ logs/
 **/test/
 **/__tests__/
 /tests/
-/test/

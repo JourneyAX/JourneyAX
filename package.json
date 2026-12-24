@@ -24,6 +24,18 @@
   },
   "packageManager": "npm@10.9.2",
   "devDependencies": {
-    "turbo": "^2.0.0"
+    "@journeyax/business-pack": "*",
+    "@journeyax/database": "*",
+    "@journeyax/jax-iq": "*",
+    "@journeyax/knowledge": "*",
+    "@journeyax/test-support": "*",
+    "ajv": "^6.15.0",
+    "csv-parse": "^7.0.1",
+    "dotenv": "^17.4.2",
+    "mongodb": "^7.4.0",
+    "reflect-metadata": "^0.2.2",
+    "tsx": "^4.19.2",
+    "turbo": "^2.0.0",
+    "typescript": "^5.7.2"
   }
 }

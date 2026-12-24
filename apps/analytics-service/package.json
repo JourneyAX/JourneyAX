@@ -16,6 +16,7 @@
     "rxjs": "^7.8.1",
     "@journeyax/shared-types": "*",
     "@journeyax/database": "*",
+    "dotenv": "^17.4.2",
     "mongodb": "^6.8.0"
   },
   "devDependencies": {
