@@ -30,7 +30,6 @@ const overview = buildOverview('placemakers', pack, { canViewInstructions: true,
 const reader = buildOverview('placemakers', pack, { canViewInstructions: false, canEdit: false });
 const view = (scenarioTools: Record<string, string[]> = {}, scenarioPrompts: Record<string, string> = {}) => parsePersonaLibraryAnswer({ present: true, revision: 2, updatedAt: '2026-10-26T01:00:00Z', updatedBy: 'import-personas', library, scenarioTools, scenarioPrompts }) as PersonaLibraryView;
 const noop = () => {};
-const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
 const render = (props: Record<string, unknown>) => renderToStaticMarkup(React.createElement(PersonasView as any, {
   overview, library: view(), query: '', open: null, onOpen: noop, onToast: noop, save: async () => ({ ok: true }), savePrompt: async () => ({ ok: true }), onTryQuestion: noop, ...props,
 }));

@@ -3,16 +3,11 @@
  *   npx tsx --tsconfig apps/journeyax-web/tsconfig.json apps/journeyax-web/src/lib/customize/__tests__/companyLinks.test.ts
  */
 import assert from 'node:assert/strict';
+import { reply, service } from './project-api.fixture';
 import { COMPANY_ROLES, listLinks, parseLinks, readLinkOp, readUnlinkOp, removeLink, roleLabel, saveLink } from '../companyLinks';
 
 let passed = 0;
 const check = async (name: string, fn: () => Promise<void> | void) => { await fn(); passed++; console.log(`  ✓ ${name}`); };
-const reply = (status: number, payload: unknown) => ({ ok: status < 400, status, json: async () => payload }) as any;
-const service = (answer: (url: string, init: any) => any) => {
-  const calls: Array<{ url: string; method: string; body?: any }> = [];
-  const fetchImpl = (async (url: string, init: any = {}) => { calls.push({ url: String(url), method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : undefined }); return answer(String(url), init); }) as unknown as typeof fetch;
-  return { calls, deps: { base: 'http://project/api/v1/projects/placemakers', headers: { Authorization: 'Bearer t', 'X-Tenant-ID': 'placemakers' }, fetchImpl } };
-};
 const good = { email: ' Hemi@Harlow.example ', companyId: ' ACC-0028 ', companyName: '  Harlow &  Talbot Landscapes Ltd ', role: 'account_admin' };
 
 async function main() {

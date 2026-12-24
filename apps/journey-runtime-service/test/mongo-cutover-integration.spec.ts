@@ -1,7 +1,6 @@
 import * as dotenv from 'dotenv';
 import * as path from 'path';
 import * as assert from 'assert';
-import * as crypto from 'crypto';
 import { MongoClient } from 'mongodb';
 
 // Load root .env
@@ -50,7 +49,6 @@ async function runRealMongoIntegrationTests() {
   console.log(`✅ Connected to real MongoDB database: "${dbName}"\n`);
 
   const testTenant = `integration_tenant_${Date.now()}`;
-  const environmentId = 'production';
 
   try {
     // -------------------------------------------------------------------------

@@ -1,23 +1,10 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import { GatewayService, isCacheable, signedSubject } from '../src/gateway.service';
 import { verifyGatewayAssertion, gatewayRoleFor } from '@journeyax/database';
 
 async function runGatewayAssertionTests() {
-  console.log('=== Running API Gateway Assertion & Security Tests ===\n');
-
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, fn: () => void | Promise<void>) {
-    try {
-      await fn();
-      console.log(`✓ ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`✗ ${name}: ${err.message}`);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('gateway-assertion');
 
   const secret = 'gateway-secret-test-32-chars-long!';
   process.env.GATEWAY_ASSERTION_SECRET = secret;
@@ -33,7 +20,7 @@ async function runGatewayAssertionTests() {
     let interceptedHeaders: any = null;
 
     const originalFetch = global.fetch;
-    (global as any).fetch = async (url: string, init: any) => {
+    (global as any).fetch = async (_url: string, init: any) => {
       interceptedHeaders = init?.headers;
       return {
         ok: true,
@@ -81,7 +68,7 @@ async function runGatewayAssertionTests() {
     let interceptedHeaders: any = null;
 
     const originalFetch = global.fetch;
-    (global as any).fetch = async (url: string, init: any) => {
+    (global as any).fetch = async (_url: string, init: any) => {
       interceptedHeaders = init?.headers;
       return {
         ok: true,
@@ -294,12 +281,7 @@ async function runGatewayAssertionTests() {
     assert.equal(signedSubject({}), 'anonymous');
   });
 
-  console.log(`Summary: ${passed} passed, ${failed} failed`);
-  console.log(`====================================================\n`);
-
-  if (failed > 0) {
-    process.exit(1);
-  }
+  finish();
 }
 
 runGatewayAssertionTests().catch((err) => {

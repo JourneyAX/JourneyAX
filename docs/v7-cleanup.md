@@ -312,3 +312,20 @@ Run these only for the indicated operation. An import count of zero is normal fo
 - Runtime's `guard-mongo-integration.ts` checks the integration test database selection. The real connector package's `live-check.ts` routes operator checks to provider functions through a dispatch table. Those callbacks remain in use.
 
 **Local verification.** The uncached workspace build passed 25 of 25 targets. The full run passed 71 of 71 suites, including the newly registered storefront check and the consolidated portfolio tests. The four Cloud Build shell files passed Bash syntax checks. Live publication, database maintenance and vendor calls were excluded from these checks.
+
+## Tests and fixtures
+
+The baseline had 343 TypeScript test entry points. The full runner reached 321 of them and ran 12 of those more than once. One additional Node test checks the development startup configuration.
+
+| Area | Decision |
+| --- | --- |
+| Missing offline coverage | Register 12 Runtime files, three storefront files and one each in Auth, Back Office, Product and Project. They cover ownership, isolation, approvals, checkout, evaluation, product writes and publication. |
+| Overlapping runs | Keep payment, case intake, gateway trust, evaluation, cart, order and image checks in their named release suites. The runner selects the shorter command only when every overlapping suite is selected. Focused runs keep full coverage. |
+| Runtime fixtures | Share the scripted model for connector and account tests. Each conversation starts with its own request and result history. Keep separate user, group, account and approval assertions. Keep the scripted HTTP server for transport tests. |
+| Studio and publication | Share the project API request recorder between persona and company tests. Share a fresh release database between pack hardening and persisted release verification. Keep the original checksum inputs and independently recorded expected digests. |
+| Shared reporting | Use the existing test-support reporter in 15 suites. Preserve all 164 explicit calls. Keep the custom failure lists and MongoDB teardown logic where they differ. |
+| Connector data | The manifest loads all 11 connector definitions and seed sets by directory. Retain them for offline contracts, tenant isolation and replay. Keep staff, persona, knowledge, mapping, identity and release inputs. |
+| Removed files | The gateway guard placeholder contained only a comment. The unused attributes fixture reread the catalogue mapping. The public smoke script printed a response already asserted by the streaming and release tests. |
+| Evaluation | The CSV loader and scorer now share a mapping lookup relative to the evaluation script. The timber size and treatment check uses the same file from either working directory. Internal identifier checks cover leaked IDs and valid customer-facing item numbers. |
+
+The full registry covers 340 TypeScript test files and the startup Node test. The two routing and MongoDB cutover specs stay behind the explicit test database guard. Run them separately in an isolated integration environment. Test doubles and in-memory repositories keep the offline checks independent of live customer records.

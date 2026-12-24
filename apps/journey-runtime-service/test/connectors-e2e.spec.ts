@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { McpClientPool } from '@journeyax/capability-sdk';
 import { ConnectorsSchema, validateBusinessPack } from '@journeyax/business-pack';
-import { ModelGateway, type AgentExecutionRequest } from '../src/kernel/model.gateway';
+import { call, scriptedConnectorModel, tools, type Step } from './helpers/connector-agent';
 import { AgentTurnLoop } from '../src/agent/agent-loop';
 import { CapabilityGateway } from '../src/kernel/capability.gateway';
 import { SampleConnectorServer } from '../../../tests/fixtures/connector-contracts/src/server';
@@ -42,7 +42,6 @@ let approvals: ApprovalService;
 const audit: any[] = [];
 let base = '';
 
-type Step = (req: AgentExecutionRequest, round: number) => { content?: string; toolCalls?: Array<{ id: string; name: string; arguments: Record<string, any> }> };
 
 before(async () => {
   server = new SampleConnectorServer({ tenants: [TENANT], apiKey: KEY });
@@ -66,17 +65,7 @@ function release(registry: unknown = approvalMode(SAMPLE_REGISTRY)) {
 }
 
 async function turn(steps: Step[], who: { role?: string; groups?: string[]; agentId?: string; tenantId?: string; registry?: unknown; message?: string; workspace?: any; customerEvent?: any } = {}) {
-  const model = new ModelGateway();
-  const requests: AgentExecutionRequest[] = [];
-  const toolResults: any[] = [];
-  let round = 0;
-  model.mockAgentExecutor = async (req, onDelta) => {
-    requests.push(JSON.parse(JSON.stringify(req)));
-    for (const message of req.messages) if (message.role === 'tool' && !toolResults.some((r) => r.id === message.tool_call_id)) toolResults.push({ id: message.tool_call_id, name: message.name, body: JSON.parse(String(message.content)) });
-    const out = steps[Math.min(round, steps.length - 1)](req, round++);
-    if (out.content) onDelta?.(out.content);
-    return { content: out.content ?? '', toolCalls: out.toolCalls ?? [] };
-  };
+  const { model, requests, toolResults } = scriptedConnectorModel(steps);
   const events: any[] = [];
   const outcome = await new AgentTurnLoop().execute({
     command: {
@@ -95,8 +84,6 @@ async function turn(steps: Step[], who: { role?: string; groups?: string[]; agen
   return { outcome, requests, toolResults, events, reply: outcome.turnResult.assistantMessage };
 }
 
-const call = (id: string, name: string, args: Record<string, any>) => ({ id, name, arguments: args });
-const tools = (req: AgentExecutionRequest) => (req.tools ?? []).map((t) => t.name);
 const staff = { role: 'operator', groups: ['sales'] };
 
 describe('Connectors, end to end with a scripted model', () => {
@@ -140,7 +127,6 @@ describe('Connectors, end to end with a scripted model', () => {
   test('staff ask about stock and a trade price: the model loads one connector, calls two tools over MCP and answers from real-shaped data', async () => {
     const row = seed('ace-erp', 'stock').find((r) => r.available > 0)!;
     const price = seed('ace-erp', 'price_list').find((p) => p.sku === row.sku)!;
-    let seenAtStart = -1;
     const { requests, toolResults, outcome, reply } = await turn([
       () => ({ toolCalls: [call('c1', 'list_connectors', {})] }),
       () => ({ toolCalls: [call('c2', 'get_connector_tools', { connector: 'ace-erp', query: 'stock' })] }),

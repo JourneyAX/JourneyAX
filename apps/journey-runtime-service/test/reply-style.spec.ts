@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createSuite } from '@journeyax/test-support';
-import { shapeReply, type ShapeContext, resolveEffectiveReplyStyle } from '../src/kernel/reply-shaper';
+import { shapeReply, type ShapeContext } from '../src/kernel/reply-shaper';
 import { resolveInterpretationPolicy, type ReplyStyle } from '../src/turn/fact-semantics';
 import { resolveTurnKind } from '../src/turn/turn-kind';
 import { validatePackSettings } from '../../project-service/src/pack-settings';

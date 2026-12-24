@@ -1,3 +1,4 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import {
   BusinessPackContentSchema,
@@ -115,20 +116,7 @@ const promotion = (checksum: string) => ({
 });
 
 async function main() {
-  console.log('🔐 Running release-activation integrity tests...\n');
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, operation: () => Promise<void>) {
-    try {
-      await operation();
-      passed++;
-      console.log(`  ✅ PASS: ${name}`);
-    } catch (error: any) {
-      failed++;
-      console.error(`  ❌ FAIL: ${name}: ${error.message}`);
-    }
-  }
+  const { test, finish } = createSuite('release-activation');
 
   await test('verified release and pointer promote atomically with audit', async () => {
     const release = canonicalRelease();
@@ -187,8 +175,7 @@ async function main() {
     assert.equal(harness.audits.length, 0);
   });
 
-  console.log(`\nRelease Activation Tests Complete: ${passed} passed, ${failed} failed.\n`);
-  if (failed > 0) process.exit(1);
+  finish();
 }
 
 main().catch((error) => {

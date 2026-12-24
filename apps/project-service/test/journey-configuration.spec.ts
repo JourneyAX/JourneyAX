@@ -1,25 +1,11 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import { compileGraphToJourneyDefinition } from '@journeyax/business-pack';
 import { CapabilityRegistryService } from '../src/capability-registry.service';
 import { ProjectService } from '../src/project.service';
 
 async function runJourneyConfigTests() {
-  console.log('🧪 Running Studio Control-Plane Integrity & Capability Tests (Workstream C)...\n');
-
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, fn: () => Promise<void> | void) {
-    try {
-      await fn();
-      console.log(`  ✅ PASS: ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`  ❌ FAIL: ${name}: ${err.message}`);
-      console.error(err.stack);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('journey-configuration');
 
   const capabilityService = new CapabilityRegistryService();
 
@@ -480,8 +466,7 @@ async function runJourneyConfigTests() {
     );
   });
 
-  console.log(`\nStudio Control-Plane Tests Complete: ${passed} passed, ${failed} failed.\n`);
-  if (failed > 0) process.exit(1);
+  finish();
 }
 
 runJourneyConfigTests().catch((err) => {

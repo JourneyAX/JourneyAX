@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { createSuite } from '@journeyax/test-support';
-import { ModelGateway, type ModelExecutionRequest } from '../src/kernel/model.gateway';
 import { IncrementalSentenceShaper, type ShapeContext } from '../src/kernel/reply-shaper';
 import { buildPlaceMakersStack, TENANT, ENVIRONMENT, FixedGateway } from './helpers/placemakers-stack';
 

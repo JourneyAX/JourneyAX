@@ -305,6 +305,12 @@ export function checkNoInternalIds(text: string): boolean {
   return !leaksInternalPattern.test(text);
 }
 
+function loadAttributeDefinitions() {
+  const mappingPath = path.resolve(__dirname, '../../docs/migrations/placemakers-catalog-mapping.json');
+  if (!fs.existsSync(mappingPath)) return undefined;
+  return JSON.parse(fs.readFileSync(mappingPath, 'utf8')).catalogMapping?.attributeDefinitions;
+}
+
 /**
  * Loads PlaceMakers products CSV into the in-memory db with robust parsing,
  * MSRP price mapping, Main_Image_URL mapping, discontinued product exclusion,
@@ -314,14 +320,7 @@ export async function loadPlacemakersCsvProducts(db: any, csvPath = process.env.
   if (!csvPath || !fs.existsSync(csvPath)) throw new Error('Provide PLACEMAKERS_CATALOGUE_CSV pointing to a private catalogue snapshot.');
 
   // Load catalog mapping attribute definitions if available
-  const mappingPath = path.resolve('docs/migrations/placemakers-catalog-mapping.json');
-  let attributeDefinitions: any = undefined;
-  if (fs.existsSync(mappingPath)) {
-    try {
-      const mapping = JSON.parse(fs.readFileSync(mappingPath, 'utf8'));
-      attributeDefinitions = mapping.catalogMapping?.attributeDefinitions;
-    } catch {}
-  }
+  const attributeDefinitions = loadAttributeDefinitions();
 
   const content = fs.readFileSync(csvPath, 'utf8');
   const records: any[] = parse(content, {
@@ -784,14 +783,7 @@ async function main() {
   console.log(`Loaded ${loadedCount} catalogue products into in-memory store.`);
 
   // Load catalog mapping attribute definitions for evaluation scoring
-  const mappingPath = path.resolve('docs/migrations/placemakers-catalog-mapping.json');
-  let attributeDefinitions: any = undefined;
-  if (fs.existsSync(mappingPath)) {
-    try {
-      const mapping = JSON.parse(fs.readFileSync(mappingPath, 'utf8'));
-      attributeDefinitions = mapping.catalogMapping?.attributeDefinitions;
-    } catch {}
-  }
+  const attributeDefinitions = loadAttributeDefinitions();
 
   const service = stack.serviceFor({
     servePacks: true,

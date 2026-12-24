@@ -1,24 +1,11 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import { ProjectService } from '../src/project.service';
 import { BusinessPackPublicationService } from '../src/business-pack-publication.service';
 import { BusinessPackReleaseSchema } from '@journeyax/business-pack';
 
 async function runProjectPublishingSuite() {
-  console.log('🧪 Running Project Service Publishing & Business Pack Compilation Tests...\n');
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, fn: () => void | Promise<void>) {
-    try {
-      await fn();
-      console.log(`  ✅ PASS: ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`  ❌ FAIL: ${name}`);
-      console.error(`     ${err.message}`);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('project-publishing');
 
   function createMockProjectService(initialProjects: Record<string, any> = {}) {
     const memoryProjects = new Map<string, any>(Object.entries(initialProjects));
@@ -1391,8 +1378,7 @@ async function runProjectPublishingSuite() {
     });
   }
 
-  console.log(`\nProject Service Tests Complete: ${passed} passed, ${failed} failed.`);
-  if (failed > 0) process.exit(1);
+  finish();
 }
 
 runProjectPublishingSuite().catch((err) => {

@@ -1,3 +1,4 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import { WorkspaceStore } from '../src/workspace/workspace.store';
 import { OutboxRepository } from '../src/kernel/outbox.repository';
@@ -6,22 +7,7 @@ import { OutboxWorker } from '../src/kernel/outbox.worker';
 // Test domain pack for durable execution
 
 async function runDurableExecutionTests() {
-  console.log('⚡ Running PR 4: Durable Execution Verification Suite...\n');
-
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, fn: () => Promise<void>) {
-    try {
-      await fn();
-      console.log(`  ✅ PASS: ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`  ❌ FAIL: ${name}`);
-      console.error(err);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('durable-execution');
 
   process.env.NODE_ENV = 'test';
   process.env.ALLOW_IN_MEMORY_WORKSPACES = 'true';
@@ -266,13 +252,7 @@ async function runDurableExecutionTests() {
     assert.ok(event?.resolvedAt instanceof Date);
   });
 
-  console.log(`\n==================================================`);
-  console.log(`Summary: ${passed} passed, ${failed} failed`);
-  console.log(`==================================================\n`);
-
-  if (failed > 0) {
-    process.exit(1);
-  }
+  finish();
 }
 
 runDurableExecutionTests().catch((e) => {

@@ -1,3 +1,4 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import * as crypto from 'crypto';
 import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
@@ -39,22 +40,7 @@ function createMockExecutionContext(options: {
 }
 
 async function runSecurityTests() {
-  console.log('🔒 Running Cross-Tenant & Security Verification Suite...\n');
-
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, fn: () => void | Promise<void>) {
-    try {
-      await fn();
-      console.log(`  ✅ PASS: ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`  ❌ FAIL: ${name}`);
-      console.error(`     ${err.message}`);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('security');
 
   const reflector = new Reflector();
   const guard = new RuntimeAuthGuard(reflector);
@@ -471,13 +457,7 @@ async function runSecurityTests() {
     );
   });
 
-  console.log(`\n==================================================`);
-  console.log(`Summary: ${passed} passed, ${failed} failed`);
-  console.log(`==================================================\n`);
-
-  if (failed > 0) {
-    process.exit(1);
-  }
+  finish();
 }
 
 runSecurityTests().catch((err) => {

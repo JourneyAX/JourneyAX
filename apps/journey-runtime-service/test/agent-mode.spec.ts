@@ -54,6 +54,27 @@ import { extractProductAttributes } from '@journeyax/ingestion';
 import { reindexProductAttributes } from '../../../scripts/reindex-product-attributes';
 
 // Helper fixtures for isolated tests
+function inspectAccess(release: BusinessPackRelease, workspaceId: string) {
+  return async (command: Record<string, unknown>) => {
+    const gateway = new ModelGateway();
+    let seen: { prompt: string; tools: string[] } | undefined;
+    gateway.mockAgentExecutor = async (req) => {
+      seen = { prompt: String(req.systemPrompt || ''), tools: (req.tools || []).map((tool: any) => tool.name) };
+      return { content: 'Hello.', toolCalls: [] };
+    };
+    await new AgentTurnLoop().execute({
+      command: { tenantId: 'test-tenant', environmentId: 'test', workspaceId, sessionId: 's', correlationId: 'c', message: 'hello', ...command } as any,
+      release,
+      workspace: createTestWorkspace(),
+      modelGateway: gateway,
+      catalogSearchHandler: { execute: async () => ({ products: [], totalCount: 0 }) } as any,
+      sink: () => {},
+    });
+    assert.ok(seen, 'the loop must send a request to the gateway');
+    return seen;
+  };
+}
+
 function createTestPack(overrides: Record<string, any> = {}): BusinessPackRelease {
   return {
     manifest: {
@@ -260,7 +281,7 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
     // Scripted fake model runner:
     // Round 0: model calls search_products
     // Round 1: model calls present_card and streams final customer message
-    gateway.mockAgentExecutor = async (req, onDelta) => {
+    gateway.mockAgentExecutor = async (_req, onDelta) => {
       roundsExecuted++;
       if (roundsExecuted === 1) {
         return {
@@ -665,13 +686,14 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
       assert.equal(card?.ok, false);
     });
 
+    const plain = (text: string) => (_round: number, _req: any, onDelta?: (t: string) => void) => {
+      onDelta?.(text);
+      return { content: text, toolCalls: [] };
+    };
+
     test('a branch continues from an earlier message and does not see the turns after it', async () => {
       const store = new TurnTranscriptStore({ explicitMemory: true });
       const workspace = createTestWorkspace();
-      const plain = (text: string) => (round: number, _req: any, onDelta?: (t: string) => void) => {
-        onDelta?.(text);
-        return { content: text, toolCalls: [] };
-      };
       await run({ store, workspace, turnId: 'turn-1', message: 'cordless drill for concrete', script: plain('Here are two options.') });
       await run({ store, workspace, turnId: 'turn-2', message: 'something about hose reels', script: plain('We have a few hose reels.') });
       const branch = await run({ store, workspace, turnId: 'turn-3', message: 'actually a corded drill', parentMessageId: 'turn-1:assistant', script: plain('Corded drills are in the power tools range.') });
@@ -687,10 +709,6 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
     test('starting over from the first message reads nothing of the old conversation, and the next turn follows the new start', async () => {
       const store = new TurnTranscriptStore({ explicitMemory: true });
       const workspace = createTestWorkspace();
-      const plain = (text: string) => (round: number, _req: any, onDelta?: (t: string) => void) => {
-        onDelta?.(text);
-        return { content: text, toolCalls: [] };
-      };
       await run({ store, workspace, turnId: 'turn-1', message: 'cordless drill for concrete', script: plain('Here are two options.') });
       await run({ store, workspace, turnId: 'turn-2', message: 'something about hose reels', script: plain('We have a few hose reels.') });
       const restart = await run({ store, workspace, turnId: 'turn-3', message: 'I need a ladder instead', parentMessageId: 'root', script: plain('We have step ladders and extension ladders.') });
@@ -704,7 +722,7 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
     test('another tenant never reads this conversation, even with the same workspace id', async () => {
       const store = new TurnTranscriptStore({ explicitMemory: true });
       const workspace = createTestWorkspace();
-      await run({ store, workspace, turnId: 'turn-1', message: 'cordless drill for concrete', script: (r, _q, d) => { d?.('ok.'); return { content: 'ok.', toolCalls: [] }; } });
+      await run({ store, workspace, turnId: 'turn-1', message: 'cordless drill for concrete', script: (_r, _q, d) => { d?.('ok.'); return { content: 'ok.', toolCalls: [] }; } });
       const other = await store.getRecentTurns('someone-else', 'test', workspace.workspaceId, 40);
       assert.equal(other.length, 0);
     });
@@ -1899,7 +1917,7 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
       let toolCallCount = 0;
 
       // Model returns a tool call on round 0
-      gateway.mockAgentExecutor = async (req, _onDelta, signal) => {
+      gateway.mockAgentExecutor = async (_req, _onDelta, signal) => {
         modelCallCount++;
         if (signal?.aborted) {
           throw new Error('Should not call model after abort');
@@ -2224,23 +2242,7 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
 
       test('through the agent loop: the person\'s signed groups decide the prompt, and use_skill is offered only when they have a skill to open', async () => {
         const release = accessPack(rows);
-        const talk = async (command: Record<string, unknown>) => {
-          const gateway = new ModelGateway();
-          let seen: { prompt: string; tools: string[] } | undefined;
-          gateway.mockAgentExecutor = async (req) => {
-            seen = { prompt: String(req.systemPrompt || ''), tools: (req.tools || []).map((tool: any) => tool.name) };
-            return { content: 'Hello.', toolCalls: [] };
-          };
-          await new AgentTurnLoop().execute({
-            command: { tenantId: 'test-tenant', environmentId: 'test', workspaceId: 'ws-skills', sessionId: 's', correlationId: 'c', message: 'hello', ...command } as any,
-            release,
-            workspace: createTestWorkspace(),
-            modelGateway: gateway,
-            catalogSearchHandler: { execute: async () => ({ products: [], totalCount: 0 }) } as any,
-            sink: () => {},
-          });
-          return seen!;
-        };
+        const talk = inspectAccess(release, 'ws-skills');
         const sales = await talk({ principalId: 'sam@placemakers.test', principalRole: 'manager', principalGroups: ['sales'] });
         assert.match(sales.prompt, /- order-help: Order questions/);
         assert.ok(sales.tools.includes('use_skill'), 'a skill to open: the tool is offered');
@@ -2348,23 +2350,7 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
 
       test('through the agent loop: the person\'s signed role and groups pick the agent, its prompt and its tools; a shopper asking for the staff agent does not', async () => {
         const release = packWith(rows);
-        const talk = async (command: Record<string, unknown>) => {
-          const gateway = new ModelGateway();
-          let seen: { prompt: string; tools: string[] } | undefined;
-          gateway.mockAgentExecutor = async (req) => {
-            seen = { prompt: String(req.systemPrompt || ''), tools: (req.tools || []).map((tool: any) => tool.name) };
-            return { content: 'Hello.', toolCalls: [] };
-          };
-          await new AgentTurnLoop().execute({
-            command: { tenantId: 'test-tenant', environmentId: 'test', workspaceId: 'ws-access', sessionId: 's', correlationId: 'c', message: 'hello', ...command } as any,
-            release,
-            workspace: createTestWorkspace(),
-            modelGateway: gateway,
-            catalogSearchHandler: { execute: async () => ({ products: [], totalCount: 0 }) } as any,
-            sink: () => {},
-          });
-          return seen!;
-        };
+        const talk = inspectAccess(release, 'ws-access');
         const asRep = await talk({ principalId: 'rep@placemakers.test', principalRole: 'manager', principalGroups: ['customer-service'] });
         assert.match(asRep.prompt, /You help staff with orders\./);
         assert.ok(asRep.tools.includes('get_cart') && !asRep.tools.includes('search_products'), `a rep is offered the order-help tools: ${asRep.tools}`);
@@ -4001,12 +3987,10 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
       });
 
       const loop = new AgentTurnLoop();
-      let capturedSystemPrompt = '';
       let capturedMessages: any[] = [];
 
       const mockModelGateway = new ModelGateway();
       mockModelGateway.mockAgentExecutor = async (req: any) => {
-        capturedSystemPrompt = req.systemPrompt;
         capturedMessages = req.messages;
         return {
           content: 'We have 4.8m lengths available.',
@@ -5220,7 +5204,7 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
 
         const gateway = new ModelGateway();
         let rounds = 0;
-        gateway.mockAgentExecutor = async (req, onDelta) => {
+        gateway.mockAgentExecutor = async (_req, onDelta) => {
           rounds++;
           if (rounds === 1) {
             return {
@@ -5929,7 +5913,7 @@ describe('Agent quality: repair round, size spelling and ranking', () => {
     const workspace = createTestWorkspace();
     let calls = 0;
     const repairedText = "I don't have verified information on that. Which product do you mean, and where will it be used? I can also connect you with a person at the branch.";
-    gateway.mockAgentExecutor = async (req, onDelta) => {
+    gateway.mockAgentExecutor = async (_req, onDelta) => {
       calls++;
       const text = calls === 1 ? 'These boards carry a 25 year warranty.' : repairedText;
       onDelta?.(text);
@@ -5956,7 +5940,7 @@ describe('Agent quality: repair round, size spelling and ranking', () => {
       if (repair) release.conversationPolicy = { ...(release.conversationPolicy || {}), repair };
       const workspace = createTestWorkspace();
       let calls = 0;
-      gateway.mockAgentExecutor = async (req, onDelta) => {
+      gateway.mockAgentExecutor = async (_req, onDelta) => {
         calls++;
         const text = calls === 1 ? draft : rewrite;
         onDelta?.(text);

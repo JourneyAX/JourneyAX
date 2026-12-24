@@ -1,3 +1,4 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import { compileGraphToJourneyDefinition } from '../src/journey/compiler';
 import { publishBusinessPack, rollbackBusinessPack } from '../src/publisher';
@@ -7,21 +8,7 @@ import { BusinessPackReleaseSchema } from '../src/schemas/business-pack.schema';
 import { rawLegacyFixture } from './fixtures/legacy-pack.fixture';
 
 async function runPackControlPlaneTests() {
-  console.log('📦 Running Immutable Business Pack Control Plane Suite...\n');
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, fn: () => void | Promise<void>) {
-    try {
-      await fn();
-      console.log(`  ✅ PASS: ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`  ❌ FAIL: ${name}`);
-      console.error(`     ${err.message}`);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('pack-control-plane');
 
   // ── TEST 1: Server-Side Graph Compilation ─────────────────────────────
   await test('Server-side compiler compiles visual graph into typed JourneyDefinition without hardcoded catalog.search', () => {
@@ -672,13 +659,7 @@ async function runPackControlPlaneTests() {
     assert.equal(rbResult.previousVersion, '1.0.1');
   });
 
-  console.log(`\n==================================================`);
-  console.log(`Summary: ${passed} passed, ${failed} failed`);
-  console.log(`==================================================\n`);
-
-  if (failed > 0) {
-    process.exit(1);
-  }
+  finish();
 }
 
 runPackControlPlaneTests().catch((err) => {

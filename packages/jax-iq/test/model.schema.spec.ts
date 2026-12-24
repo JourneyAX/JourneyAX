@@ -11,7 +11,7 @@ import {
   MeaningContractSchema, PermissionRuleSchema, SettingDefSchema, SignalRuleSchema, ThingDefSchema,
 } from '../src/model';
 import type {
-  Binding, ContractChange, DictionaryPart, FactDef, Formula, JaxOntologyRelease, LinkDef, MeaningContract, Operand, PermissionRule, SettingDef, SignalRule, StateMap, ThingDef,
+  ContractChange, DictionaryPart, FactDef, Formula, JaxOntologyRelease, LinkDef, MeaningContract, Operand, PermissionRule, SettingDef, SignalRule, StateMap, ThingDef,
 } from '../src/model';
 import { accountFixtureDictionary } from './fixtures/account.fixture.dictionary';
 import { connectorsFixture } from './fixtures/connectors.fixture';
@@ -59,7 +59,6 @@ const refuses = (schema: z.ZodType, value: unknown, note = '') => assert.equal(s
 const occurrences = (haystack: string, needle: string) => haystack.split(needle).length - 1;
 const rule = (id: string): PermissionRule => clone(golden.permissionRules.find((candidate) => candidate.ruleId === id)!);
 const signal = (id: string): SignalRule => clone(golden.signalRules.find((candidate) => candidate.signalId === id)!);
-const binding = (id: string): Binding => clone(golden.bindings.find((candidate) => candidate.bindingId === id)!);
 const contract: MeaningContract = { unit: 'orders', currency: 'not_applicable', tax: 'not_applicable', asOf: 'retrieved', counts: 'all of them' };
 
 /** A signal around one formula, for the formula tests. */

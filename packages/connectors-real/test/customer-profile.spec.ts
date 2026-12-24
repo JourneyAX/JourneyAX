@@ -30,7 +30,7 @@ test('ambiguous or conflicting CRM profiles cannot be silently reused or changed
 
 test('commerce profile is passwordless external identity data and repeats do not create a second customer', async () => {
   let row: any; let writes = 0;
-  const api: any = async (method: string, path: string, request: any) => {
+  const api: any = async (method: string, _path: string, request: any) => {
     if (method === 'GET') return { total: row ? 1 : 0, results: row ? [row] : [] };
     writes++; assert.equal(request.body.authenticationMode, 'ExternalAuth'); assert.equal('password' in request.body, false);
     row = { ...request.body, id: 'customer-a', version: 1 }; return { customer: row };

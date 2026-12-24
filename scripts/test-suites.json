@@ -107,23 +107,42 @@
     },
     "project-service": {
       "cwd": "apps/project-service",
-      "command": "npm test"
+      "command": "npm test && node --import tsx --test test/publication-evaluation-storage.spec.ts",
+      "coveredBy": [
+        "required-evaluation-policy"
+      ],
+      "baseCommand": "npm run test:base && node --import tsx --test test/publication-evaluation-storage.spec.ts"
     },
     "journey-runtime-service": {
       "cwd": "apps/journey-runtime-service",
-      "command": "npm test"
+      "command": "npm test && TSX_TSCONFIG_PATH=../../tests/public-path/tsconfig.json node --import tsx --test test/agent-routing-without-stages.spec.ts test/catalog-vector-isolation.spec.ts test/checkout-receipt.spec.ts test/confirmation-review.spec.ts test/connector-command-scope.spec.ts test/conversation-ownership.spec.ts test/eval-harness.spec.ts test/numeric-guidance.spec.ts test/semantic-catalogue-bridge.spec.ts test/v5-agent-outcomes.spec.ts test/v5-cart-surface.spec.ts test/v5-quote-update.spec.ts",
+      "coveredBy": [
+        "case-intake-boundaries",
+        "customer-payment-link-boundaries"
+      ],
+      "baseCommand": "npm run test:base && TSX_TSCONFIG_PATH=../../tests/public-path/tsconfig.json node --import tsx --test test/agent-routing-without-stages.spec.ts test/catalog-vector-isolation.spec.ts test/checkout-receipt.spec.ts test/confirmation-review.spec.ts test/connector-command-scope.spec.ts test/conversation-ownership.spec.ts test/eval-harness.spec.ts test/numeric-guidance.spec.ts test/semantic-catalogue-bridge.spec.ts test/v5-agent-outcomes.spec.ts test/v5-cart-surface.spec.ts test/v5-quote-update.spec.ts"
     },
     "api-gateway": {
       "cwd": "apps/api-gateway",
-      "command": "npm test"
+      "command": "npm test",
+      "coveredBy": [
+        "edge-access-boundaries"
+      ],
+      "baseCommand": "npm run test:base"
     },
     "auth-service": {
       "cwd": "apps/auth-service",
-      "command": "npm test"
+      "command": "npm test && node --import tsx --test test/user-directory-scope.spec.ts"
     },
     "agent-commerce-service": {
       "cwd": "apps/agent-commerce-service",
-      "command": "npm test"
+      "command": "npm test",
+      "coveredBy": [
+        "checkout-source-authority",
+        "commerce-money-parity",
+        "payment-recovery-boundaries"
+      ],
+      "baseCommand": "for f in test/*.spec.ts; do case \"$f\" in test/payment-recovery.spec.ts|test/quote-authority.spec.ts|test/checkout-catalogue-authority.spec.ts) continue;; esac; npx tsx \"$f\" || exit 1; done"
     },
     "analytics-service": {
       "cwd": "apps/analytics-service",
@@ -131,7 +150,7 @@
     },
     "backoffice-admin": {
       "cwd": "apps/backoffice-admin",
-      "command": "npm test && node --import tsx src/lib/cardPuck/specAdapter.test.ts && node --import tsx src/lib/cardPuck/dropInsert.test.ts"
+      "command": "npm test && node --import tsx src/lib/cardPuck/specAdapter.test.ts && node --import tsx src/lib/cardPuck/dropInsert.test.ts && node --import tsx src/lib/__tests__/rbac-isolation.test.ts"
     },
     "tsc:ui-cards": {
       "cwd": "packages/ui-cards",
@@ -231,7 +250,12 @@
     },
     "web-unit": {
       "cwd": ".",
-      "command": "for f in $(find apps/journeyax-web/src -name '*.test.ts' | sort); do npx tsx --tsconfig apps/journeyax-web/tsconfig.json $f || exit 1; done"
+      "command": "for f in $(find apps/journeyax-web/src -name '*.test.ts' | sort); do npx tsx --tsconfig apps/journeyax-web/tsconfig.json $f || exit 1; done && npx tsx --tsconfig apps/journeyax-web/tsconfig.json --test apps/journeyax-web/test/*.spec.ts apps/journeyax-web/test/*.spec.tsx",
+      "coveredBy": [
+        "cart-ui-recovery",
+        "public-image-access-boundaries"
+      ],
+      "baseCommand": "for f in $(find apps/journeyax-web/src -name '*.test.ts' ! -path 'apps/journeyax-web/src/lib/__tests__/cart-recovery.test.ts' ! -path 'apps/journeyax-web/src/lib/__tests__/tryon-route.test.ts' | sort); do npx tsx --tsconfig apps/journeyax-web/tsconfig.json $f || exit 1; done && npx tsx --tsconfig apps/journeyax-web/tsconfig.json --test apps/journeyax-web/test/*.spec.ts apps/journeyax-web/test/*.spec.tsx"
     },
     "connectors-real": {
       "cwd": "packages/connectors-real",
@@ -353,7 +377,7 @@
     },
     "product-service": {
       "cwd": "apps/product-service",
-      "command": "npm test"
+      "command": "npm test && node --import tsx --test test/product-write-guard.spec.ts"
     },
     "tsc:product-service": {
       "cwd": "apps/product-service",

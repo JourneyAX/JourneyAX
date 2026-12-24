@@ -8,7 +8,7 @@ import { McpClientPool, MemoryActionLedger } from '@journeyax/capability-sdk';
 import { PackRepository, publishBusinessPack, compileAgentCommerceCapabilities, type BusinessPackRelease } from '@journeyax/business-pack';
 import { MemoryDb } from '@journeyax/test-support';
 import { rawLegacyFixture } from '../../../packages/business-pack/test/fixtures/legacy-pack.fixture';
-import { ModelGateway, type AgentExecutionRequest } from '../src/kernel/model.gateway';
+import { call, scriptedConnectorModel, tools, type Step } from './helpers/connector-agent';
 import { AgentTurnLoop } from '../src/agent/agent-loop';
 import { CapabilityGateway } from '../src/kernel/capability.gateway';
 import { ApprovalService } from '../src/kernel/approval.service';
@@ -53,8 +53,6 @@ const cartLines: any[] = [{ id: 'li-1', name: { en: 'Combo kit' }, quantity: 1, 
 const CART = '3f2a8c1e-0b7d-4c59-9d6e-5a1b2c3d4e5f';
 const cart = (version: number) => ({ id: CART, version, cartState: 'Active', lineItems: cartLines, totalPrice: { currencyCode: 'NZD', centAmount: 60901 * cartLines.length, fractionDigits: 2 } });
 let cartVersion = 1;
-
-type Step = (req: AgentExecutionRequest, round: number) => { content?: string; toolCalls?: Array<{ id: string; name: string; arguments: Record<string, any> }> };
 
 before(async () => {
   process.env.JAX_COMMAND_SIGNING_SECRET = COMMAND_SECRET;
@@ -135,17 +133,7 @@ const release = (withSkills = false): BusinessPackRelease => {
 };
 
 async function turn(steps: Step[], who: { role?: string; groups?: string[]; agentId?: string; message?: string; workspace?: any; customerEvent?: any; skills?: boolean } = {}) {
-  const model = new ModelGateway();
-  const requests: AgentExecutionRequest[] = [];
-  const toolResults: any[] = [];
-  let round = 0;
-  model.mockAgentExecutor = async (req, onDelta) => {
-    requests.push(JSON.parse(JSON.stringify(req)));
-    for (const message of req.messages) if (message.role === 'tool' && !toolResults.some((r) => r.id === message.tool_call_id)) toolResults.push({ id: message.tool_call_id, name: message.name, body: JSON.parse(String(message.content)) });
-    const out = steps[Math.min(round, steps.length - 1)](req, round++);
-    if (out.content) onDelta?.(out.content);
-    return { content: out.content ?? '', toolCalls: out.toolCalls ?? [] };
-  };
+  const { model, requests, toolResults } = scriptedConnectorModel(steps);
   const events: any[] = [];
   const outcome = await new AgentTurnLoop().execute({
     command: {
@@ -164,8 +152,6 @@ async function turn(steps: Step[], who: { role?: string; groups?: string[]; agen
   return { outcome, requests, toolResults, events, reply: outcome.turnResult.assistantMessage };
 }
 
-const call = (id: string, name: string, args: Record<string, any>) => ({ id, name, arguments: args });
-const tools = (req: AgentExecutionRequest) => (req.tools ?? []).map((t) => t.name);
 const people = {
   admin: { role: 'admin', groups: ['administrators'] },
   sales: { role: 'operator', groups: ['sales'] },

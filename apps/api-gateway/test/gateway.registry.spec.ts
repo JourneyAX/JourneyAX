@@ -17,7 +17,7 @@ async function runTests() {
 
     // Re-import gateway.registry
     delete require.cache[require.resolve('../src/gateway.registry')];
-    const { DOMAIN_REGISTRY, resolveService, parseRoute } = require('../src/gateway.registry');
+    const { DOMAIN_REGISTRY, resolveService } = require('../src/gateway.registry');
 
     assert.equal(
       DOMAIN_REGISTRY.runtime,

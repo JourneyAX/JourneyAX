@@ -1,3 +1,4 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import {
   NotificationDispatcher,
@@ -5,22 +6,7 @@ import {
 } from '../src/notifications';
 
 async function runNotificationTests() {
-  console.log('🧪 Running Notification delivery and audit tests...\n');
-
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, fn: () => Promise<void> | void) {
-    try {
-      await fn();
-      console.log(`  ✅ PASS: ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`  ❌ FAIL: ${name}: ${err.message}`);
-      console.error(err.stack);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('notifications');
 
   // In-memory mock database
   const insertedDeliveries: any[] = [];
@@ -117,7 +103,7 @@ async function runNotificationTests() {
   await test('dispatch resolves API key from database tenant-scoped secret reference and persists typed details', async () => {
     const originalFetch = globalThis.fetch;
     let fetchCalled = false;
-    globalThis.fetch = async (url: any, init: any) => {
+    globalThis.fetch = async (_url: any, init: any) => {
       fetchCalled = true;
       assert.ok(init.headers['Authorization'].includes('re_mock_12345'));
       return {
@@ -264,8 +250,7 @@ async function runNotificationTests() {
     assert.equal(stagingSecret, 'staging_secret_val', 'Staging secret must be resolved in staging environment');
   });
 
-  console.log(`\nNotification Tests Complete: ${passed} passed, ${failed} failed.\n`);
-  if (failed > 0) process.exit(1);
+  finish();
 }
 
 runNotificationTests().catch((err) => {

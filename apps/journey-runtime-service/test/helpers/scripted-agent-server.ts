@@ -1,4 +1,4 @@
-import type { AgentExecutionRequest, AgentToolCall } from '../../src/kernel/model.gateway';
+import type { AgentExecutionRequest } from '../../src/kernel/model.gateway';
 
 /**
  * Scripted fake model server for testing Agent Mode offline without live network dependencies.

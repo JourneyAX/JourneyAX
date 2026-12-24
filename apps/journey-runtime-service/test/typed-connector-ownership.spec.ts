@@ -1,22 +1,9 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import { DurableConnectionOwnershipRepository } from '../src/kernel/connection-ownership.repository';
 
 async function runTypedConnectorOwnershipTests() {
-  console.log('\n🔒 Running Typed Connector Ownership & Studio Security Suite (Workstream B)...\n');
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, fn: () => Promise<void> | void) {
-    try {
-      await fn();
-      console.log(`  ✅ PASS: ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`  ❌ FAIL: ${name}`);
-      console.error(`     ${err.stack || err.message}`);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('typed-connector-ownership');
 
   // Set up in-memory DB collections fake
   const connectionsTable: any[] = [];
@@ -233,8 +220,7 @@ async function runTypedConnectorOwnershipTests() {
     assert.equal(unconfirmedRes.status, 'requires_approval', 'Unconfirmed transactional tool must yield requires_approval');
   });
 
-  console.log(`\nTyped Connector Ownership Suite Complete: ${passed} passed, ${failed} failed.\n`);
-  if (failed > 0) process.exit(1);
+  finish();
 }
 
 runTypedConnectorOwnershipTests().catch((err) => {

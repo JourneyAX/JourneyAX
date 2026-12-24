@@ -214,7 +214,7 @@ test('Task B8: OKF as a Library for the AI', async (t) => {
     assert.ok(shaped.text.includes('assistance with screws'));
   });
 
-  await t.test('R5: agentRelationshipTypes policy data and overrides', async (sub) => {
+  await t.test('R5: agentRelationshipTypes policy data and overrides', async (_sub) => {
     // 1. Default excludes child_of, includes standard relationship types
     assert.equal(DEFAULT_AGENT_RELATIONSHIP_TYPES.includes('child_of'), false);
     assert.ok(DEFAULT_AGENT_RELATIONSHIP_TYPES.includes('requires'));

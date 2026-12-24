@@ -284,7 +284,7 @@ async function runActivationPolicySuite() {
     { event: 'done', data: { status: 'complete' } },
   ];
 
-  const server = http.createServer((req, res) => {
+  const server = http.createServer((_req, res) => {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',

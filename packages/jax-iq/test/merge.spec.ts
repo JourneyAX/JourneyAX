@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { createSuite } from '@journeyax/test-support';
 import * as jaxIq from '@journeyax/jax-iq';
-import { applyStateMap, indexStateMaps, mergeFacts, valuesAgree } from '../src/merge';
+import { applyStateMap, mergeFacts, valuesAgree } from '../src/merge';
 import type { AnswerFailure, AnswerFailureReason, BindingResult, BoundAnswer, MergedFact } from '../src/merge';
 import { buildFreshnessLimits, freshnessSettingKey } from '../src/freshness';
 import type { Binding, FactDef, JaxOntologyRelease, SettingDef, StateMap } from '../src/model';

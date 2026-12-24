@@ -15,7 +15,6 @@ import * as fs from 'node:fs';
 import {
   RULES,
   loadGuardConfig,
-  isWholeLineComment,
   stripComments,
   scanEvalTestIdBranches,
   scanPackVerificationRefs,

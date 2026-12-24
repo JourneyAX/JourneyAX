@@ -15,7 +15,7 @@
 
 import assert from 'node:assert/strict';
 import * as http from 'node:http';
-import { TurnCommand, TurnResult } from '@journeyax/journey-core';
+import { TurnCommand } from '@journeyax/journey-core';
 import { JourneyCoordinator } from '../src/orchestration/journey-coordinator';
 import { CanonicalRuntimeAdapter } from '../src/runtime/canonical-runtime.adapter';
 import { ServiceUnavailableException } from '@nestjs/common';
@@ -135,10 +135,8 @@ async function runContractAndStreamingSuite() {
   console.log('3. Testing real HTTP serialization path from Web BFF payload through CanonicalRuntimeAdapter...');
 
   let receivedHttpBody: any = null;
-  let receivedHttpHeaders: http.IncomingHttpHeaders | null = null;
 
   const mockRuntimeServer = http.createServer((req, res) => {
-    receivedHttpHeaders = req.headers;
     let raw = '';
     req.on('data', (c) => (raw += c));
     req.on('end', () => {

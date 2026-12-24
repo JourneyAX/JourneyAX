@@ -1,3 +1,4 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import { BusinessPackContentSchema, computePackChecksum } from '@journeyax/business-pack';
 import { setTestDatabase } from '@journeyax/database';
@@ -51,18 +52,7 @@ const pointerFor = (checksum: string, extra: Record<string, unknown> = {}) => ({
 async function main() {
   console.log('🔐 Running Capability Registry release-verification tests...\n');
   process.env.MONGODB_URI = process.env.MONGODB_URI || 'mongodb://offline-test-double';
-  let passed = 0;
-  let failed = 0;
-  async function test(name: string, fn: () => Promise<void>) {
-    try {
-      await fn();
-      console.log(`  ✅ PASS: ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`  ❌ FAIL: ${name}: ${err.message}`);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('capability-registry-release');
 
   const registry = new CapabilityRegistryService();
   const discover = async (releases: any[], pointers: any[], version?: string) => {
@@ -141,8 +131,7 @@ async function main() {
     await rejects([rel], [], /identity_mismatch/, '2.0.0');
   });
 
-  console.log(`\nCapability Registry Release Tests Complete: ${passed} passed, ${failed} failed.\n`);
-  if (failed > 0) process.exit(1);
+  finish();
 }
 
 main().catch((err) => {

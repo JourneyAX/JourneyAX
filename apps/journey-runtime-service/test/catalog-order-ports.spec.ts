@@ -1,3 +1,4 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import { CatalogSearchHandler } from '../src/capabilities/handlers/catalog-search.handler';
 import { PricingValidateHandler } from '../src/capabilities/handlers/pricing-validate.handler';
@@ -72,22 +73,7 @@ const sampleCatalog = [
 ];
 
 async function runCatalogOrderPortsTests() {
-  console.log('🛒 Running PR 5: Grounded Catalog & Order Ports Verification Suite...\n');
-
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, fn: () => Promise<void>) {
-    try {
-      await fn();
-      console.log(`  ✅ PASS: ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`  ❌ FAIL: ${name}`);
-      console.error(err);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('catalog-order-ports');
 
   // --- 1. Catalog Search Grounding ---
   await test('1. Catalog search filters by category and text query with safe regex', async () => {
@@ -671,13 +657,7 @@ async function runCatalogOrderPortsTests() {
     assert.equal(result.results[0].title, 'Legacy guide');
   });
 
-  console.log(`\n==================================================`);
-  console.log(`Summary: ${passed} passed, ${failed} failed`);
-  console.log(`==================================================\n`);
-
-  if (failed > 0) {
-    process.exit(1);
-  }
+  finish();
 }
 
 runCatalogOrderPortsTests().catch((e) => {

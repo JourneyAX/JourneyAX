@@ -262,7 +262,6 @@ async function main() {
     const work = findVerificationWork(built);
     assert.equal(everything.length, built.concepts.length + built.relationships.length, 'nothing is verified yet, so the raw list is everything');
     const relationships = new Map(built.relationships.map((entry: any) => [entry.relationshipId, entry]));
-    const concepts = new Map(built.concepts.map((entry: any) => [entry.conceptId, entry]));
     const listedRelationships = work.filter((entry) => entry.targetType === 'relationship').map((entry) => relationships.get(entry.targetId) as any);
     assert.ok(listedRelationships.length > 0 && listedRelationships.every((entry) => entry.claimClasses.length > 0), 'a relationship is work only if it carries a claim');
     assert.ok(!listedRelationships.some((entry) => ['child_of', 'cross_sell'].includes(entry.type)), 'tree links and suggestions make no claim');

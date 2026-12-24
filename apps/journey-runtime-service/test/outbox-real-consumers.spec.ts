@@ -1,3 +1,4 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import { NestFactory } from '@nestjs/core';
 import { RuntimeModule } from '../src/runtime.module';
@@ -11,21 +12,7 @@ import { setTestDatabase } from '@journeyax/database';
 process.env.ALLOW_IN_MEMORY_OUTBOX = 'true';
 
 async function runOutboxRealConsumersSuite() {
-  console.log('\n📦 Running Outbox Real Durable Consumers Test Suite (Workstream A)...\n');
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, fn: () => Promise<void> | void) {
-    try {
-      await fn();
-      console.log(`  ✅ PASS: ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`  ❌ FAIL: ${name}`);
-      console.error(`     ${err.stack || err.message}`);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('outbox-real-consumers');
 
   // ── Test 1: notification.dispatch success calls real dispatcher and persists delivery ──
   await test('1. notification.dispatch succeeds, calls dispatcher, records delivery, and marks published', async () => {
@@ -536,8 +523,7 @@ async function runOutboxRealConsumersSuite() {
     }
   });
 
-  console.log(`\nOutbox Real Consumers Test Suite Complete: ${passed} passed, ${failed} failed.\n`);
-  if (failed > 0) process.exit(1);
+  finish();
 }
 
 runOutboxRealConsumersSuite().catch((err) => {

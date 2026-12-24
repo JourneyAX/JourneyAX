@@ -2,11 +2,7 @@ import assert from 'node:assert/strict';
 import {
   extractPackContent,
   computePackChecksum,
-  stableJsonLegacy,
-  stableJsonV2,
   BusinessPackContentSchema,
-  BusinessPackEnvelopeSchema,
-  CANONICAL_CONTENT_KEYS,
   publishBusinessPack,
   BusinessPackLoader,
   BusinessPackContent,

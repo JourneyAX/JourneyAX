@@ -3,6 +3,7 @@
  *   npx tsx --tsconfig apps/journeyax-web/tsconfig.json apps/journeyax-web/src/lib/customize/__tests__/personaApi.test.ts
  */
 import assert from 'node:assert/strict';
+import { reply, service } from './project-api.fixture';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { MAX_PROMPT, readLibrary, readPromptOp, readScenarioOp, saveScenarioPrompt, saveScenarioTools } from '../personaApi';
@@ -11,12 +12,6 @@ let passed = 0;
 const check = async (name: string, fn: () => Promise<void> | void) => { await fn(); passed++; console.log(`  ✓ ${name}`); };
 
 const library = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../../docs/agent-instructions/personas/placemakers-personas.json'), 'utf8'));
-const reply = (status: number, payload: unknown) => ({ ok: status < 400, status, json: async () => payload }) as any;
-const service = (answer: (url: string, init: any) => any) => {
-  const calls: Array<{ url: string; method: string; body?: any }> = [];
-  const fetchImpl = (async (url: string, init: any = {}) => { calls.push({ url: String(url), method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : undefined }); return answer(String(url), init); }) as unknown as typeof fetch;
-  return { calls, deps: { base: 'http://project/api/v1/projects/placemakers', headers: { Authorization: 'Bearer t', 'X-Tenant-ID': 'placemakers' }, fetchImpl } };
-};
 
 async function main() {
   console.log('what the page asks to save');

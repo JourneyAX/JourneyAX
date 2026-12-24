@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { Db } from 'mongodb';
 import {
   COLLECTION_ANALYTICS_EVENTS,
-  COLLECTION_CUSTOM_REPORTS,
-  COLLECTION_ANALYTICS_ALERTS,
   COLLECTION_ANALYTICS_AUDIT_LOGS,
   COLLECTION_TOOL_APPROVALS,
   COLLECTION_NOTIFICATION_DELIVERIES,
@@ -80,7 +78,7 @@ class MockCollection {
 
   constructor(public name: string) {}
 
-  find(filter: Record<string, any> = {}, options?: any) {
+  find(filter: Record<string, any> = {}) {
     const matched = this.docs.filter((d) => matchesFilter(d, filter));
     let result = [...matched];
 
@@ -127,7 +125,7 @@ class MockCollection {
   }
 
   async insertOne(doc: any): Promise<any> {
-    const cloned = JSON.parse(JSON.stringify(doc), (k, v) => {
+    const cloned = JSON.parse(JSON.stringify(doc), (_k, v) => {
       if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(v)) {
         return new Date(v);
       }

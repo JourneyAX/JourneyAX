@@ -1,3 +1,4 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import { OutboxRepository } from '../src/kernel/outbox.repository';
 import { OutboxWorker } from '../src/kernel/outbox.worker';
@@ -7,20 +8,7 @@ import { HealthController } from '../src/health.controller';
 async function runWorkerLifecycleHealthTests() {
   console.log('--- Starting Worker Lifecycle, Crash Recovery, and Truthful Health Tests ---');
   process.env.ALLOW_IN_MEMORY_OUTBOX = 'true';
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, fn: () => Promise<void>) {
-    try {
-      await fn();
-      console.log(`  ✓ ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`  ✗ ${name}`);
-      console.error(`    ${err.stack || err.message}`);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('worker-lifecycle-health');
 
   // Section 1: Truthful Health Reporting
   await test('1. HealthController never claims active when OutboxWorker is unconfigured or missing MONGODB_URI', async () => {
@@ -72,7 +60,7 @@ async function runWorkerLifecycleHealthTests() {
     let dispatchedCount = 0;
     const worker = service.startWithRepository(
       repo,
-      async (evt) => {
+      async (_evt) => {
         dispatchedCount++;
       },
       {
@@ -329,7 +317,7 @@ async function runWorkerLifecycleHealthTests() {
   await test('7. Real registered production events are delivered and acknowledged, whereas unknown events are never acknowledged', async () => {
     const repo = new OutboxRepository();
     const mockDb = {
-      collection: (name: string) => ({
+      collection: (_name: string) => ({
         insertOne: async () => ({ insertedId: 'mock_1' }),
         updateOne: async () => ({ modifiedCount: 1 }),
       }),
@@ -406,13 +394,7 @@ async function runWorkerLifecycleHealthTests() {
     service.stopWorker();
   });
 
-  console.log(`\n==================================================`);
-  console.log(`Worker Lifecycle & Health Test Summary: ${passed} passed, ${failed} failed`);
-  console.log(`==================================================\n`);
-
-  if (failed > 0) {
-    process.exit(1);
-  }
+  finish();
 }
 
 runWorkerLifecycleHealthTests().catch((e) => {

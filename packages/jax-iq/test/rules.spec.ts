@@ -36,10 +36,6 @@ function seen(who: RulePerson, block: RulesBlock = golden, connectors: Connector
   return [...allowedFacts(block, who, states, rules)].sort();
 }
 
-/** The golden table with more rows. A later row can only make a tool stricter for the people it names. */
-const withRows = (rows: Array<{ connectorId: string; tool: string; groups: string[]; state: ConnectorState }>): ConnectorsExtension =>
-  ConnectorsSchema.parse({ ...connectorsFixture, policy: [...connectorsFixture.policy, ...rows.map((row) => ({ ...row, audience: 'staff' }))] });
-
 // A tiny world for the cases the golden block does not reach.
 
 const contract = { unit: 'not_applicable', currency: 'not_applicable', tax: 'not_applicable', asOf: 'retrieved', counts: 'not_applicable' } as const;

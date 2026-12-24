@@ -16,7 +16,6 @@ import {
   getAgentToolDefinitions,
   type AgentToolContext,
 } from '../src/agent/agent-tools';
-import { deriveJourneyChecklist } from '../src/agent/journey-checklist';
 import { buildPlaceMakersStack, TENANT as PM_TENANT, ENVIRONMENT as PM_ENV } from './helpers/placemakers-stack';
 import { buildAbercrombieStack, ABERCROMBIE_TENANT, ABERCROMBIE_ENV } from './helpers/abercrombie-stack';
 import { readHistory } from '../src/conversation/history';

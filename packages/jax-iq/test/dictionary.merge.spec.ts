@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createSuite } from '@journeyax/test-support';
 import { JaxOntologyReleaseSchema } from '../src/model';
-import type { Binding, ContractChange, DictionaryPart, FactDef, JaxOntologyRelease, LinkDef, PermissionRule, SettingDef, SignalRule, StateMap, ThingDef } from '../src/model';
+import type { Binding, ContractChange, DictionaryPart, FactDef, JaxOntologyRelease, LinkDef, PermissionRule, SignalRule, StateMap, ThingDef } from '../src/model';
 import { buildDictionaryIndex, checkDictionary, mergeDictionaryParts } from '../src/dictionary';
 import type { DictionaryHeader, DictionaryIssue } from '../src/dictionary';
 import { ClaimClassSchema } from '../../knowledge/src/claim-classes';

@@ -32,7 +32,7 @@ async function main() {
     const out = await clientFor(id).callTool(tool, args, meta(tenantId));
     return out;
   };
-  const examplesFor = (id: string, tenantId = TENANT) => {
+  const examplesFor = (id: string) => {
     const data = new TenantCollections(connectors.get(id)!.seed);
     return (tool: { example: Rec }) => resolveExample(tool.example, data);
   };

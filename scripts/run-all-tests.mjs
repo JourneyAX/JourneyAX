@@ -40,16 +40,20 @@ function selectSuites(options) {
   return [...new Set(ids)];
 }
 
-function runSuite(id, runDir) {
+function runSuite(id, runDir, selected) {
   const suite = registry.suites[id];
   if (!suite) throw new Error(`Unknown suite '${id}'`);
+  // Keep focused runs complete. Skip overlapping files only when their release gates run too.
+  const command = suite.coveredBy?.every(gate => selected.includes(gate))
+    ? suite.baseCommand
+    : suite.command;
   const safe = id.replace(/[^a-z0-9._-]+/gi, '_');
   const logPath = path.join(runDir, `${safe}.log`);
   const log = createWriteStream(logPath);
   const started = Date.now();
   const structuredDir = path.join(runDir, 'structured', safe);
   return new Promise((resolve) => {
-    const child = spawn(suite.command, {
+    const child = spawn(command, {
       cwd: path.join(root, suite.cwd),
       shell: true,
       env: { ...process.env, ...(suite.env || {}), JOURNEYAX_TEST_LOG_DIR: structuredDir, FORCE_COLOR: '0', NODE_ENV: 'test' },
@@ -65,11 +69,11 @@ function runSuite(id, runDir) {
           catch { structuredFailures.push(`Unreadable structured test report: ${name}`); }
         }
       }
-      resolve({ id, cwd: suite.cwd, command: suite.command, exitCode: structuredFailures.length ? 1 : code ?? 1, ...(structuredFailures.length ? { structuredFailures } : {}), durationMs: Date.now() - started, log: path.relative(root, logPath) });
+      resolve({ id, cwd: suite.cwd, command, exitCode: structuredFailures.length ? 1 : code ?? 1, ...(structuredFailures.length ? { structuredFailures } : {}), durationMs: Date.now() - started, log: path.relative(root, logPath) });
     });
     child.on('error', (error) => {
       log.end(`spawn error: ${error.message}\n`);
-      resolve({ id, cwd: suite.cwd, command: suite.command, exitCode: 1, durationMs: Date.now() - started, log: path.relative(root, logPath) });
+      resolve({ id, cwd: suite.cwd, command, exitCode: 1, durationMs: Date.now() - started, log: path.relative(root, logPath) });
     });
   });
 }
@@ -85,7 +89,7 @@ async function main() {
   const results = [];
   for (const id of ids) {
     process.stdout.write(`  • ${id} ... `);
-    const result = await runSuite(id, runDir);
+    const result = await runSuite(id, runDir, ids);
     results.push(result);
     console.log(`${result.exitCode === 0 ? 'PASS' : 'FAIL'} (${(result.durationMs / 1000).toFixed(1)}s)`);
     if (result.exitCode !== 0 && options.failFast) break;

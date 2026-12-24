@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createSuite } from '@journeyax/test-support';
 import { computePackChecksum } from '@journeyax/business-pack';
-import { CanarySpecSchema, parseSse, runCanary } from '../../packages/canary/src';
+import { parseSse, runCanary } from '../../packages/canary/src';
 import { CUSTOMER_TOKEN, INTERNAL_KEY, startPublicPath } from './harness';
 
 /**

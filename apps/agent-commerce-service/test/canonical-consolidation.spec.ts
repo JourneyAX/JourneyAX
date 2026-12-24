@@ -19,7 +19,6 @@ import { JourneyCoordinator } from '../src/orchestration/journey-coordinator';
 import { CanonicalRuntimeAdapter } from '../src/runtime/canonical-runtime.adapter';
 import { TenantRuntimeActivationRouter } from '../src/runtime/tenant-runtime-activation.router';
 import {
-  TurnCommand,
   TurnResult,
 } from '@journeyax/journey-core';
 import {

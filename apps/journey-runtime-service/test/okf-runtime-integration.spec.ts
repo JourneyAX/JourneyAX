@@ -11,7 +11,6 @@ import {
 } from '../src/kernel/model.gateway';
 import { CapabilityGateway } from '../src/kernel/capability.gateway';
 import { CatalogSearchHandler } from '../src/capabilities/handlers/catalog-search.handler';
-import { KnowledgeSearchHandler } from '../src/capabilities/handlers/knowledge-search.handler';
 import { ExecutionRepository } from '../src/kernel/execution.repository';
 import { OutboxRepository } from '../src/kernel/outbox.repository';
 import { PresentationPort } from '../src/kernel/presentation.port';
@@ -56,31 +55,6 @@ class MemoryDb {
     return this.collections.get(name)!;
   }
 }
-
-class DeterministicGateway extends ModelGateway {
-  async execute(_release: any, request: ModelExecutionRequest): Promise<ModelExecutionResponse> {
-    const content = request.taskType === 'fast_intent'
-      ? JSON.stringify({ intent: 'product_search', candidateFacts: {} })
-      : 'Here are verified catalog options. Use the question card to narrow the selection.';
-    return {
-      content,
-      route: {
-        policyId: 'test-policy',
-        provider: 'custom',
-        model: 'deterministic-test-model',
-        dataResidency: 'test',
-        timeoutMs: 1000,
-      },
-      latencyMs: 1,
-      residencyProven: true,
-      residencyEvidence: 'isolated-test-adapter',
-    };
-  }
-}
-
-
-
-
 
 function buildPack(knowledgeModel?: any, toolId = 'catalog.search'): any {
   const capabilities = {
@@ -133,26 +107,6 @@ function buildPack(knowledgeModel?: any, toolId = 'catalog.search'): any {
   };
   pack.knowledgeModel = knowledgeModel;
   return pack;
-}
-
-function buildService(pack: any, db: MemoryDb, products: any[], knowledgeDocs?: any[], modelGateway = new DeterministicGateway()) {
-  const capabilityGateway = new CapabilityGateway();
-  capabilityGateway.registerCustomAdapter('catalog.search', new CatalogSearchHandler(products));
-  if (knowledgeDocs) {
-    capabilityGateway.registerCustomAdapter('knowledge.search', new KnowledgeSearchHandler(knowledgeDocs));
-  }
-  return new TurnApplicationService(
-    new PackRepository(),
-    new WorkspaceRepository(new WorkspaceStore({ forceInMemory: true })),
-    undefined,
-    modelGateway,
-    capabilityGateway,
-    undefined,
-    new ExecutionRepository(),
-    new OutboxRepository({ forceInMemory: true }),
-    new PresentationPort(modelGateway),
-    new OkfKnowledgeControlPlane(async () => db as any)
-  );
 }
 
 async function main() {
@@ -290,24 +244,50 @@ async function main() {
   });
 
   await test('response generation rejects a warranty claim outside the pinned claim allow-list', async () => {
-    class UnsupportedWarrantyGateway extends DeterministicGateway {
-      async execute(release: any, request: ModelExecutionRequest): Promise<ModelExecutionResponse> {
-        const response = await super.execute(release, request);
-        return request.taskType === 'response_generation'
-          ? { ...response, content: 'Every screw is guaranteed for 10 years.' }
-          : response;
+    class UnsupportedWarrantyGateway extends ModelGateway {
+      async execute(_release: any, request: ModelExecutionRequest): Promise<ModelExecutionResponse> {
+        const content = request.taskType === 'fast_intent'
+          ? JSON.stringify({ intent: 'product_search', candidateFacts: {} })
+          : request.taskType === 'response_generation'
+            ? 'Every screw is guaranteed for 10 years.'
+            : 'Here are verified catalog options. Use the question card to narrow the selection.';
+        return {
+          content,
+          route: {
+            policyId: 'test-policy',
+            provider: 'custom',
+            model: 'deterministic-test-model',
+            dataResidency: 'test',
+            timeoutMs: 1000,
+          },
+          latencyMs: 1,
+          residencyProven: true,
+          residencyEvidence: 'isolated-test-adapter',
+        };
       }
     }
     const pack = buildPack(reference);
-    const service = buildService(pack, db, [], undefined, new UnsupportedWarrantyGateway());
+    const modelGateway = new UnsupportedWarrantyGateway();
+    const capabilityGateway = new CapabilityGateway();
+    capabilityGateway.registerCustomAdapter('catalog.search', new CatalogSearchHandler([]));
+    const service = new TurnApplicationService(
+      new PackRepository(),
+      new WorkspaceRepository(new WorkspaceStore({ forceInMemory: true })),
+      undefined,
+      modelGateway,
+      capabilityGateway,
+      undefined,
+      new ExecutionRepository(),
+      new OutboxRepository({ forceInMemory: true }),
+      new PresentationPort(modelGateway),
+      new OkfKnowledgeControlPlane(async () => db as any),
+    );
     const result = await service.executeTurn({
       tenantId: 'placemakers', environmentId: 'test', workspaceId: 'ws-claim-guard', sessionId: 'ws-claim-guard',
       turnId: 'turn-claim-guard', correlationId: 'corr-claim-guard', message: 'screws',
     } as any, pack);
     assert.doesNotMatch(result.assistantMessage, /guarantee/i);
   });
-
-  // ── Uncovered requests through a full turn: what the customer actually receives ──────────────────────────────
 
   console.log(`\nCanonical OKF runtime integration: ${passed} passed, ${failed} failed.`);
   if (failed > 0) process.exit(1);

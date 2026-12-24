@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createSuite } from '@journeyax/test-support';
 import { computePackChecksum } from '@journeyax/business-pack';
 import { parseSse } from '../../packages/canary/src';
-import { INTERNAL_KEY, startPublicPath } from './harness';
+import { startPublicPath } from './harness';
 
 /**
  * Release lifecycle, proved on the real path with the real repositories and an isolated in-memory store:
@@ -40,13 +40,6 @@ async function main() {
     const response = await silently(() => post(path_.chatStreamUrl, turn(message, session), path_.customerHeaders));
     const body = await response.text();
     return { status: response.status, body, served: response.status === 200 && parseSse(body).some((frame) => frame.event === 'done') };
-  };
-  /** Which release actually served a conversation, read from the runtime as a platform workload (the customer never sees this). */
-  const servedBy = async (session: string, message = 'vanities') => {
-    const response = await silently(() => post(`${path_.urls.runtime}/api/v1/${TENANT}/${ENV}/runtime/chat/stream`, { ...turn(message, session), tenantId: TENANT, environmentId: ENV }, { 'X-Internal-Key': INTERNAL_KEY, 'X-Tenant-ID': TENANT }));
-    const frames = parseSse(await response.text());
-    const done = frames.find((frame) => frame.event === 'done')?.json;
-    return { status: response.status, checksum: done?.workspace?.pins?.packChecksum as string | undefined, version: done?.workspace?.packVersionId as string | undefined };
   };
   const refusal = (result: { status: number; body: string }) => !/checksum|[a-f0-9]{64}|ReleaseActivation|ReleaseVerification|rollback|tamper|pointer|revision/i.test(result.body);
   const current = async () => (await activation.getReleaseActivation(TENANT, ENV))!;

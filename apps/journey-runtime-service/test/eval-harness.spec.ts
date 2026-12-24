@@ -14,6 +14,13 @@ import {
 } from '../../../scripts/eval/run-conversation-eval';
 
 describe('Evaluation Harness & Validity Checks (Task S4)', () => {
+  it('rejects leaked platform identifiers while allowing customer-facing SKU numbers', () => {
+    assert.equal(checkNoInternalIds('Item 1002835 is available.'), true);
+    for (const id of ['concept://shop/items', 'stage_search', 'tool.catalog', '0123456789abcdef01234567']) {
+      assert.equal(checkNoInternalIds('Suggested ' + id), false);
+    }
+  });
+
   it('correctly classifies prompts and distinguishes lookups from advisory/safety/project', () => {
     // 1. Direct product lookup with specific SKU expectation
     const lookupTc = {

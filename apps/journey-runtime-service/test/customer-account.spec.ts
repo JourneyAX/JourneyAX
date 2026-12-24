@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { McpClientPool } from '@journeyax/capability-sdk';
 import { ConnectorsSchema } from '@journeyax/business-pack';
-import { ModelGateway, type AgentExecutionRequest } from '../src/kernel/model.gateway';
+import type { AgentExecutionRequest } from '../src/kernel/model.gateway';
+import { call, scriptedConnectorModel, tools, type Step } from './helpers/connector-agent';
 import { AgentTurnLoop } from '../src/agent/agent-loop';
 import { CapabilityGateway } from '../src/kernel/capability.gateway';
 import { CompanyDirectory, cleanCompanies, type PersonCompany } from '../src/kernel/company-directory';
@@ -69,19 +70,8 @@ function release(options: { customerAccount?: unknown } = { customerAccount: { e
 /** A directory that knows who is linked to what, keyed by login as the real one is. */
 const directory = (links: Record<string, PersonCompany[]>) => ({ companiesFor: async (_tenant: string, login: string) => links[String(login).toLowerCase()] ?? [] }) as unknown as CompanyDirectory;
 
-type Step = (req: AgentExecutionRequest, round: number) => { content?: string; toolCalls?: Array<{ id: string; name: string; arguments: Record<string, any> }> };
 async function turn(steps: Step[], who: { principalId?: string; role?: string; links?: Record<string, PersonCompany[]>; release?: any } = {}) {
-  const model = new ModelGateway();
-  const requests: AgentExecutionRequest[] = [];
-  const toolResults: any[] = [];
-  let round = 0;
-  model.mockAgentExecutor = async (req, onDelta) => {
-    requests.push(JSON.parse(JSON.stringify(req)));
-    for (const message of req.messages) if (message.role === 'tool' && !toolResults.some((r) => r.id === message.tool_call_id)) toolResults.push({ id: message.tool_call_id, name: message.name, body: JSON.parse(String(message.content)) });
-    const out = steps[Math.min(round, steps.length - 1)](req, round++);
-    if (out.content) onDelta?.(out.content);
-    return { content: out.content ?? '', toolCalls: out.toolCalls ?? [] };
-  };
+  const { model, requests, toolResults } = scriptedConnectorModel(steps);
   const outcome = await new AgentTurnLoop().execute({
     command: {
       tenantId: TENANT, environmentId: ENVIRONMENT, workspaceId: 'ws-cust', sessionId: 'sess-cust', correlationId: `corr-${Math.random().toString(16).slice(2, 8)}`,
@@ -97,8 +87,7 @@ async function turn(steps: Step[], who: { principalId?: string; role?: string; l
   });
   return { outcome, requests, toolResults, reply: outcome.turnResult.assistantMessage };
 }
-const call = (id: string, name: string, args: Record<string, any>) => ({ id, name, arguments: args });
-const offered = (req: AgentExecutionRequest) => (req.tools ?? []).map((t) => t.name).filter((n) => (CUSTOMER_ACCOUNT_TOOL_NAMES as readonly string[]).includes(n)).sort();
+const offered = (req: AgentExecutionRequest) => tools(req).filter((n) => (CUSTOMER_ACCOUNT_TOOL_NAMES as readonly string[]).includes(n)).sort();
 const LINKS = { 'hemi@harlow.example': [HARLOW], 'jo@harlow.example': [BUYER_AT_HARLOW], 'ana@marlow.example': [MARLOW] };
 
 describe('A signed-in trade customer and their own company', () => {

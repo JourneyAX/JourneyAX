@@ -7,7 +7,7 @@ import { AgentTurnLoop } from '../src/agent/agent-loop';
 import { CapabilityGateway } from '../src/kernel/capability.gateway';
 import { startTestServer, structured } from '../../../packages/capability-sdk/test/helpers/mcp-test-server';
 import { connectorList } from '../src/kernel/connector.runtime';
-import { FakeApprovals, REGISTRY, SECRET_REF, SECRET_VALUE, TENANT, connectorPack, workspace } from './helpers/connector-pack';
+import { FakeApprovals, REGISTRY, SECRET_VALUE, TENANT, connectorPack, workspace } from './helpers/connector-pack';
 
 delete process.env.MONGODB_URI;
 
@@ -155,7 +155,7 @@ describe('Connector tools in the agent loop', () => {
     const world = await setup();
     let seenBeforeModel = -1;
     const { outcome, requests } = await turn(world, [
-      (req) => { seenBeforeModel = world.server.seen.length; return { toolCalls: [call('c1', 'get_connector_tools', { connector: 'stock-system' })] }; },
+      (_req) => { seenBeforeModel = world.server.seen.length; return { toolCalls: [call('c1', 'get_connector_tools', { connector: 'stock-system' })] }; },
       () => ({ content: 'Done.' }),
     ], { role: 'operator', groups: ['customer-service'] });
 

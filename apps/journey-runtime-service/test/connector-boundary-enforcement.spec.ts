@@ -1,3 +1,4 @@
+import { createSuite } from '@journeyax/test-support';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -19,20 +20,7 @@ function offlineInventoryPackSources() {
 async function runArchitectureEnforcementTests() {
   console.log('\n🔒 Running Connector Architecture Boundary & Enforcement Tests (PR 9)...\n');
   process.env.ALLOW_IN_MEMORY_OUTBOX = 'true';
-  let passed = 0;
-  let failed = 0;
-
-  async function test(name: string, fn: () => Promise<void> | void) {
-    try {
-      await fn();
-      console.log(`  ✅ PASS: ${name}`);
-      passed++;
-    } catch (err: any) {
-      console.error(`  ❌ FAIL: ${name}`);
-      console.error(`     ${err.stack || err.message}`);
-      failed++;
-    }
-  }
+  const { test, finish } = createSuite('connector-boundary-enforcement');
 
   // ── Test 1: Modern runtime cannot import direct connector adapters ─────────────
   await test('1. Modern Journey Runtime source code cannot import direct connector adapters', () => {
@@ -354,8 +342,7 @@ async function runArchitectureEnforcementTests() {
     }
   });
 
-  console.log(`\nConnector Architecture Boundary Tests Complete: ${passed} passed, ${failed} failed.\n`);
-  if (failed > 0) process.exit(1);
+  finish();
 }
 
 runArchitectureEnforcementTests().catch((err) => {
