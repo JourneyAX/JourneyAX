@@ -34,7 +34,18 @@ export function sapS4hana(env: Env, deps: Deps): RealConnector {
     { name: 'get_order', readOnly: true, staffOnly: true, description: 'Read an exact SAP sales order, its own currency/net amount and source status codes. An absent shipment/payment fact stays absent.', inputSchema: { type: 'object', additionalProperties: false, required: ['orderId'], properties: { orderId: identifier } },
       async run(args) { return { record: order(await one('ORDER', 'A_SalesOrder', orderFields, [{ field: 'SalesOrder', value: id(args.orderId, 'SAP order ID', 20) }])), source: 'sap-s4hana', sample: false }; } },
     { name: 'find_orders', readOnly: true, staffOnly: true, description: 'Find SAP sales orders by exact commerce/customer reference or verified SAP sold-to ID. Returns candidates, never selects the first look-alike customer.', inputSchema: { type: 'object', additionalProperties: false, properties: { customerReference: { ...identifier, maxLength: 35 }, customerId: identifier, limit: { type: 'integer', minimum: 1, maximum: 25 } }, anyOf: [{ required: ['customerReference'] }, { required: ['customerId'] }] },
-      async run(args) { const predicates = [ ...(args.customerReference ? [{ field: 'PurchaseOrderByCustomer', value: id(args.customerReference, 'customer reference', 35) }] : []), ...(args.customerId ? [{ field: 'SoldToParty', value: id(args.customerId, 'SAP sold-to ID') }] : []) ]; if (!predicates.length) throw new ToolError('invalid_arguments', 'An exact customer or order reference is required.'); const result = await read('ORDER', 'A_SalesOrder', orderFields, predicates, boundedInt(args.limit, 10, 1, 25)); return rows(result.records.map(order), result.more); } },
+      async run(args) {
+        const predicates = [
+          ...(args.customerReference ? [{ field: 'PurchaseOrderByCustomer', value: id(args.customerReference, 'customer reference', 35) }] : []),
+          ...(args.customerId ? [{ field: 'SoldToParty', value: id(args.customerId, 'SAP sold-to ID') }] : []),
+        ];
+        if (!predicates.length) throw new ToolError('invalid_arguments', 'An exact customer or order reference is required.');
+        // SAP can honour $top without emitting a next link. Read one extra ID
+        // so the IQ customer relation never certifies a clipped list as complete.
+        const limit = boundedInt(args.limit, 25, 1, 25);
+        const result = await read('ORDER', 'A_SalesOrder', orderFields, predicates, limit + 1);
+        return rows(result.records.slice(0, limit).map(order), result.more || result.records.length > limit);
+      } },
     { name: 'get_order_items', readOnly: true, staffOnly: true, description: 'Read a bounded page of line items for the exact SAP order, with native units and amounts.', inputSchema: { type: 'object', additionalProperties: false, required: ['orderId'], properties: { orderId: identifier } },
       async run(args) {
         const orderId = id(args.orderId, 'SAP order ID', 20);

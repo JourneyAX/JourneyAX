@@ -11,7 +11,7 @@ test('SAP reads are exact, bounded and do not traverse source-provided next link
   const adapter = sapS4hana(env, deps((url, init) => {
     calls++; assert.equal(init.method, 'GET'); assert.equal(url.hostname, 'fixture-api.s4hana.cloud.sap');
     assert.equal(url.searchParams.get('$filter'), "PurchaseOrderByCustomer eq 'O''Brien-12'");
-    assert.equal(url.searchParams.get('$top'), '2');
+    assert.equal(url.searchParams.get('$top'), '3');
     return Response.json({ d: { results: [{ SalesOrder: '123', PurchaseOrderByCustomer: "O'Brien-12", TransactionCurrency: 'NZD', TotalNetAmount: '10.50', OverallSDProcessStatus: 'A' }], __next: 'https://another-tenant.example/private' } });
   }));
   const result = await adapter.tools.find(t => t.name === 'find_orders')!.run({ customerReference: "O'Brien-12", limit: 2 });
@@ -59,4 +59,22 @@ test('Product V4 updates use the exact source ETag and never wildcard or overwri
   await assert.rejects(()=>client.patch(service,'ProductPlantSales',{Product:'JAX_OWNED',Plant:'1000'},{LoadingGroup:'changed'},{LoadingGroup:'0001'}),/changed before the approved/);assert.equal(patches,1);
   const noTag=new SapODataClient(env,deps(()=>Response.json({Product:'JAX_OWNED',Plant:'1000',LoadingGroup:''})));
   await assert.rejects(()=>noTag.patch(service,'ProductPlantSales',{Product:'JAX_OWNED',Plant:'1000'},{LoadingGroup:''},{LoadingGroup:'0001'}),/no unconditional overwrite/);
+});
+
+test('customer orders include the eleventh sale and report a full page with hidden rows even without a next link', async () => {
+  const orders = Array.from({ length: 26 }, (_, i) => ({ SalesOrder: String(i + 1), SoldToParty: '100010' }));
+  const adapter = sapS4hana(env, deps(url => {
+    assert.equal(url.searchParams.get('$filter'), "SoldToParty eq '100010'");
+    const top = Number(url.searchParams.get('$top'));
+    assert.equal(top, 26);
+    return Response.json({ d: { results: orders.slice(0, top) } });
+  }));
+  const find = adapter.tools.find(tool => tool.name === 'find_orders')!;
+  const page = await find.run({ customerId: '100010' });
+  assert.equal(page.more, true);
+  assert.equal(page.records.length, 25);
+  orders.length = 11;
+  const short = await find.run({ customerId: '100010' });
+  assert.equal(short.more, false);
+  assert.equal(short.records.at(-1).orderNumber, '11');
 });
