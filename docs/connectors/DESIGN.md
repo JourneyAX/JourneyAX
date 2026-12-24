@@ -107,7 +107,9 @@ The state is passed on the request as `policyState`; it is set by server code on
 
 **What is not built:** the approval *card* in the web chat. The existing card system needs a new card type in `packages/ui-cards`, a renderer in `apps/journeyax-web`, and a button that calls the decide endpoint. That is a separate piece of work in the web app. The result of an ask-first call already carries everything the card needs (`approvalRequestId`, connector name, tool name, the arguments, the expiry), so adding the card changes no connector code.
 
-## 2. Reaching Activepieces over MCP
+## 2. Reaching Activepieces over MCP (historical design)
+
+V7 retired the standalone custom piece and its local Docker deployment after checking DEV configuration and aggregate usage. Native MCP connectors and JAX IQ are the current enterprise integration path. The existing external-workflow executor is retained for published-release compatibility. The original approach is recorded below.
 
 **What I found.**
 

@@ -33,7 +33,6 @@
   },
   "devDependencies": {
     "@journeyax/ingestion": "*",
-    "@journeyax/activepieces-piece": "*",
     "@types/express": "^5.0.0",
     "@types/node": "^20.17.9",
     "tsx": "^4.19.2",

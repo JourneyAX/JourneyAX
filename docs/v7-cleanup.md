@@ -19,7 +19,7 @@
 | Gateway, auth, project, product, organization and analytics | Scoped access, configuration, catalogue, ingestion and operational reporting |
 | Journey runtime and commerce | LLM tool loop, knowledge and memory, durable turn execution, real cart, payment and Care |
 | JAX IQ and real connectors | Source identity, relationship traversal and native vendor operations |
-| Activepieces piece and dispatch | Existing configured external workflow integration |
+| External workflow compatibility | Historical signed callbacks and dispatch support for existing releases |
 | Cache, shared types, database, knowledge, ingestion, Business Pack, journey core and capability SDK | Shared runtime contracts and implementation |
 | UI cards | Merchant-configured templates and real specialized experiences, including 3D, roster and space planning |
 | Canary, Pack Eval and Test Support | Release evaluation and regression verification. The publication evaluator uses an isolated in-memory store of bounded public source values. |
@@ -51,11 +51,10 @@ The follow-up reviewed source imports, route and service entry points, package m
 - Consolidated the root `test` directory into `tests`, retaining the active tenant/persona checks and source fixtures. Replaced obsolete layout checks with executed tests of the actual configured planner, and removed the generated duplicate OKF draft. The original draft and earlier evidence are recoverable from V6.
 - Removed shared demo provisioning passwords from current source. Existing DEV accounts and the ignored private connection files were preserved. The repository history predating this change is retained.
 
-### Remaining packages (15)
+### Remaining packages (14)
 
 | Package | Reason to keep |
 |---|---|
-| `activepieces-piece-journeyax` | External workflow triggers, signed callbacks and approval actions. The runtime can invoke configured Activepieces flows. |
 | `business-pack` | Tenant release schemas, immutable publication, activation, permissions and configuration. |
 | `cache` | Catalogue and Studio caching and invalidation. |
 | `canary` | Automated public-path acceptance checker and operator CLI. |
@@ -78,14 +77,14 @@ The sample connector, design system, standalone integration adapter and former p
 | Folder | Use |
 |---|---|
 | `apps` | 11 active applications and services: Go, Studio, gateway, authentication, project, product, organization, analytics, journey runtime, commerce and JAX IQ service. |
-| `packages` | The 15 shared packages above. |
+| `packages` | The 14 shared packages above. |
 | `scripts/dev` | Root `npm run dev` startup, service supervision and startup checks. |
 | `scripts/eval`, `scripts/canary` | Regression scoring and public-path acceptance. |
 | `scripts/integrations` | Offline candidate mapping of IQ identities and ticket references before authorised publication. |
 | `scripts/inventory`, `scripts/migration`, `scripts/okf`, `scripts/placemakers` | Explicit catalogue ingestion, knowledge authoring, inventory and tenant migration operators. |
 | `scripts` | Test runner, guard, index/reindex operators, deployment commands and the remaining evaluation helpers. |
 | `tests` and application/package tests | Automated regression, API and isolation coverage. |
-| `config`, `deploy`, `.github` | Deployment, tenant/service configuration and CI. |
+| `config`, `.github` and root build files | Deployment, tenant/service configuration and CI. |
 | `docs`, `skills` | Architecture, operational guidance, source integration contracts and retained acceptance evidence. |
 
 The V7 checkout contains no root `artifacts`, `scratch`, `data`, `demo-data`, `packs`, `marketing`, or singular `test` directory. Local dependency folders, compiled build output and test logs are ignored by Git.
@@ -96,3 +95,11 @@ The V7 checkout contains no root `artifacts`, `scratch`, `data`, `demo-data`, `p
 - Complete isolated regression suite: **68/68 suites passed**, run `2026-12-24T01-44-48-105Z`. This includes the public path, tenant isolation, real connector contracts, quote and payment authority, IQ, runtime, Studio, Go and the hardcoding guard.
 - Persona generation check passed with existing authored source data. V6 remained clean at `c392280`.
 - No live connector mutations, production database writes, financial postings or deployments were performed in this cleanup. The prior scoped live source evidence and remaining connector acceptance are recorded in the enterprise map. The static dependency audit cannot prove all dynamically selected functions are unused.
+
+## Activepieces standalone plugin retirement
+
+The root V7 DEV profile has no Activepieces configuration. A scoped read of the configured DEV runtime and project databases found one active release pointer, zero Activepieces flow bindings in active releases, zero Activepieces execution records, and zero active webhook subscriptions. The custom plugin was imported only by its own integration test and packaged by an optional Docker deployment. The canonical agent, JAX IQ and real connectors do not import it.
+
+Removed the standalone plugin, its Docker deployment, the test-only workspace dependency and empty local script directories. Continued support for externally configured workflows in the existing release schema, dispatcher and signed runtime callback is retained for compatibility with historical releases. Runtime signature, replay, missing-secret, approval and subscription checks continue to run without the retired plugin. Production usage was not queried.
+
+Post-retirement verification: fresh build **25/25** and isolated regression **68/68**, run `2026-12-24T02-16-29-583Z`.
