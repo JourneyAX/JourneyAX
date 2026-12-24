@@ -7,7 +7,7 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "test": "tsx test/notifications.spec.ts && tsx test/release-activation.spec.ts && tsx test/assertion-groups.spec.ts"
+    "test": "tsx test/notifications.spec.ts && tsx test/release-activation.spec.ts && tsx test/assertion-groups.spec.ts && tsx --test test/connection-isolation.spec.ts test/outbox-scope.spec.ts"
   },
   "dependencies": {
     "@journeyax/business-pack": "*",
@@ -18,6 +18,7 @@
   "devDependencies": {
     "@types/node": "^20",
     "tsx": "^4.19.2",
-    "typescript": "^5"
+    "typescript": "^5",
+    "@journeyax/test-support": "*"
   }
 }

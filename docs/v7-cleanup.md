@@ -167,3 +167,25 @@ The audit traced 132 declarations in 18 TypeScript files, then checked package e
 Removed the unused stage-based capability selector, its fact evaluator, and the old journey resolver that was instantiated but never called during a turn. The duplicate Journey Core graph types went with that resolver. Business Pack remains the source for the published journey schema and compilation. The static server directory and in-process MCP transport moved to test fixtures. The live MCP client still pages and caches tool lists and honors caller cancellation for calls. Public projection has one allow-list policy and drops event names outside it. The existing action-ledger concurrency and replay tests now run with the regular Capability SDK suite.
 
 The fresh build passed **25/25 targets**, the full regression run passed **68/68 suites**, and six additional command and cart boundary tests passed. Against PlaceMakers DEV **1.3.74**, the built MCP client discovered tools and completed signed reads for commercetools, Salesforce, Zendesk and SAP. The IQ engine resolved the known catalogue SKU to its SAP material using the published ontology. Vendor verification was read-only.
+
+## Database and Cache
+
+The audit traced 176 declarations across 11 source files. It also checked Nest routes, outbox event registrations, MongoDB access through repository interfaces, and the CLI that applies indexes.
+
+| Source file | Where V7 uses it |
+|---|---|
+| Database `index.ts` | `connectToDatabase` reuses clients by explicit URI and database for service repositories. Connectors Real also creates a dedicated pool for replay storage. Pool close and explicit test injection support shutdown and isolated tests. |
+| Database `types.ts` | Collection names, tenant and environment scope, and persisted records shared by release activation, approvals, notifications, analytics, transcripts, knowledge gaps and the outbox. |
+| Database `indices.ts` | `ensureDatabaseIndices` is an operator command. It defines uniqueness, expiry and lookup indexes for published releases, knowledge, workspaces, commerce and events. |
+| Database `cutover.repository.ts` | `getReleaseActivation` gates routing to a published release. `promoteReleaseActivation` verifies the release and active pointer, checks the expected revision and writes the activation and audit record in one transaction. Studio exercises both functions when evaluating publication and rollback. |
+| Database `commerce.repository.ts` | `CartQuoteRepository.commit` persists a cart and quote together. `CheckoutQuoteRepository.reserveOrder`, `rejectCheckout` and `settle` manage the order and quote lifecycle. The paid-event outbox record shares the transaction. |
+| Database `outbox.ts` | Runtime workers enqueue and claim events, record success and retryable failure, and expose metrics and dead-letter recovery. The lease-renewal method is exercised by the durable execution regression suite. |
+| Database `notifications.ts` | The outbox and Studio call `dispatch` for configured outbound email and webhooks. It resolves scoped credentials and checks rate limits and suppressions before sending. Studio uses `listDeliveries` for history. |
+| Database `assertion.ts`, `service-identity.ts`, `replay.store.ts` | The gateway signs scoped identity and staff groups. Receiving services verify them, and runtime and connectors claim nonces to prevent request replay. |
+| Cache `index.ts` | Product Service caches searches, details, release-scoped pricebooks and embeddings. Studio caches catalogue previews and knowledge stats. `cacheKey` scopes entries, `getOrSet` handles TTLs and concurrent loads, and `invalidateProject` clears affected entries after writes. |
+
+Removed an unused synchronous MongoDB getter, duplicate activation wrappers, unused record definitions, and notification enqueue, callback and direct retry methods with no application callers. Outbound notification delivery, suppression lookup, worker retries and delivery history remain supported. The external release-activation routes and stored collection names are retained.
+
+Cache now escapes key components to avoid delimiter collisions. Some existing Redis keys will miss once after upgrade and expire on their original TTL. Concurrent reads share one load per key, and invalidation prevents earlier loads in the same process from repopulating stale entries. Product Service invalidates after catalogue writes, including partially completed batches. Redis invalidation clears shared keys. In-flight loads in another process remain governed by the configured TTL.
+
+The full build passed **25/25 targets**, and the regression runner passed **69/69 suites**, including the existing MongoDB isolation tests and the new Cache suite. A read-only MongoDB check verified connection reuse and matched the published PlaceMakers DEV **1.3.74** checksum to its activation record. A temporary local Redis instance verified cross-process reads, TTL, refresh, project isolation, invalidation and source fallback during an outage.

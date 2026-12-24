@@ -1,5 +1,5 @@
-import { EnvironmentId, WorkspaceState } from '@journeyax/journey-core';
-export { EnvironmentId };
+import type { EnvironmentId } from '@journeyax/journey-core';
+export type { EnvironmentId };
 
 export const COLLECTION_BUSINESS_PACK_RELEASES = 'business_pack_releases';
 export const COLLECTION_BUSINESS_PACK_POINTERS = 'business_pack_pointers';
@@ -11,13 +11,10 @@ export const COLLECTION_PRODUCTS = 'products';
 export const COLLECTION_ORDERS = 'orders';
 export const COLLECTION_QUOTES = 'quotes';
 export const COLLECTION_TENANT_CUTOVERS = 'tenant_cutovers';
-export const COLLECTION_RELEASE_ACTIVATIONS = COLLECTION_TENANT_CUTOVERS;
 export const COLLECTION_CUTOVER_AUDIT_LOGS = 'cutover_audit_logs';
-export const COLLECTION_RELEASE_ACTIVATION_AUDIT_LOGS = COLLECTION_CUTOVER_AUDIT_LOGS;
 export const COLLECTION_GATEWAY_ASSERTION_NONCES = 'gateway_assertion_nonces';
 export const COLLECTION_NOTIFICATION_DELIVERIES = 'notification_deliveries';
 export const COLLECTION_NOTIFICATION_SUPPRESSIONS = 'notification_suppressions';
-export const COLLECTION_NOTIFICATION_CALLBACKS = 'notification_callbacks';
 export const COLLECTION_ANALYTICS_EVENTS = 'analytics_events';
 export const COLLECTION_CUSTOM_REPORTS = 'custom_reports';
 export const COLLECTION_ANALYTICS_ALERTS = 'analytics_alerts';
@@ -74,75 +71,6 @@ export interface TurnTranscriptRecord {
   createdAt: Date;
 }
 
-export interface BusinessPackReleaseRecord {
-  _id?: any;
-  tenantId: string;
-  environmentId: EnvironmentId;
-  version: string;
-  checksum: string;
-  manifest: any;
-  profile: any;
-  vocabulary?: any;
-  entities?: any;
-  conversationPolicy?: any;
-  modelPolicy?: any;
-  agents?: any;
-  journeys?: any;
-  rules?: any;
-  capabilities?: any;
-  experience?: any;
-  evaluations?: any;
-  publishedAt: Date;
-  publishedBy: string;
-}
-
-export interface BusinessPackPointerRecord {
-  _id?: any;
-  tenantId: string;
-  environmentId: EnvironmentId;
-  activeVersion: string;
-  previousVersion?: string;
-  revision: number;
-  promotedAt: Date;
-  promotedBy: string;
-}
-
-export interface OkfReleaseRecord {
-  _id?: any;
-  releaseId: string;
-  tenantId: string;
-  environmentId: EnvironmentId;
-  version: string;
-  checksum: string;
-  status: 'building' | 'ready' | 'failed' | 'retired';
-  artifactUri?: string;
-  artifact?: { status: 'pending' | 'ready' | 'failed'; uri?: string; checksum?: string; verifiedChecksum?: string; exportedAt?: Date; error?: string };
-  content: Record<string, any>;
-  publishedAt: Date;
-  publishedBy: string;
-  notes?: string;
-}
-
-export interface OkfRevocationEventRecord {
-  _id?: any;
-  eventId: string;
-  revocationId: string;
-  eventType: 'created' | 'lifted' | 'expired';
-  tenantId: string;
-  environmentId: EnvironmentId;
-  releaseId?: string;
-  conceptIds: string[];
-  cascade: 'none' | 'descendants';
-  effect: { suppressClaims: boolean; suppressRetrieval: boolean };
-  reason: string;
-  createdBy: string;
-  createdAt: Date;
-  expiresAt: Date;
-  correctedReleaseId?: string;
-}
-
-export type CustomerWorkspaceRecord = WorkspaceState;
-
 export interface ToolApprovalRecord {
   _id?: any;
   tenantId: string;
@@ -176,22 +104,6 @@ export interface ToolApprovalRecord {
   consumedByEventId?: string;
 }
 
-export interface ToolExecutionRecord {
-  _id?: any;
-  tenantId: string;
-  environmentId: EnvironmentId;
-  workspaceId: string;
-  toolId: string;
-  idempotencyKey: string;
-  inputHash: string;
-  status: 'started' | 'completed' | 'failed';
-  result?: any;
-  error?: any;
-  startedAt: Date;
-  completedAt?: Date;
-  ttlExpiresAt?: Date;
-}
-
 export interface OutboxEventRecord {
   _id?: any;
   eventId: string;
@@ -216,42 +128,6 @@ export interface OutboxEventRecord {
   error?: string;
   resolutionNote?: string;
   resolvedAt?: Date;
-}
-
-export interface NormalizedProductRecord {
-  _id?: any;
-  projectId: string;
-  parentSku: string;
-  sku?: string;
-  name: string;
-  category: string;
-  brand?: string;
-  brandCode?: string;
-  description?: string;
-  price: {
-    amount: number;
-    currency: string;
-    formatted?: string;
-    min?: number;
-    max?: number;
-  };
-  safety?: {
-    toeProtection?: 'steel' | 'composite' | 'none';
-    certifications?: string[];
-    electricalHazardRated?: boolean;
-    slipResistant?: boolean;
-  };
-  garment?: {
-    weightClass?: 'lightweight' | 'midweight' | 'heavyweight';
-    season?: string[];
-    fabric?: string;
-  };
-  stock?: {
-    inStock: boolean;
-    availableQuantity?: number;
-  };
-  raw?: Record<string, any>;
-  updatedAt: Date;
 }
 
 export interface NotificationDeliveryRecord {
@@ -303,83 +179,8 @@ export interface NotificationSuppressionRecord {
   metadata?: Record<string, any>;
 }
 
-export interface NotificationCallbackRecord {
-  _id?: any;
-  tenantId: string;
-  environmentId: EnvironmentId;
-  provider: string;
-  callbackId: string;
-  deliveryId: string;
-  status: string;
-  processedAt: Date;
-  rawPayload?: any;
-}
-
-
-export interface OrderRecord {
-  _id?: any;
-  orderId: string;
-  idempotencyKey: string;
-  projectId: string;
-  environmentId?: EnvironmentId;
-  userId?: string | null;
-  status: 'pending_payment' | 'paid' | 'processing' | 'completed' | 'cancelled';
-  quoteId?: string | null;
-  items: Array<{
-    sku: string;
-    quantity: number;
-    priceCents: number;
-    name: string;
-  }>;
-  totalCents: number;
-  currency: string;
-  customerEmail?: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface QuoteRecord {
-  _id?: any;
-  quoteId: string;
-  projectId: string;
-  environmentId?: EnvironmentId;
-  userId?: string | null;
-  currency: string;
-  items: Array<{
-    sku: string;
-    quantity: number;
-    priceCents: number;
-    name: string;
-  }>;
-  totalCents: number;
-  expiresAt: Date;
-  status: 'active' | 'expired' | 'converted';
-  createdAt: Date;
-}
-
 // Enterprise Release Concepts
 export type TrafficPolicy = 'migrated' | 'canary' | 'unmigrated' | 'rollback';
-
-export interface ReleaseApproval {
-  approvedReleaseVersion: string;
-  approvedReleaseChecksum: string;
-  approvedBy: string;
-  promotedAt: Date;
-  notes?: string;
-}
-
-export interface CanaryPolicy {
-  canaryPercentage?: number; // 0 - 100
-}
-
-export interface RollbackTarget {
-  rollbackTargetVersion?: string;
-}
-
-export interface ActiveRelease {
-  version: string;
-  checksum: string;
-}
 
 export interface ReleaseActivationRecord {
   _id?: any;
@@ -397,9 +198,6 @@ export interface ReleaseActivationRecord {
   updatedAt: Date;
 }
 
-// Deprecated alias for backward compatibility
-export type DurableCutoverRecord = ReleaseActivationRecord;
-
 export interface ReleaseActivationAuditLogRecord {
   _id?: any;
   tenantId: string;
@@ -415,9 +213,6 @@ export interface ReleaseActivationAuditLogRecord {
   notes?: string;
   timestamp: Date;
 }
-
-// Deprecated alias for backward compatibility
-export type CutoverAuditLogRecord = ReleaseActivationAuditLogRecord;
 
 export interface GatewayAssertionNonceRecord {
   _id?: any;

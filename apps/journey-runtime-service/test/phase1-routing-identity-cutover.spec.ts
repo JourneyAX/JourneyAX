@@ -12,9 +12,9 @@ import {
   GatewayAssertionError,
   MongoReplayStore,
   InMemoryReplayStore,
-  CutoverRepository,
-  CutoverValidationError,
-  CutoverConflictError,
+  ReleaseActivationRepository,
+  ReleaseActivationValidationError,
+  ReleaseActivationConflictError,
   connectToDatabase,
   COLLECTION_BUSINESS_PACK_RELEASES,
   COLLECTION_BUSINESS_PACK_POINTERS,
@@ -307,13 +307,13 @@ async function runPhase1Tests() {
 
   // ── 8. Missing Cutover Record Fails Closed ──
   await test('8. Missing cutover record returns null (fails closed)', async () => {
-    const repo = new CutoverRepository(async () => {
+    const repo = new ReleaseActivationRepository(async () => {
       const { uri, dbName } = getRequiredTestMongoConfig('missing');
       const { db, client } = await connectToDatabase(uri, dbName);
       return { db, client };
     });
 
-    const record = await repo.getCutoverRecord('nonexistent_tenant_999', 'production');
+    const record = await repo.getReleaseActivation('nonexistent_tenant_999', 'production');
     assert.equal(record, null);
   });
 
@@ -323,11 +323,11 @@ async function runPhase1Tests() {
     process.env.NODE_ENV = 'production';
 
     try {
-      const repo = new CutoverRepository(async () => {
+      const repo = new ReleaseActivationRepository(async () => {
         throw new Error('Connection refused to database cluster');
       });
 
-      const res = await repo.getCutoverRecord('workweargroup', 'production');
+      const res = await repo.getReleaseActivation('workweargroup', 'production');
       assert.equal(res, null);
     } finally {
       process.env.NODE_ENV = origEnv;
@@ -362,10 +362,10 @@ async function runPhase1Tests() {
       promotedBy: 'system',
     });
 
-    const repo = new CutoverRepository(async () => ({ db, client }));
+    const repo = new ReleaseActivationRepository(async () => ({ db, client }));
 
     // Initial promote at revision 0
-    const rec1 = await repo.promoteCutoverTransactionally(tenantId, 'production', {
+    const rec1 = await repo.promoteReleaseActivation(tenantId, 'production', {
       status: 'canary',
       approvedReleaseVersion: version,
       approvedReleaseChecksum: checksum,
@@ -378,14 +378,14 @@ async function runPhase1Tests() {
     // Concurrent promote attempting revision 0 (should fail with CAS conflict)
     await assert.rejects(
       async () =>
-        await repo.promoteCutoverTransactionally(tenantId, 'production', {
+        await repo.promoteReleaseActivation(tenantId, 'production', {
           status: 'migrated',
           approvedReleaseVersion: version,
           approvedReleaseChecksum: checksum,
           expectedRevision: 0, // stale revision!
           approvedBy: 'admin2',
         }),
-      (err: any) => err instanceof CutoverConflictError
+      (err: any) => err instanceof ReleaseActivationConflictError
     );
 
     // Clean up
@@ -421,18 +421,18 @@ async function runPhase1Tests() {
       promotedBy: 'system',
     });
 
-    const repo = new CutoverRepository(async () => ({ db, client }));
+    const repo = new ReleaseActivationRepository(async () => ({ db, client }));
 
     await assert.rejects(
       async () =>
-        await repo.promoteCutoverTransactionally(tenantId, 'production', {
+        await repo.promoteReleaseActivation(tenantId, 'production', {
           status: 'migrated',
           approvedReleaseVersion: version,
           approvedReleaseChecksum: 'corrupted_checksum',
           expectedRevision: 0,
           approvedBy: 'admin',
         }),
-      (err: any) => err instanceof CutoverValidationError && err.code === 'CHECKSUM_MISMATCH'
+      (err: any) => err instanceof ReleaseActivationValidationError && err.code === 'CHECKSUM_MISMATCH'
     );
 
     await db.collection(COLLECTION_BUSINESS_PACK_RELEASES).deleteMany({ tenantId });
@@ -502,9 +502,9 @@ async function runPhase1Tests() {
       promotedBy: 'system',
     });
 
-    const repo = new CutoverRepository(async () => ({ db, client }));
+    const repo = new ReleaseActivationRepository(async () => ({ db, client }));
 
-    await repo.promoteCutoverTransactionally(tenantId, 'production', {
+    await repo.promoteReleaseActivation(tenantId, 'production', {
       status: 'migrated',
       approvedReleaseVersion: version,
       approvedReleaseChecksum: checksum,
@@ -574,19 +574,19 @@ async function runPhase1Tests() {
       promotedBy: 'system',
     });
 
-    const repo = new CutoverRepository(async () => ({ db, client }));
+    const repo = new ReleaseActivationRepository(async () => ({ db, client }));
 
     // Must reject because pointer has no checksum
     await assert.rejects(
       async () =>
-        await repo.promoteCutoverTransactionally(tenantId, 'production', {
+        await repo.promoteReleaseActivation(tenantId, 'production', {
           status: 'migrated',
           approvedReleaseVersion: version,
           approvedReleaseChecksum: releaseChecksum,
           expectedRevision: 0,
           approvedBy: 'security_auditor',
         }),
-      (err: any) => err instanceof CutoverValidationError && err.code === 'POINTER_CHECKSUM_MISSING'
+      (err: any) => err instanceof ReleaseActivationValidationError && err.code === 'POINTER_CHECKSUM_MISSING'
     );
 
     // Update pointer with wrong checksum
@@ -598,14 +598,14 @@ async function runPhase1Tests() {
     // Must reject because pointer checksum does not match approved release checksum
     await assert.rejects(
       async () =>
-        await repo.promoteCutoverTransactionally(tenantId, 'production', {
+        await repo.promoteReleaseActivation(tenantId, 'production', {
           status: 'migrated',
           approvedReleaseVersion: version,
           approvedReleaseChecksum: releaseChecksum,
           expectedRevision: 0,
           approvedBy: 'security_auditor',
         }),
-      (err: any) => err instanceof CutoverValidationError && err.code === 'POINTER_CHECKSUM_MISMATCH'
+      (err: any) => err instanceof ReleaseActivationValidationError && err.code === 'POINTER_CHECKSUM_MISMATCH'
     );
 
     await db.collection(COLLECTION_BUSINESS_PACK_RELEASES).deleteMany({ tenantId });

@@ -321,7 +321,7 @@ export async function evaluateSeedMigrationDryRun(
     md += `**Active Portfolio**: ${manifest.activePortfolio.map((e) => e.tenantId).join(', ')}\n\n`;
     md += `**Parked (excluded)**: ${manifest.parked.map((e) => e.tenantId).join(', ')}\n\n`;
     md += `> **GOVERNANCE NOTICE**: Dry-run evaluation validates candidate Business Pack schema compilation and semantic integrity. `;
-    md += `It does **not** grant cutover approval. Production routing strictly requires an approved, signed \`DurableCutoverRecord\` in \`tenant_cutovers\`. `;
+    md += `It does **not** grant cutover approval. Production routing strictly requires an approved, signed \`ReleaseActivationRecord\` in \`tenant_cutovers\`. `;
     md += `Any discovered tenant absent from the portfolio manifest is classified as \`UNREGISTERED\` and \`BLOCKED\`.\n\n---\n\n`;
 
     md += `## 1. Executive Summary\n\n`;

@@ -4,7 +4,7 @@ import {
   rollbackBusinessPack,
   PackRepository,
 } from '@journeyax/business-pack';
-import { CutoverRepository, connectToDatabase } from '@journeyax/database';
+import { ReleaseActivationRepository, connectToDatabase } from '@journeyax/database';
 import { EvaluationRunner, type RunEvaluationOptions } from '@journeyax/pack-eval';
 import { createPublicEvaluationStorage, type EvaluationStorageRequest } from './publication-evaluation-storage';
 
@@ -151,9 +151,9 @@ export class PublicationGateValidator implements ReleaseValidationPort {
         };
       }
 
-      // 4. Activate through real CutoverRepository with CAS revision control
-      const cutoverRepo = new CutoverRepository(async () => ({ db: isolatedDb, client: isolatedClient }));
-      await cutoverRepo.promoteCutover(projectId, 'test' as any, {
+      // 4. Activate through real ReleaseActivationRepository with CAS revision control
+      const activationRepo = new ReleaseActivationRepository(async () => ({ db: isolatedDb, client: isolatedClient }));
+      await activationRepo.promoteReleaseActivation(projectId, 'test' as any, {
         status: 'migrated',
         approvedReleaseVersion: candidateVersion,
         approvedReleaseChecksum: candidateChecksum,
@@ -162,7 +162,7 @@ export class PublicationGateValidator implements ReleaseValidationPort {
         notes: 'Pre-flight cutover CAS validation',
       });
 
-      const cutoverRecord = await cutoverRepo.getCutoverRecord(projectId, 'test');
+      const cutoverRecord = await activationRepo.getReleaseActivation(projectId, 'test');
       if (!cutoverRecord || cutoverRecord.status !== 'migrated' || cutoverRecord.revision !== 1) {
         return {
           passed: false,
@@ -213,7 +213,7 @@ export class PublicationGateValidator implements ReleaseValidationPort {
       });
 
       // A live activation follows the rollback as a numbered revision, back to the baseline release by its checksum.
-      const followed = await cutoverRepo.getCutoverRecord(projectId, 'test');
+      const followed = await activationRepo.getReleaseActivation(projectId, 'test');
       if (
         !followed || followed.status !== 'migrated' ||
         followed.approvedReleaseVersion !== baselineVersion || followed.approvedReleaseChecksum !== basePubResult.checksum ||
@@ -225,7 +225,7 @@ export class PublicationGateValidator implements ReleaseValidationPort {
         };
       }
 
-      await cutoverRepo.promoteCutover(projectId, 'test' as any, {
+      await activationRepo.promoteReleaseActivation(projectId, 'test' as any, {
         status: 'rollback',
         approvedReleaseVersion: baselineVersion,
         approvedReleaseChecksum: basePubResult.checksum,
@@ -234,7 +234,7 @@ export class PublicationGateValidator implements ReleaseValidationPort {
         notes: 'Pre-flight rollback CAS proof',
       });
 
-      const postRollbackRecord = await cutoverRepo.getCutoverRecord(projectId, 'test');
+      const postRollbackRecord = await activationRepo.getReleaseActivation(projectId, 'test');
       if (!postRollbackRecord || postRollbackRecord.status !== 'rollback' || postRollbackRecord.revision !== followed.revision + 1) {
         return {
           passed: false,

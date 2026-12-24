@@ -4,7 +4,7 @@ import { AddressInfo } from 'node:net';
 import { ServiceUnavailableException } from '@nestjs/common';
 import {
   verifyGatewayAssertion,
-  DurableCutoverRecord,
+  ReleaseActivationRecord,
   ReleaseActivationRepository,
   ReleaseActivationRepositoryUnavailableError,
 } from '@journeyax/database';
@@ -17,16 +17,16 @@ async function runActivationPolicySuite() {
   console.log('🧪 Running Tenant Runtime Activation & Negative Integration Suite...\n');
 
   // In-memory cutover test repository
-  const cutoverStore = new Map<string, DurableCutoverRecord>();
+  const cutoverStore = new Map<string, ReleaseActivationRecord>();
   const mockCutoverRepo: any = {
-    getCutoverRecord: async (tenantId: string, env: string = 'production') => {
+    getReleaseActivation: async (tenantId: string, env: string = 'production') => {
       const key = `${tenantId.toLowerCase()}:${env.toLowerCase()}`;
       return cutoverStore.get(key) || null;
     },
   };
 
   const activationRouter = new TenantRuntimeActivationRouter();
-  activationRouter.setCutoverRepository(mockCutoverRepo);
+  activationRouter.setReleaseActivationRepository(mockCutoverRepo);
 
   let canonicalTurnCalled = false;
 
@@ -104,12 +104,12 @@ async function runActivationPolicySuite() {
   canonicalTurnCalled = false;
 
   const failingRepo: any = {
-    getCutoverRecord: async () => {
+    getReleaseActivation: async () => {
       throw new Error('Database connection timeout (MongoDB replica set unavailable)');
     },
   };
   const failingRouter = new TenantRuntimeActivationRouter();
-  failingRouter.setCutoverRepository(failingRepo);
+  failingRouter.setReleaseActivationRepository(failingRepo);
 
   const blockedDecision = await failingRouter.resolveActivation('placemakers-migrated', 'production');
   assert.equal(blockedDecision.action, 'BLOCKED');
@@ -135,7 +135,7 @@ async function runActivationPolicySuite() {
   // ── TEST 4: Checksum/version mismatch fails closed ──
   console.log('4. Testing release version and checksum mismatch fails closed...');
   const validatingRouter = new TenantRuntimeActivationRouter();
-  validatingRouter.setCutoverRepository(mockCutoverRepo);
+  validatingRouter.setReleaseActivationRepository(mockCutoverRepo);
 
   // Mock pack release with version 1.0.0 and known checksum
   const livePack: any = {

@@ -63,8 +63,4 @@ export class InMemoryReplayStore implements ReplayStore {
     this.nonces.set(jti, expiresAt.getTime());
     return 'success';
   }
-
-  clear(): void {
-    this.nonces.clear();
-  }
 }

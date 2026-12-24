@@ -367,15 +367,13 @@ Every single repository class (e.g. `QuoteRepository`, `UserRepository`) extends
 ### Conceptual BaseRepository Implementation
 ```typescript
 // packages/database/src/base.repository.ts
-import { Collection, Document, Filter, OptionalUnlessRequiredId } from 'mongodb';
-import { getDb } from './index';
+import { Collection, Db, Document, Filter, OptionalUnlessRequiredId } from 'mongodb';
 
 export abstract class BaseRepository<T extends Document> {
-  constructor(protected readonly collectionName: string) {}
+  constructor(private readonly db: Db, protected readonly collectionName: string) {}
 
   protected async getCollection(): Promise<Collection<T>> {
-    const db = getDb();
-    return db.collection<T>(this.collectionName);
+    return this.db.collection<T>(this.collectionName);
   }
 
   /**

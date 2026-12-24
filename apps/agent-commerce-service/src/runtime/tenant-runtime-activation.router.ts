@@ -37,15 +37,8 @@ export class TenantRuntimeActivationRouter {
   private releaseLoader?: ReleaseLoader;
   private readonly runtimeUrl: string;
 
-  constructor(
-    @Optional() @Inject('RELEASE_ACTIVATION_REPOSITORY') activationRepo?: ReleaseActivationRepository,
-    @Optional() @Inject('CUTOVER_REPOSITORY') cutoverRepo?: ReleaseActivationRepository
-  ) {
-    if (activationRepo) {
-      this.activationRepo = activationRepo;
-    } else if (cutoverRepo) {
-      this.activationRepo = cutoverRepo;
-    }
+  constructor(@Optional() @Inject('RELEASE_ACTIVATION_REPOSITORY') activationRepo?: ReleaseActivationRepository) {
+    this.activationRepo = activationRepo ?? null;
     this.runtimeUrl =
       process.env.JOURNEY_RUNTIME_SERVICE_URL ||
       process.env.JOURNEY_RUNTIME_URL ||
@@ -55,14 +48,6 @@ export class TenantRuntimeActivationRouter {
 
   setReleaseActivationRepository(repo: ReleaseActivationRepository): void {
     this.activationRepo = repo;
-  }
-
-  /**
-   * Backward-compatibility alias for setReleaseActivationRepository.
-   * @deprecated Use setReleaseActivationRepository instead.
-   */
-  setCutoverRepository(repo: ReleaseActivationRepository): void {
-    this.setReleaseActivationRepository(repo);
   }
 
   setReleaseLoader(loader: ReleaseLoader): void {
@@ -94,11 +79,7 @@ export class TenantRuntimeActivationRouter {
     // 1. Authoritative durable lookup
     try {
       if (this.activationRepo) {
-        if (typeof this.activationRepo.getReleaseActivation === 'function') {
-          record = await this.activationRepo.getReleaseActivation(normTenant, normEnv);
-        } else if (typeof (this.activationRepo as any).getCutoverRecord === 'function') {
-          record = await (this.activationRepo as any).getCutoverRecord(normTenant, normEnv);
-        }
+        record = await this.activationRepo.getReleaseActivation(normTenant, normEnv);
       } else if (process.env.MONGODB_URI) {
         const { connectToDatabase, ReleaseActivationRepository: RepoClass } = await import('@journeyax/database');
         const dbName = process.env.MONGODB_DB_NAME || 'journeyx';

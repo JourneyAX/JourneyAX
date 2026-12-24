@@ -14,7 +14,6 @@ import {
 import { TurnApplicationService } from './kernel/turn-application.service';
 import {
   connectToDatabase,
-  DurableCutoverRecord,
   ReleaseActivationRecord,
   ReleaseActivationRepository,
   ReleaseActivationValidationError,
@@ -120,7 +119,7 @@ export class RuntimeService {
    * Backward-compatibility alias for setReleaseActivationRecordForTest.
    * @deprecated Use setReleaseActivationRecordForTest instead.
    */
-  setCutoverRecordForTest(record: DurableCutoverRecord): void {
+  setCutoverRecordForTest(record: ReleaseActivationRecord): void {
     this.setReleaseActivationRecordForTest(record);
   }
 
@@ -166,7 +165,7 @@ export class RuntimeService {
   async getCutoverRecord(
     tenantId: string,
     environmentId: string = 'production'
-  ): Promise<DurableCutoverRecord | null> {
+  ): Promise<ReleaseActivationRecord | null> {
     return this.getReleaseActivationRecord(tenantId, environmentId);
   }
 
@@ -270,7 +269,7 @@ export class RuntimeService {
       rollbackTargetVersion?: string;
       notes?: string;
     }
-  ): Promise<DurableCutoverRecord> {
+  ): Promise<ReleaseActivationRecord> {
     return this.persistReleaseActivationRecordTransactionally(tenantId, environmentId, cutoverData);
   }
 

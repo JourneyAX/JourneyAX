@@ -26,7 +26,7 @@ import { createHash } from 'crypto';
  * @param tenantId      - tenant identifier (normalised to lowercase)
  * @param environmentId - environment identifier (e.g. 'production')
  * @param stableKey     - workspace or session ID that anchors the sticky assignment
- * @param canaryPercentage - integer 0–100 from the DurableCutoverRecord
+ * @param canaryPercentage - integer 0–100 from the ReleaseActivationRecord
  */
 export function isInCanaryBucket(
   tenantId: string,

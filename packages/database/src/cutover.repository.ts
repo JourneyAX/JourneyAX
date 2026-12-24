@@ -5,7 +5,6 @@ import {
   COLLECTION_CUTOVER_AUDIT_LOGS,
   COLLECTION_BUSINESS_PACK_RELEASES,
   COLLECTION_BUSINESS_PACK_POINTERS,
-  DurableCutoverRecord,
   ReleaseActivationRecord,
   ReleaseActivationAuditLogRecord,
   TrafficPolicy,
@@ -23,18 +22,12 @@ export interface PromoteReleaseActivationParams {
   notes?: string;
 }
 
-// Deprecated alias for backward compatibility
-export type PromoteCutoverParams = PromoteReleaseActivationParams;
-
 export class ReleaseActivationValidationError extends Error {
   constructor(message: string, public readonly code: string = 'VALIDATION_FAILED') {
     super(message);
     this.name = 'ReleaseActivationValidationError';
   }
 }
-
-// Deprecated alias for backward compatibility
-export const CutoverValidationError = ReleaseActivationValidationError;
 
 export class ReleaseActivationConflictError extends Error {
   constructor(message: string) {
@@ -43,18 +36,12 @@ export class ReleaseActivationConflictError extends Error {
   }
 }
 
-// Deprecated alias for backward compatibility
-export const CutoverConflictError = ReleaseActivationConflictError;
-
 export class ReleaseActivationRepositoryUnavailableError extends Error {
   constructor(message: string, public readonly cause?: any) {
     super(message);
     this.name = 'ReleaseActivationRepositoryUnavailableError';
   }
 }
-
-// Deprecated alias for backward compatibility
-export const CutoverRepositoryUnavailableError = ReleaseActivationRepositoryUnavailableError;
 
 /**
  * ReleaseActivationRepository
@@ -79,11 +66,6 @@ export class ReleaseActivationRepository {
   ): Promise<ReleaseActivationRecord | null> {
     const normTenant = (tenantId || '').trim().toLowerCase();
     const normEnv = (environmentId || 'production').trim().toLowerCase();
-
-    // If subclass overrode getCutoverRecord, delegate to preserve compatibility
-    if (this.getCutoverRecord !== ReleaseActivationRepository.prototype.getCutoverRecord) {
-      return this.getCutoverRecord(normTenant, normEnv);
-    }
 
     try {
       const { db } = await this.dbProvider();
@@ -120,17 +102,6 @@ export class ReleaseActivationRepository {
         err
       );
     }
-  }
-
-  /**
-   * Backward-compatibility alias for getReleaseActivation.
-   * @deprecated Use getReleaseActivation instead.
-   */
-  async getCutoverRecord(
-    tenantId: string,
-    environmentId: string = 'production'
-  ): Promise<DurableCutoverRecord | null> {
-    return this.getReleaseActivation(tenantId, environmentId);
   }
 
   /**
@@ -344,32 +315,4 @@ export class ReleaseActivationRepository {
       await session.endSession();
     }
   }
-
-  /**
-   * Backward-compatibility alias for promoteReleaseActivation.
-   * @deprecated Use promoteReleaseActivation instead.
-   */
-  async promoteCutover(
-    tenantId: string,
-    environmentId: EnvironmentId,
-    params: PromoteCutoverParams
-  ): Promise<DurableCutoverRecord> {
-    return this.promoteReleaseActivation(tenantId, environmentId, params);
-  }
-
-  /**
-   * Backward-compatibility alias for promoteReleaseActivation.
-   * @deprecated Use promoteReleaseActivation instead.
-   */
-  async promoteCutoverTransactionally(
-    tenantId: string,
-    environmentId: EnvironmentId,
-    params: PromoteCutoverParams
-  ): Promise<DurableCutoverRecord> {
-    return this.promoteReleaseActivation(tenantId, environmentId, params);
-  }
 }
-
-// Backward-compatibility alias for CutoverRepository
-export const CutoverRepository = ReleaseActivationRepository;
-export type CutoverRepository = ReleaseActivationRepository;

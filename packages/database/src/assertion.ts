@@ -65,8 +65,6 @@ export interface GatewayAssertionPayload {
   jti: string;
 }
 
-export type GatewayAssertionClaims = GatewayAssertionPayload;
-
 export interface SignGatewayAssertionOptions {
   ttlSeconds?: number;
   jti?: string;

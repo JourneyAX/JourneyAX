@@ -9,7 +9,7 @@ export * from './replay.store';
 export * from './cutover.repository';
 export * from './commerce.repository';
 
-type Connection = { client: MongoClient; ready: boolean; connection: Promise<MongoClient>; databases: Map<string, Db> };
+type Connection = { client: MongoClient; connection: Promise<MongoClient>; databases: Map<string, Db> };
 
 /** Pools are keyed by the complete URI. Two source connections never silently share the first cluster opened. */
 export class MongoConnectionPool {
@@ -20,10 +20,10 @@ export class MongoConnectionPool {
     let entry = this.entries.get(uri);
     if (!entry) {
       const client = this.factory(uri);
-      entry = { client, ready: false, databases: new Map(), connection: Promise.resolve(client) };
+      entry = { client, databases: new Map(), connection: Promise.resolve(client) };
       const current = entry;
       this.entries.set(uri, entry);
-      entry.connection = client.connect().then(() => { current.ready = true; return client; }).catch(async error => {
+      entry.connection = client.connect().catch(async error => {
         if (this.entries.get(uri) === current) this.entries.delete(uri);
         await client.close().catch(() => {});
         throw error;
@@ -31,11 +31,6 @@ export class MongoConnectionPool {
     }
     await entry.connection;
     return { client: entry.client, db: this.database(entry, database) };
-  }
-  get(database: string, uri?: string): Db {
-    const entry = uri ? this.entries.get(uri) : this.entries.size === 1 ? [...this.entries.values()][0] : undefined;
-    if (!entry?.ready) throw new Error('No unambiguous connected MongoDB source. Name its URI or call connectToDatabase first.');
-    return this.database(entry, database);
   }
   private database(entry: Connection, name: string): Db {
     let db = entry.databases.get(name);
@@ -55,6 +50,5 @@ export async function connectToDatabase(uri: string, dbName = process.env.MONGOD
   if (testDbInstance) return { client: testDbInstance.client || ({} as any), db: testDbInstance.db || testDbInstance };
   return pool.connect(uri, dbName);
 }
-export function getDb(dbName = process.env.MONGODB_DB_NAME || 'journeyx', uri = process.env.MONGODB_URI): Db { return pool.get(dbName, uri); }
 export async function closeDatabase(): Promise<void> { await pool.close(); }
 export * from './service-identity';

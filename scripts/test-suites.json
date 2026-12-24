@@ -14,6 +14,7 @@
       "jax-iq",
       "jax-iq-service",
       "database",
+      "cache",
       "project-service",
       "journey-runtime-service",
       "api-gateway",
@@ -92,6 +93,10 @@
     },
     "capability-sdk": {
       "cwd": "packages/capability-sdk",
+      "command": "npm test"
+    },
+    "cache": {
+      "cwd": "packages/cache",
       "command": "npm test"
     },
     "database": {
