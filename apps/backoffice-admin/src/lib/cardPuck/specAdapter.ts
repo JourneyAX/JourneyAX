@@ -6,9 +6,7 @@
  * the only place those two shapes meet — Mongo and the storefront never see Puck.
  */
 import type { Spec } from "@json-render/core";
-
-/** Same set as LAYOUT_PRIMITIVE_NAMES in ui-cards/react — kept here so the adapter stays React-free. */
-const LAYOUT_PRIMITIVE_NAMES = ["Box", "Card", "Grid"] as const;
+import { LAYOUT_PRIMITIVE_NAMES } from "@journeyax/ui-cards";
 
 export type PuckNode = {
   type: string;
@@ -52,21 +50,25 @@ function cleanProps(raw: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-function elementToNode(spec: Spec, key: string, seen: Set<string>): PuckNode {
-  if (seen.has(key)) {
-    return { type: "Box", props: { id: `jx-${key}`, jxId: key } };
+function elementToNode(spec: Spec, key: string, ancestors: Set<string>, used: Set<string>): PuckNode {
+  // Puck needs a unique node per placement, even when two parents reference the same element.
+  let editorKey = key;
+  if (used.has(editorKey)) {
+    let revision = 2;
+    do {
+      editorKey = `${key}-${revision++}`;
+    } while (used.has(editorKey) || Object.hasOwn(spec.elements, editorKey));
   }
-  seen.add(key);
-  const el = spec.elements[key];
+  used.add(editorKey);
+  const identity = { id: `jx-${editorKey}`, jxId: editorKey };
+  const el = ancestors.has(key) ? undefined : spec.elements[key];
   if (!el || typeof el !== "object") {
-    return { type: "Box", props: { id: `jx-${key}`, jxId: key } };
+    return { type: "Box", props: identity };
   }
+  ancestors.add(key);
+  const toChild = (child: string) => elementToNode(spec, String(child), ancestors, used);
   const type = typeof el.type === "string" ? el.type : "Box";
-  const props: Record<string, unknown> = {
-    ...clone(el.props || {}),
-    id: `jx-${key}`,
-    jxId: key,
-  };
+  const props: Record<string, unknown> = { ...clone(el.props || {}), ...identity };
   if (el.repeat) props.jxRepeat = clone(el.repeat);
   if (el.visible !== undefined) props.jxVisible = clone(el.visible);
   if (el.on) props.jxOn = clone(el.on);
@@ -74,13 +76,14 @@ function elementToNode(spec: Spec, key: string, seen: Set<string>): PuckNode {
 
   const childKeys = Array.isArray(el.children) ? el.children : [];
   if (LAYOUT.has(type) || childKeys.length) {
-    props.jxChildren = childKeys.map((c) => elementToNode(spec, String(c), seen));
+    props.jxChildren = childKeys.map(toChild);
   }
   for (const slot of SLOT_NAMES[type] || []) {
     const puckKey = slot === "header" ? "jxHeader" : slot === "footer" ? "jxFooter" : `jxSlot_${slot}`;
     const ids = el.slots?.[slot];
-    props[puckKey] = Array.isArray(ids) ? ids.map((c) => elementToNode(spec, String(c), seen)) : [];
+    props[puckKey] = Array.isArray(ids) ? ids.map(toChild) : [];
   }
+  ancestors.delete(key);
   return { type, props };
 }
 
@@ -90,7 +93,7 @@ export function specToPuckData(spec: Spec | null | undefined): PuckData {
   if (!rootEl) return EMPTY_PUCK_DATA;
   return {
     root: { props: {} },
-    content: [elementToNode(spec, spec.root, new Set())],
+    content: [elementToNode(spec, spec.root, new Set(), new Set())],
   };
 }
 

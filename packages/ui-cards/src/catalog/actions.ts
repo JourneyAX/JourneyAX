@@ -75,5 +75,3 @@ export const actions = {
     params: z.object({ statePath: z.string(), value: z.unknown() }),
   },
 } as const;
-
-export type ActionName = keyof typeof actions;

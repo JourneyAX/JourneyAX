@@ -8,15 +8,8 @@
  */
 import { z } from 'zod';
 
-export const ProductRef = z.object({
-  sku: z.string(),
-  reason: z.string().optional(),
-  recommended: z.boolean().optional(),
-  qty: z.number().int().min(1).optional(),
-});
-
 /** Enriched product as the server joins it from the catalogue. */
-export const ProductFact = z.object({
+const ProductFact = z.object({
   sku: z.string(),
   title: z.string(),
   description: z.string().optional(),
@@ -76,9 +69,7 @@ const ReviewRow = z.object({
   hasAdd: z.boolean(),
 });
 const ReviewSection = z.object({ title: z.string(), summary: z.string(), ok: z.boolean(), warn: z.boolean(), rows: z.array(ReviewRow) });
-export type ProductFact = z.infer<typeof ProductFact>;
-
-export const QuoteLine = ProductFact.extend({
+const QuoteLine = ProductFact.extend({
   qty: z.number().int().min(1),
   lineTotal: z.number().nullable().optional(),
   note: z.string().optional(),
@@ -87,7 +78,7 @@ export const QuoteLine = ProductFact.extend({
   branchStock: z.string().optional(),
 });
 
-export const QuoteTotals = z.object({
+const QuoteTotals = z.object({
   subtotal: z.number(),
   discount: z.number().optional(),
   tax: z.number().optional(),

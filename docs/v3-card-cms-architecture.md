@@ -16,14 +16,13 @@ Data was segregated by projectId; code was not.
    - `catalog/actions.ts` — 13 named actions a card may raise (selectItem, viewProduct, addToCart,
      addAllToCart, removeFromCart, setQuantity, sendMessage, openPanel, checkout, chooseOption,
      selectBranch, openUrl, setState).
-   - `catalog/card-types.ts` — 17 card types + zod state contracts: hero, clarify, products, productDetail,
-     comparison, bundle, quote, cart, orderStatus, guide, plan, accessories, warranty, fitment, disclosure,
-     suggestions, working. `CardInstance = { id, cardType, state, variant?, streamId?, createdAt? }`.
+   - `catalog/card-types.ts` — `CARD_TYPES` defines the available cards and their Zod state contracts.
+     `CardInstance = { id, cardType, state, variant?, streamId?, createdAt? }`.
    - `templates/defaults.ts` — `DEFAULT_TEMPLATES: Record<CardType, Spec>` (json-render flat specs).
    - `theme/tokens.ts` — `ThemeTokens`, `DEFAULT_TOKENS`, `mergeTokens`, `tokensToCssVars` (`--jx-*`),
      `applyTokens`, `CardSettings`, `UiTheme`.
-   - `react.tsx` — `CardRenderer({ template, state, settings?, onAction?, loading?, stateKey? })`,
-     `CatalogRenderer`, `JxIcon`. Import from `@journeyax/ui-cards/react`.
+   - `react.tsx` — `CardRenderer({ template, state, settings?, onAction?, loading?, stateKey? })`.
+     Studio also uses `PrimitiveView` for individual nodes in its visual editor. Import from `@journeyax/ui-cards/react`.
    - `styles.css` — base styles for primitives; import once per app: `import '@journeyax/ui-cards/styles.css'`.
 3. **json-render** (`@json-render/core`, `@json-render/react` 0.20) renders `template + state` at runtime.
    Bindings: `{ "$state": "/path" }`, `{ "$item": "field" }` inside `repeat`, `{ "$template": "…${/path}…" }`,

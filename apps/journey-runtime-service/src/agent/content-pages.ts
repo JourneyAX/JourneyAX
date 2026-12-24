@@ -64,7 +64,10 @@ export function contentPageFromRow(row: any): Omit<ContentPageRecord, 'tenantId'
   };
 }
 
-const wordsOf = (value: string): string[] => (value.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((word) => word.length > 2);
+const wordsOf = (value: string): string[] => {
+  const words: string[] = value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.filter((word) => word.length > 2);
+};
 const sameWord = (a: string, b: string) => {
   if (a === b) return true;
   const [short, long] = a.length <= b.length ? [a, b] : [b, a];

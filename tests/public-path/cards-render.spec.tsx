@@ -4,11 +4,12 @@ import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createSuite } from '@journeyax/test-support';
-import { CARD_TYPES, DEFAULT_TEMPLATES, DEFAULT_TOKENS, getDefaultTemplate, mergeTokens, tokensToCssVars, cssVarsToString } from '@journeyax/ui-cards';
+import { CARD_TYPES, DEFAULT_TEMPLATES, DEFAULT_TOKENS, mergeTokens, tokensToCssVars, type CardType } from '@journeyax/ui-cards';
 import { CardRenderer } from '@journeyax/ui-cards/react';
 import { answerLabel, answerSummary } from '@journeyax/ui-cards/answers';
 import { runCanary } from '../../packages/canary/src';
 import { sampleStateFor } from '../../apps/backoffice-admin/src/lib/cardSampleState';
+import { resolveTemplate } from '../../apps/journeyax-web/src/lib/cards/resolveTemplate';
 import { startPublicPath } from './harness';
 
 /**
@@ -90,7 +91,7 @@ async function main() {
       assert.doesNotMatch(render(cardType, sampleFor(cardType)).replace(/--jx-[a-z0-9-]+:[^;"]+/g, ''), /#[0-9a-f]{3,8}\b|rgba?\(/i, `${cardType} has a hard-coded colour in its markup`);
     }
     const branded = mergeTokens({ colors: { brand: '#0B5FFF', accent: '#FF6A00' } } as any);
-    assert.match(cssVarsToString(tokensToCssVars(branded)), /--jx-color-brand:#0B5FFF/);
+    assert.equal(tokensToCssVars(branded)['--jx-color-brand'], '#0B5FFF');
     assert.match(render('products', [...seen.values()].find((card) => card.cardType === 'products')!.state, branded), /--jx-color-brand:#0B5FFF/);
   });
 
@@ -108,12 +109,34 @@ async function main() {
     assert.equal(answerSummary([rooms], { rooms: 'kitchen, bath' }), 'Which rooms? → kitchen, bath');
   });
 
-  await suite.test('every platform card type has a valid sample, renders, and its default template only binds fields its schema declares', () => {
-    for (const [cardType, definition] of Object.entries(CARD_TYPES as Record<string, any>)) {
+  await suite.test('published template overrides render with merchant tokens and editor primitives beyond the defaults', () => {
+    const merchantTemplate = {
+      root: 'root',
+      elements: {
+        root: { type: 'Box', props: { bg: 'surface' }, children: ['heading', 'divider', 'progress'] },
+        heading: { type: 'Text', props: { text: { $state: '/heading' } } },
+        divider: { type: 'Divider', props: {} },
+        progress: { type: 'Progress', props: { value: 65 } },
+      },
+    };
+    const template = resolveTemplate({ cardTemplates: { products: { cardType: 'products', spec: merchantTemplate } } }, 'products');
+    const heading = 'Merchant catalogue';
+    const tokens = mergeTokens({ colors: { ...DEFAULT_TOKENS.colors, surface: '#EDF4FF' } });
+    const html = render('products', { heading }, tokens, template);
+    assert.match(html, /Merchant catalogue/);
+    assert.match(html, /class="jx-divider"/);
+    assert.match(html, /class="jx-progress-fill" style="width:65%"/);
+    assert.match(html, /--jx-color-surface:#EDF4FF/);
+    assert.equal(resolveTemplate({}, 'products'), DEFAULT_TEMPLATES.products);
+  });
+
+  await suite.test('every platform card type has a valid sample and renders with its default template', () => {
+    for (const cardType of Object.keys(CARD_TYPES) as CardType[]) {
+      const definition = CARD_TYPES[cardType];
       const sample = sampleFor(cardType);
       const parsed = definition.state.safeParse(sample);
       assert.ok(parsed.success, `${cardType} sample: ${parsed.success ? '' : parsed.error.issues[0]?.message}`);
-      assert.ok(getDefaultTemplate(cardType as any), `${cardType} has a default template`);
+      assert.ok(DEFAULT_TEMPLATES[cardType], `${cardType} has a default template`);
       assert.doesNotMatch(text(render(cardType, parsed.data)), /undefined|NaN|\[object Object\]/, cardType);
     }
   });

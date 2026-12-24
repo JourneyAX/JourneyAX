@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CardRenderer } from '@journeyax/ui-cards/react';
-import { CARD_TYPES, actions, getDefaultTemplate } from '@journeyax/ui-cards';
+import { CARD_TYPES, DEFAULT_TEMPLATES, actions } from '@journeyax/ui-cards';
 
 let passed = 0;
 const check = (name: string, fn: () => void) => { fn(); passed++; console.log(`  ✓ ${name}`); };
@@ -18,7 +18,7 @@ const state = {
   details: [{ label: 'Action', value: 'Hand off to human' }, { label: 'Reason', value: 'wants a person' }],
   allowLabel: 'Allow', denyLabel: 'Not now', allowedText: 'You allowed this.', deniedText: 'You chose not to.', pending: true,
 };
-const render = (over: Record<string, unknown> = {}) => renderToStaticMarkup(React.createElement(CardRenderer as any, { template: getDefaultTemplate('confirm' as any), state: { ...state, ...over }, onAction: () => {} }));
+const render = (over: Record<string, unknown> = {}) => renderToStaticMarkup(React.createElement(CardRenderer, { template: DEFAULT_TEMPLATES.confirm, state: { ...state, ...over }, onAction: () => {} }));
 
 check('the card type exists, its state is checked, and the answer is an action the page understands', () => {
   assert.ok((CARD_TYPES as any).confirm, 'a card type');
@@ -41,7 +41,7 @@ check('once answered the buttons are gone and what the person chose is written i
 });
 
 check('each button sends the confirmation id from the card and its own choice, nothing else', () => {
-  const text = JSON.stringify(getDefaultTemplate('confirm' as any));
+  const text = JSON.stringify(DEFAULT_TEMPLATES.confirm);
   const allow = text.match(/"label":\{"\$state":"\/allowLabel"\}[\s\S]*?"decision":"allow"/);
   const deny = text.match(/"label":\{"\$state":"\/denyLabel"\}[\s\S]*?"decision":"deny"/);
   assert.ok(allow && deny, 'an Allow and a Not now button');

@@ -2,7 +2,7 @@
  * Schema placement: Price and the add-to-cart button belong inside the product card.
  *   npx tsx apps/backoffice-admin/src/lib/cardPuck/dropInsert.test.ts
  */
-import { DEFAULT_TEMPLATES } from "@journeyax/ui-cards";
+import { DEFAULT_TEMPLATES, LAYOUT_PRIMITIVE_NAMES } from "@journeyax/ui-cards";
 import { restoreElement, schemaElements } from "./dropInsert";
 import { puckDataToSpec, specToPuckData, type PuckData, type PuckNode } from "./specAdapter";
 
@@ -35,20 +35,23 @@ function strip(list: PuckNode[] | undefined, key: string): boolean {
 const data = specToPuckData(DEFAULT_TEMPLATES.products);
 const elements = schemaElements(data.content);
 const price = elements.find((el) => el.key === "p-price");
-const add = elements.find((el) => el.key === "p-cta");
-const addAll = elements.find((el) => el.key === "addall");
+const add = elements.find((el) => el.key === "p-add");
+const bundleElements = schemaElements(specToPuckData(DEFAULT_TEMPLATES.bundle).content);
+const addAll = bundleElements.find((el) => el.key === "addall");
 check("price is a schema element", !!price);
 check("price can only come back inside the product card", price?.homeKey === "p-card");
 check("add to cart can only come back inside the product card", add?.homeKey === "p-card" && add?.label === "Add");
-check("add all does not belong inside the product card", !!addAll && addAll.homeKey !== "p-card");
-check("layout boxes are not draggable elements", elements.every((el) => !["Box", "Card", "Grid"].includes(el.type)));
+check("add all belongs in the bundle footer", addAll?.homeKey === "foot" && !elements.some((el) => el.key === "addall"));
+const layout = new Set<string>(LAYOUT_PRIMITIVE_NAMES);
+check("layout containers are not listed as insertable content", [...elements, ...bundleElements].every((el) => !layout.has(el.type)));
 
 const removed = JSON.parse(JSON.stringify(data)) as PuckData;
 check("price can be removed", strip(removed.content, "p-price"));
 const restored = restoreElement(removed, price!);
 const spec = puckDataToSpec(restored!);
-const foot = spec.elements["p-foot"]?.children || [];
-check("price returns to the product card footer, ahead of the button", foot[0] === "p-price" && foot[1] === "p-cta", JSON.stringify(foot));
+const children = spec.elements["p-card"]?.children || [];
+check("price returns to its original place in the product card",
+  JSON.stringify(children) === JSON.stringify(DEFAULT_TEMPLATES.products.elements["p-card"].children), JSON.stringify(children));
 check("restored price still reads the item price", (spec.elements["p-price"]?.props?.amount as { $item?: string })?.$item === "price");
 check("restoring a price that is already there does nothing", restoreElement(data, price!) === null);
 

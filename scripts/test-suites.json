@@ -63,6 +63,7 @@
       "tsc:agent-commerce-service",
       "tsc:journeyax-web",
       "tsc:backoffice-admin",
+      "tsc:ui-cards",
       "tsc:canary",
       "tsc:public-path",
       "tsc:ingestion",
@@ -129,7 +130,11 @@
     },
     "backoffice-admin": {
       "cwd": "apps/backoffice-admin",
-      "command": "npm test"
+      "command": "npm test && node --import tsx src/lib/cardPuck/specAdapter.test.ts && node --import tsx src/lib/cardPuck/dropInsert.test.ts"
+    },
+    "tsc:ui-cards": {
+      "cwd": "packages/ui-cards",
+      "command": "npx tsc --noEmit -p ."
     },
     "tsc:shared-types": {
       "cwd": "packages/shared-types",

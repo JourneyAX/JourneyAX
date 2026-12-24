@@ -12,17 +12,19 @@
  */
 import { z } from 'zod';
 
+export const LAYOUT_PRIMITIVE_NAMES = ['Box', 'Card', 'Grid', 'Carousel'] as const;
+
 /** A prop that may be a literal or a json-render expression. */
 const dyn = <T extends z.ZodTypeAny>(inner: T) =>
   z.union([inner, z.record(z.string(), z.unknown())]);
 
-export const tone = z.enum([
+const tone = z.enum([
   'default', 'muted', 'accent', 'success', 'warning', 'danger', 'inverse', 'brand',
 ]);
-export const size = z.enum(['xs', 'sm', 'md', 'lg', 'xl']);
-export const spacing = z.enum(['0', 'xs', 'sm', 'md', 'lg', 'xl']);
-export const radius = z.enum(['none', 'sm', 'md', 'lg', 'pill']);
-export const shadow = z.enum(['none', 'sm', 'md', 'lg']);
+const size = z.enum(['xs', 'sm', 'md', 'lg', 'xl']);
+const spacing = z.enum(['0', 'xs', 'sm', 'md', 'lg', 'xl']);
+const radius = z.enum(['none', 'sm', 'md', 'lg', 'pill']);
+const shadow = z.enum(['none', 'sm', 'md', 'lg']);
 
 /** Raw CSS escape hatch for CMS authors; tokens are still preferred. */
 const rawStyle = z.record(z.string(), z.union([z.string(), z.number()])).optional();
@@ -324,5 +326,3 @@ export const primitives = {
     }),
   },
 } as const;
-
-export type PrimitiveName = keyof typeof primitives;

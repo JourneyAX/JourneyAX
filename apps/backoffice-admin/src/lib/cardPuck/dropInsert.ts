@@ -3,9 +3,10 @@
  * where they are allowed to sit. A Price that lives in the product card can
  * only be dropped back inside that card, and it returns to its original slot.
  */
+import { LAYOUT_PRIMITIVE_NAMES } from "@journeyax/ui-cards";
 import type { PuckData, PuckNode } from "./specAdapter";
 
-const LAYOUT = new Set(["Box", "Card", "Grid"]);
+const LAYOUT = new Set<string>(LAYOUT_PRIMITIVE_NAMES);
 const SLOT_KEYS = ["jxChildren", "jxHeader", "jxFooter"] as const;
 
 export type SchemaElement = {

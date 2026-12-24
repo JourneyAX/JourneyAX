@@ -189,3 +189,26 @@ Removed an unused synchronous MongoDB getter, duplicate activation wrappers, unu
 Cache now escapes key components to avoid delimiter collisions. Some existing Redis keys will miss once after upgrade and expire on their original TTL. Concurrent reads share one load per key, and invalidation prevents earlier loads in the same process from repopulating stale entries. Product Service invalidates after catalogue writes, including partially completed batches. Redis invalidation clears shared keys. In-flight loads in another process remain governed by the configured TTL.
 
 The full build passed **25/25 targets**, and the regression runner passed **69/69 suites**, including the existing MongoDB isolation tests and the new Cache suite. A read-only MongoDB check verified connection reuse and matched the published PlaceMakers DEV **1.3.74** checksum to its activation record. A temporary local Redis instance verified cross-process reads, TTL, refresh, project isolation, invalidation and source fallback during an outage.
+
+## Design System and UI Cards
+
+The standalone `packages/design-system` workspace was retired in `4bfaa8a`. Go and Studio both import `@journeyax/ui-cards/styles.css`. Go applies the configured theme to the page, and Studio applies the selected theme to its preview. Project Service validates the merchant's template against the shared catalogue. Go resolves the published template first and uses the platform default when the merchant has no override.
+
+The audit checked 84 named declarations, the renderer registry, default template trees, stylesheet selectors, and Studio's dynamically selected primitives and actions.
+
+| File | What V7 uses |
+|---|---|
+| `src/index.ts` and `package.json` | Root exports serve Runtime, Project Service, Go, Studio and Canary. Browser consumers use the `react`, `answers`, and `styles.css` entry points. Removed unused `catalog` subpath and the three re-export files. |
+| `src/catalog/card-types.ts` | `CARD_TYPES` validates card state, `CARD_TYPE_NAMES` populates authoring and runtime choices, and the shared `CardInstance` now supplies Go's card type and state. The live schemas retain their product, quote and totals definitions. Removed the unused `ProductRef` schema. |
+| `src/catalog/primitives.ts` | `primitives` is the editor and validation catalogue. `dyn` accepts literal and data-bound props, and the shared value-action fields wire input controls. Studio uses one shared list of layout containers. All 26 primitives remain available to saved templates, including Divider, Spacer, Progress and Swatches. |
+| `src/catalog/actions.ts` | The 17 action definitions feed the renderer and Project Service validation. This includes cart changes, product details, confirmations, forms and branch selection. |
+| `src/templates/defaults.ts` | `DEFAULT_TEMPLATES` supplies 25 default specs. The state and item binding helpers compose the shared product tiles, accessory rows, pre-payment review, quote lines and totals. Removed an unused getter and options with no callers. |
+| `src/theme/tokens.ts` and `styles.css` | `mergeTokens` overlays the merchant's theme, `tokensToCssVars` binds preview styles, and `applyTokens` applies the storefront theme. The stylesheet uses those variables for card surfaces, images, typography and controls. Removed a CSS string serializer used only in a test. |
+| `src/react.tsx` | `CardRenderer` applies state and settings, and resolves repeat bindings for actions. `PrimitiveView` renders nodes in the visual editor. Currency, icons, image fallbacks, question inputs, carousel navigation and action emission remain inside the renderer. Catalog initialization now lives with the renderer, and its internal helpers are private. |
+| `src/answers.ts` and `src/forms.ts` | Answer labels and summaries carry clarification choices back into the conversation. `nearbyInRange` offers a numeric correction. `cleanText` and `validateFormValues` share the same rules between the storefront and server. |
+
+Commerce Service no longer declares a direct UI Cards dependency. Runtime handles card creation and validation. A before-and-after comparison found identical default templates, state schemas, primitive definitions, action schemas and default theme tokens.
+
+Studio's visual editor now preserves both placements when a template reuses an element, such as the product-detail tile shared by Suggestions and Similar Products. Saving from the editor gives each placement its own node ID and keeps its contents, bindings and actions. The regular test runner now checks all 25 Studio template round trips, editor placement rules and the UI Cards package typecheck.
+
+The uncached monorepo build passed **25/25 targets**, and the full test runner passed **70/70 suites**. Offline Chromium verified storefront theme changes, scoped Studio preview colours, a white product-image background with the white surface token, both carousels after an editor round trip, and cart and clarification button payloads. Two guide and content-page tokenizers use explicit array types for the public-path typecheck. The guide and content-page tests passed with the same search behaviour.

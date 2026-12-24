@@ -140,7 +140,10 @@ export function splitPassages(text: string, maxChars = DEFAULT_PASSAGE_CHARS): s
   return passages;
 }
 
-const tokensOf = (value: string): string[] => (value.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((token) => token.length > 2);
+const tokensOf = (value: string): string[] => {
+  const tokens: string[] = value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return tokens.filter((token) => token.length > 2);
+};
 
 /** Two words are the same word when they are equal, or when the shorter is the start of the longer and adds only an ending (fix, fixed, fixing; fastener, fasteners; reposition, repositionable). */
 const sameWord = (a: string, b: string) => {

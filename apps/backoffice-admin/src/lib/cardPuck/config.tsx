@@ -1,8 +1,8 @@
 "use client";
 
 import type { Config } from "@puckeditor/core";
-import { primitives } from "@journeyax/ui-cards";
-import { LAYOUT_PRIMITIVE_NAMES, PrimitiveView } from "@journeyax/ui-cards/react";
+import { LAYOUT_PRIMITIVE_NAMES, primitives } from "@journeyax/ui-cards";
+import { PrimitiveView } from "@journeyax/ui-cards/react";
 import { RepeatScope, firstRepeatItem, resolveDisplayProps, useRepeatItem } from "./fields";
 
 const LAYOUT = new Set<string>(LAYOUT_PRIMITIVE_NAMES);

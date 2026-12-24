@@ -21,9 +21,8 @@ const el = (type: string, props: Record<string, unknown> = {}, extra: Partial<El
 const spec = (root: string, elements: Record<string, El>): Spec => ({ root, elements });
 
 /* ---------- shared fragments ---------- */
-const productTile = (prefix: string, opts: { showReason?: boolean; cta?: 'addToCart' | 'selectItem' | 'viewProduct' } = {}): Record<string, El> => {
+const productTile = (prefix: string): Record<string, El> => {
   const k = (s: string) => `${prefix}-${s}`;
-  const cta = opts.cta || 'selectItem';
   return {
     // Compact tile — three across inside a 620px conversation column, a short
     // 4:3 picture (or icon when the catalogue has none), name, the agent's
@@ -46,13 +45,13 @@ const productTile = (prefix: string, opts: { showReason?: boolean; cta?: 'addToC
     [k('price')]: el('Price', { amount: I('price'), currency: I('currency'), compareAt: I('compareAtPrice'), size: 'md' }),
     // The tap carries the product's NAME too, so the thread reads "Add The
     // Raid Playmat (SKU …) to my bag." rather than a bare code.
-    [k('cta')]: el('Button', { label: cta === 'addToCart' ? 'Add' : 'Choose', variant: 'primary', size: 'sm', icon: cta === 'addToCart' ? 'cart' : 'check' }, {
-      on: { press: { action: cta, params: { sku: I('sku'), qty: 1, title: I('title') } } },
+    [k('cta')]: el('Button', { label: 'Add', variant: 'primary', size: 'sm', icon: 'cart' }, {
+      on: { press: { action: 'addToCart', params: { sku: I('sku'), qty: 1, title: I('title') } } },
       visible: [{ $item: 'inBag', neq: true }],
     }),
     // Once the SKU is in the bag the storefront flags the item (`inBag`) and
     // the button says so — pressing it again opens the bag.
-    [k('done')]: el('Button', { label: cta === 'addToCart' ? 'Added ✓' : 'Chosen ✓', variant: 'secondary', size: 'sm', icon: 'check' }, {
+    [k('done')]: el('Button', { label: 'Added ✓', variant: 'secondary', size: 'sm', icon: 'check' }, {
       on: { press: { action: 'openPanel', params: { panel: 'quote' } } },
       visible: [{ $item: 'inBag', eq: true }],
     }),
@@ -169,7 +168,7 @@ const quoteLine = (prefix: string): Record<string, El> => {
   };
 };
 
-const totalsBlock = (prefix: string, _ctaLabel = 'Approve & pay securely'): Record<string, El> => {
+const totalsBlock = (prefix: string): Record<string, El> => {
   const k = (s: string) => `${prefix}-${s}`;
   return {
     [k('bar')]: el('Box', { direction: 'row', align: 'center', justify: 'between', gap: 'lg', wrap: true, pad: 'md', border: true, bg: 'surface', radius: 'md' }, { children: [k('figs'), k('actions')] }),
@@ -181,9 +180,7 @@ const totalsBlock = (prefix: string, _ctaLabel = 'Approve & pay securely'): Reco
     [k('totl')]: el('Text', { text: 'Total', variant: 'label', tone: 'accent' }),
     [k('totv')]: el('Price', { amount: S('/totals/total'), currency: S('/totals/currency'), size: 'xl' }),
     [k('actions')]: el('Box', { direction: 'row', gap: 'sm', align: 'center' }, { children: [k('cta')] }),
-    // The closing CTA reads from state (mapQuoteCard sets it per commerce mode:
-    // "Checkout" for a retail bag, "Approve & pay securely" for a trade quote);
-    // the literal is only the fallback when a tenant template omits it.
+    // The storefront supplies the action label in the card state.
     [k('cta')]: el('Button', { label: S('/ctaLabel'), variant: 'primary', size: 'lg', iconRight: 'chevron-right', loading: S('/ordering') }, { on: { press: { action: 'checkout' } } }),
   };
 };
@@ -333,7 +330,7 @@ export const DEFAULT_TEMPLATES: Record<CardType, Spec> = {
     title: el('Text', { text: S('/heading'), variant: 'title' }),
     why: el('Text', { text: S('/why'), variant: 'body', tone: 'muted' }, { visible: [S('/why')] }),
     grid: el('Carousel', { itemWidth: '230px', gap: 'md', label: 'Everything you need' }, { children: ['b-card'], repeat: { statePath: '/items', key: 'sku' } }),
-    ...productTile('b', { cta: 'addToCart' }),
+    ...productTile('b'),
     foot: el('Box', { direction: 'row', justify: 'between', align: 'center', gap: 'md', wrap: true }, { children: ['tot', 'addall'] }),
     tot: el('Price', { amount: S('/totals/total'), currency: S('/totals/currency'), size: 'lg', note: 'bundle total' }, { visible: [S('/totals/total')] }),
     addall: el('Button', { label: { $template: 'Add all to ${/closing}' }, variant: 'primary', icon: 'cart', size: 'lg' }, { on: { press: { action: 'addAllToCart', params: { items: S('/items') } } } }),
@@ -370,7 +367,7 @@ export const DEFAULT_TEMPLATES: Record<CardType, Spec> = {
     title: el('Text', { text: 'Your bag', variant: 'title' }),
     lines: el('Box', { border: true, bg: 'surface', radius: 'md', overflow: 'hidden' }, { children: ['c-row'], repeat: { statePath: '/lines', key: 'sku' } }),
     ...quoteLine('c'),
-    ...totalsBlock('ct', 'Checkout'),
+    ...totalsBlock('ct'),
     totals: el('Box', {}, { children: ['ct-bar'] }),
   }),
 
@@ -400,7 +397,7 @@ export const DEFAULT_TEMPLATES: Record<CardType, Spec> = {
     sb: el('Markdown', { text: I('body') }),
     ss: el('Steps', { items: I('steps') }, { visible: [{ $item: 'steps' }] }),
     products: el('Carousel', { itemWidth: '230px', gap: 'md', label: 'Products for this job' }, { children: ['g-card'], repeat: { statePath: '/products', key: 'sku' }, visible: [S('/products')] }),
-    ...productTile('g', { cta: 'addToCart' }),
+    ...productTile('g'),
   }),
 
   plan: spec('root', {
@@ -597,7 +594,3 @@ export const DEFAULT_TEMPLATES: Record<CardType, Spec> = {
     totalPrice: el('Price', { amount: S('/total'), currency: S('/currency'), size: 'lg' }),
   }),
 };
-
-export function getDefaultTemplate(cardType: CardType): Spec {
-  return DEFAULT_TEMPLATES[cardType];
-}

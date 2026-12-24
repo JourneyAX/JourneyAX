@@ -1,3 +1,5 @@
+import type { CardInstance as SharedCardInstance } from '@journeyax/ui-cards';
+
 // ── Phase machine ──────────────────────────────────────────────────────
 export type Phase = 'intro' | 'research' | 'clarify' | 'validating' | 'products' | 'accessories' | 'choice' | 'install' | 'warranty' | 'guide' | 'quote' | 'ordered' | 'configurator'
   // Team order journey: roster -> per-player preview.
@@ -410,20 +412,7 @@ export interface JourneyState {
   } | null;
 }
 
-/** A card on the stage: which template resolves it (by cardType, via
- *  resolveTemplate) and the server-joined data it binds to. Mirrors
- *  @journeyax/ui-cards' CardInstance; kept local so this file has no runtime
- *  dependency on the package (types only). */
-export interface CardInstance {
-  id: string;
-  cardType:
-    | 'hero' | 'clarify' | 'products' | 'productDetail' | 'comparison' | 'bundle'
-    | 'quote' | 'cart' | 'orderStatus' | 'guide' | 'plan' | 'accessories'
-    | 'warranty' | 'quantity' | 'review' | 'visual' | 'fitment' | 'disclosure' | 'suggestions' | 'working' | 'confirm' | 'form' | 'records';
-  state: Record<string, unknown>;
-  variant?: string;
-  streamId?: string;
-  createdAt?: string;
+export interface CardInstance extends SharedCardInstance {
   /** A card the customer asked for by tapping (details, a comparison): it sits right under their tap, ahead of the consultant's reply. */
   beforeReply?: boolean;
 }

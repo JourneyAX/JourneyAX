@@ -7,17 +7,18 @@
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { createRenderer, useActions } from '@json-render/react';
-import type { Spec } from '@json-render/core';
-import { catalog } from './catalog';
+import { defineCatalog, type Spec } from '@json-render/core';
+import { schema } from '@json-render/react/schema';
+import { actions } from './catalog/actions';
+import { primitives } from './catalog/primitives';
 import { nearbyInRange } from './answers';
 
 type P = Record<string, any>;
-export type PrimitiveRenderProps = {
+type PrimitiveRenderProps = {
   props: P;
   children?: React.ReactNode;
   slots?: Record<string, React.ReactNode>;
   emit: (e: string) => void;
-  loading?: boolean;
   /** Editor-only: Puck attaches its drag handle to layout primitive roots. */
   rootRef?: React.Ref<HTMLElement>;
 };
@@ -77,7 +78,7 @@ const ICONS: Record<string, React.ReactNode> = {
   image: <><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></>,
 };
 
-export function JxIcon({ name, size = 'md', tone, className }: { name: string; size?: string; tone?: string; className?: string }) {
+function JxIcon({ name, size = 'md', tone, className }: { name: string; size?: string; tone?: string; className?: string }) {
   const px = { xs: 12, sm: 14, md: 18, lg: 24, xl: 32 }[size] ?? 18;
   return (
     <svg className={cls('jx-icon', toneCls(tone), className)} width={px} height={px} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -450,23 +451,14 @@ const components = {
 };
 
 /**
- * `createRenderer` invokes each registry component with the RAW json-render
- * shape — `{ element: { type, props, ... }, children, slots, emit, on,
- * bindings, loading }` — not a flattened `props` key (that flattening is
- * `defineRegistry`'s job, and this file deliberately uses the lighter
- * `createRenderer` API for its simpler `onAction` prop instead of the full
- * state-store/provider wiring `defineRegistry` needs). Every primitive above
- * is written against the flattened `{ props, children, emit, loading }`
- * shape (RP), so adapt here, once, rather than threading `element.props`
- * through all 24 of them. Caught live (2026-09-13): every card crashed with
- * "Cannot read properties of undefined (reading '<prop>')" — `props` was
- * undefined because it was never being unwrapped from `element`.
+ * Unwrap json-render's element props for the shared primitives. Studio uses
+ * the editor ID to select an element without adding a layout box.
  */
 function adaptForCreateRenderer(map: Record<string, (rp: RP) => React.ReactElement | null>) {
   const out: Record<string, React.ComponentType<any>> = {};
   for (const [name, fn] of Object.entries(map)) {
-    out[name] = ({ element, children, slots, emit, loading }: any) => {
-      const node = fn({ props: element?.props || {}, children, slots, emit, loading });
+    out[name] = ({ element, children, slots, emit }: any) => {
+      const node = fn({ props: element?.props || {}, children, slots, emit });
       const editorId = element?.props?.__jxId;
       if (!editorId || node == null) return node;
       return <span data-jx-id={editorId} style={{ display: "contents" }}>{node}</span>;
@@ -519,25 +511,21 @@ function CarouselView({ itemWidth, gap, label, className, style, rootRef, childr
   );
 }
 
-/** The renderer bound to the platform catalog. */
-export const CatalogRenderer = createRenderer(catalog as any, adaptForCreateRenderer(components) as any);
+const catalog = defineCatalog(schema, { components: primitives, actions });
+const CatalogRenderer = createRenderer(catalog as any, adaptForCreateRenderer(components) as any);
 
 const noopEmit = () => undefined;
 
-/** Layout primitives whose root is a flex/grid container — Puck must mark these `inline` and attach `dragRef` here. */
-export const LAYOUT_PRIMITIVE_NAMES = ['Box', 'Card', 'Grid', 'Carousel'] as const;
-export type LayoutPrimitiveName = (typeof LAYOUT_PRIMITIVE_NAMES)[number];
-
-/** Render one catalog primitive. Used by the storefront renderer and the backoffice Puck editor. */
+/** Render one catalog primitive on the Studio editing canvas. */
 export function PrimitiveView({
-  type, props, children, slots, emit, loading, rootRef,
+  type, props, children, slots, emit, rootRef,
 }: { type: string } & Omit<PrimitiveRenderProps, 'emit' | 'props'> & { props: P; emit?: (e: string) => void }) {
   const Fn = (components as Record<string, (rp: RP) => React.ReactElement | null>)[type];
   if (!Fn) return null;
-  return <Fn props={props} children={children} slots={slots} emit={emit || noopEmit} loading={loading} rootRef={rootRef} />;
+  return <Fn props={props} children={children} slots={slots} emit={emit || noopEmit} rootRef={rootRef} />;
 }
 
-export interface CardRendererProps {
+interface CardRendererProps {
   /** Template spec from Mongo (or platform default). */
   template: Spec;
   /** Change this to force the renderer to re-seed its state (e.g. card id + version). */
@@ -551,10 +539,6 @@ export interface CardRendererProps {
   className?: string;
 }
 
-/**
- * Renders one card: template + state → DOM. Wrap it in a `.jx-root` so the
- * theme variables and base styles apply.
- */
 /** JSON-pointer read ("/products/0/sku") against a card's state. */
 function readPointer(root: unknown, pointer: string): unknown {
   let cur: any = root;
@@ -565,6 +549,7 @@ function readPointer(root: unknown, pointer: string): unknown {
   return cur;
 }
 
+/** Render one card in a themed root. */
 export function CardRenderer({ template, state, settings, onAction, loading, className, stateKey }: CardRendererProps) {
   const merged = useMemo(() => ({ ...(template.state || {}), ...state, settings: settings || {} }), [template, state, settings]);
   const mergedRef = useRef(merged);
@@ -596,5 +581,3 @@ export function CardRenderer({ template, state, settings, onAction, loading, cla
     </div>
   );
 }
-
-export type { Spec };

@@ -92,12 +92,6 @@ export function tokensToCssVars(tokens: ThemeTokens): Record<string, string> {
   return vars;
 }
 
-/** Serialise vars as an inline `style` attribute string or a `:root{}` block. */
-export function cssVarsToString(vars: Record<string, string>, selector?: string): string {
-  const body = Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';');
-  return selector ? `${selector}{${body}}` : body;
-}
-
 /** Apply tokens to a DOM element (client only). */
 export function applyTokens(tokens: ThemeTokens, el?: HTMLElement | null): void {
   if (typeof document === 'undefined') return;
