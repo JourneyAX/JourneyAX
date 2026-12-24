@@ -3,25 +3,25 @@ import type { McpCallResult, McpToolOutput } from './types';
 const sizeOf = (value: unknown): number => Buffer.byteLength(JSON.stringify(value) ?? 'null', 'utf8');
 
 /** Cuts a string to at most `maxBytes` of UTF-8 without splitting a character. */
-export function truncateUtf8(text: string, maxBytes: number): string {
+function truncateUtf8(text: string, maxBytes: number): string {
   if (Buffer.byteLength(text, 'utf8') <= maxBytes) return text;
   let end = Math.min(text.length, maxBytes);
   while (end > 0 && Buffer.byteLength(text.slice(0, end), 'utf8') > maxBytes) end = Math.floor(end * 0.9);
   return text.slice(0, end);
 }
 
-/** Every array inside a JSON value, with the function that replaces it. */
-function arraysIn(root: any): Array<{ array: any[]; set: (next: any[]) => void }> {
-  const found: Array<{ array: any[]; set: (next: any[]) => void }> = [];
-  const walk = (node: any, set: (next: any) => void) => {
+/** Every array inside a JSON value, in traversal order. */
+function arraysIn(root: unknown): unknown[][] {
+  const found: unknown[][] = [];
+  const walk = (node: unknown) => {
     if (Array.isArray(node)) {
-      found.push({ array: node, set });
-      node.forEach((child, index) => walk(child, (next) => { node[index] = next; }));
+      found.push(node);
+      node.forEach(walk);
     } else if (node && typeof node === 'object') {
-      for (const key of Object.keys(node)) walk(node[key], (next) => { node[key] = next; });
+      Object.values(node).forEach(walk);
     }
   };
-  walk(root, () => undefined);
+  walk(root);
   return found;
 }
 
@@ -31,16 +31,16 @@ function arraysIn(root: any): Array<{ array: any[]; set: (next: any[]) => void }
  */
 export function capValue(value: unknown, maxBytes: number): { value: unknown; truncated: boolean; omitted: number } {
   if (sizeOf(value) <= maxBytes) return { value, truncated: false, omitted: 0 };
-  const work: any = JSON.parse(JSON.stringify(value));
+  const work: unknown = JSON.parse(JSON.stringify(value));
   let omitted = 0;
   for (let guard = 0; guard < 200 && sizeOf(work) > maxBytes; guard++) {
     const biggest = arraysIn(work)
-      .filter((entry) => entry.array.length > 0)
-      .sort((a, b) => sizeOf(b.array) - sizeOf(a.array))[0];
+      .filter((array) => array.length > 0)
+      .sort((a, b) => sizeOf(b) - sizeOf(a))[0];
     if (!biggest) break;
-    const keep = Math.floor(biggest.array.length / 2);
-    omitted += biggest.array.length - keep;
-    biggest.array.length = keep;
+    const keep = Math.floor(biggest.length / 2);
+    omitted += biggest.length - keep;
+    biggest.length = keep;
   }
   if (sizeOf(work) <= maxBytes) return { value: work, truncated: true, omitted };
   const text = truncateUtf8(JSON.stringify(value) ?? '', Math.max(0, maxBytes - 64));

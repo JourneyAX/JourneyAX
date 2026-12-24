@@ -14,7 +14,6 @@ import {
 import { connectToDatabase } from '@journeyax/database';
 import { PackRepository } from './pack.repository';
 import { WorkspaceRepository } from './workspace.repository';
-import { JourneyResolver } from './journey.resolver';
 import { AgentRouter } from './agent.router';
 import { ModelGateway } from './model.gateway';
 import { CapabilityGateway } from './capability.gateway';
@@ -65,7 +64,6 @@ export class TurnApplicationService {
   constructor(
     public readonly packRepo: PackRepository = new PackRepository(),
     public readonly workspaceRepo: WorkspaceRepository = new WorkspaceRepository(),
-    public readonly journeyResolver: JourneyResolver = new JourneyResolver(),
     public readonly agentRouter: AgentRouter = new AgentRouter(),
     public readonly modelGateway: ModelGateway = new ModelGateway(),
     public readonly capabilityGateway: CapabilityGateway = new CapabilityGateway(),

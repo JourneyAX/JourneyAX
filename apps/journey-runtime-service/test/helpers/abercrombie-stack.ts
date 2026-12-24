@@ -3,7 +3,6 @@ import { TurnApplicationService } from '../../src/kernel/turn-application.servic
 import { PackRepository } from '../../src/kernel/pack.repository';
 import { WorkspaceRepository } from '../../src/kernel/workspace.repository';
 import { WorkspaceStore } from '../../src/workspace/workspace.store';
-import { JourneyResolver } from '../../src/kernel/journey.resolver';
 import { ModelGateway } from '../../src/kernel/model.gateway';
 import { CapabilityGateway } from '../../src/kernel/capability.gateway';
 import { CatalogSearchHandler } from '../../src/capabilities/handlers/catalog-search.handler';
@@ -576,7 +575,6 @@ export async function buildAbercrombieStack() {
     return new TurnApplicationService(
       new PackRepository(db),
       new WorkspaceRepository(new WorkspaceStore({ forceInMemory: true })),
-      new JourneyResolver(),
       undefined,
       modelGateway,
       capabilityGateway,

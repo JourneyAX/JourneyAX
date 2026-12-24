@@ -1,9 +1,10 @@
+import { StaticMcpServerDirectory } from '../../../packages/capability-sdk/test/helpers/mcp-adapters';
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { McpClientPool, StaticMcpServerDirectory, MemoryActionLedger } from '@journeyax/capability-sdk';
+import { McpClientPool, MemoryActionLedger } from '@journeyax/capability-sdk';
 import { PackRepository, publishBusinessPack, compileAgentCommerceCapabilities, type BusinessPackRelease } from '@journeyax/business-pack';
 import { MemoryDb } from '@journeyax/test-support';
 import { rawLegacyFixture } from '../../../packages/business-pack/test/fixtures/legacy-pack.fixture';

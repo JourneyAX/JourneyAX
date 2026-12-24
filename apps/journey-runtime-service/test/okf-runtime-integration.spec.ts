@@ -4,7 +4,6 @@ import { TurnApplicationService } from '../src/kernel/turn-application.service';
 import { PackRepository } from '../src/kernel/pack.repository';
 import { WorkspaceRepository } from '../src/kernel/workspace.repository';
 import { WorkspaceStore } from '../src/workspace/workspace.store';
-import { JourneyResolver } from '../src/kernel/journey.resolver';
 import {
   ModelGateway,
   type ModelExecutionRequest,
@@ -145,7 +144,6 @@ function buildService(pack: any, db: MemoryDb, products: any[], knowledgeDocs?: 
   return new TurnApplicationService(
     new PackRepository(),
     new WorkspaceRepository(new WorkspaceStore({ forceInMemory: true })),
-    new JourneyResolver(),
     undefined,
     modelGateway,
     capabilityGateway,

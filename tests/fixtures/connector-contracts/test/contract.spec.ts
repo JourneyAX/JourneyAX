@@ -1,5 +1,6 @@
+import { StaticMcpServerDirectory } from '../../../../packages/capability-sdk/test/helpers/mcp-adapters';
 import assert from 'node:assert/strict';
-import { HttpMcpTransport, McpClient, McpClientPool, StaticMcpServerDirectory, type McpRequestMeta } from '../../../../packages/capability-sdk/src/mcp';
+import { HttpMcpTransport, McpClient, McpClientPool, type McpRequestMeta } from '../../../../packages/capability-sdk/src/mcp';
 import { SampleConnectorServer } from '../src/server';
 import { TenantCollections, loadConnectors } from '../src/loader';
 import { resolveExample } from '../src/examples';

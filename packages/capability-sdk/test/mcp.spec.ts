@@ -1,3 +1,4 @@
+import { StaticMcpServerDirectory } from './helpers/mcp-adapters';
 import assert from 'node:assert/strict';
 import { CapabilityDispatcher } from '../src/dispatcher';
 import { MemoryActionLedger } from '../src/action-ledger';
@@ -8,11 +9,10 @@ import {
   HttpMcpTransport,
   McpClient,
   McpClientPool,
-  StaticMcpServerDirectory,
   assertSafeMcpUrl,
-  capValue,
   type McpScope,
 } from '../src/mcp';
+import { capValue } from '../src/mcp/result';
 import type { ToolBinding, ToolDefinition } from '../src/types';
 import { startTestServer, structured } from './helpers/mcp-test-server';
 
@@ -53,8 +53,6 @@ async function main() {
       assert.deepEqual(methods, ['initialize', 'notifications/initialized', 'tools/list', 'tools/list']);
       await client.listTools(META);
       assert.equal(server.seen.length, 4, 'the second list is served from the cache');
-      await client.listTools(META, { refresh: true });
-      assert.equal(server.seen.length, 6, 'a refresh asks again, without initialising again');
     } finally { await server.close(); }
   });
 

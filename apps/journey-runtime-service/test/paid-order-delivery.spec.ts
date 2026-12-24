@@ -1,10 +1,11 @@
 import '../../../packages/jax-iq/test/setup/no-world';
+import { InProcessMcpTransport } from '../../../packages/capability-sdk/test/helpers/mcp-adapters';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MemoryDb } from '@journeyax/test-support';
 import { BusinessPackLoader, publishBusinessPack, getVerifiedBusinessPackMetadata, validateBusinessPack } from '@journeyax/business-pack';
 import { CheckoutQuoteRepository, OutboxRepository } from '@journeyax/database';
-import { CapabilityDispatcher, InProcessMcpTransport, McpClient } from '@journeyax/capability-sdk';
+import { CapabilityDispatcher, McpClient } from '@journeyax/capability-sdk';
 import { rawLegacyFixture } from '../../../packages/business-pack/test/fixtures/legacy-pack.fixture';
 import { RealConnectorServer } from '../../../packages/connectors-real/src/server';
 import { MongoActionLedger } from '../src/infrastructure/mongo-action-ledger';

@@ -6,14 +6,6 @@ export interface McpServerDirectory {
   resolve(serverName: string): { url: string } | undefined;
 }
 
-export class StaticMcpServerDirectory implements McpServerDirectory {
-  constructor(private readonly servers: Record<string, string>) {}
-  resolve(serverName: string) {
-    const url = this.servers[serverName];
-    return url ? { url } : undefined;
-  }
-}
-
 /**
  * `CONNECTOR_MCP_SERVERS`: a JSON object of server name to address, for servers that live apart.
  * `CONNECTOR_MCP_BASE_URL`: one base address; the server called `x` is then at `<base>/mcp/x`.

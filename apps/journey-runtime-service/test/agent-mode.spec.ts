@@ -37,7 +37,6 @@ import { TurnTranscriptStore, redactPii } from '../src/kernel/transcript.store';
 import { FormSubmissionRepository, newReference } from '../src/kernel/form-submission.repository';
 import { connectorSummaries } from '../src/kernel/connector.runtime';
 import { OutboxRepository } from '../src/kernel/outbox.repository';
-import { JourneyResolver } from '../src/kernel/journey.resolver';
 import { AgentRouter } from '../src/kernel/agent.router';
 import { validateOkfGeneratedClaims } from '../src/kernel/okf-claim-validator';
 import { IS_INTERNAL_ONLY_KEY, IS_PUBLIC_KEY } from '../src/auth/auth.guard';
@@ -1217,7 +1216,6 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
         getOrCreate: async () => createTestWorkspace(),
         save: async () => {},
       } as any,
-      new JourneyResolver(),
       new AgentRouter(),
       failingGateway,
       undefined,
@@ -1732,7 +1730,6 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
           getOrCreate: async () => workspace,
           save: async () => {},
         } as any,
-        new JourneyResolver(),
         new AgentRouter(),
         gateway,
         mockCapabilityGateway as any,
@@ -1813,7 +1810,6 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
           getOrCreate: async () => workspace,
           save: async () => {},
         } as any,
-        new JourneyResolver(),
         new AgentRouter(),
         gateway,
         undefined,
@@ -1860,7 +1856,6 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
           getOrCreate: async () => workspace,
           save: async () => {},
         } as any,
-        new JourneyResolver(),
         new AgentRouter(),
         gateway,
         undefined,
@@ -1996,7 +1991,6 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
           getOrCreate: async () => workspace,
           save: async () => {},
         } as any,
-        new JourneyResolver(),
         new AgentRouter(),
         gateway,
         undefined,
@@ -3332,7 +3326,6 @@ describe('Agent Mode: Autonomous Conversational Loop & Tool Calling', () => {
           getOrCreate: async () => workspace,
           save: async () => {},
         } as any,
-        new JourneyResolver(),
         new AgentRouter(),
         failingGateway,
         undefined,

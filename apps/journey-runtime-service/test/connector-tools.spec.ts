@@ -1,6 +1,7 @@
+import { StaticMcpServerDirectory } from '../../../packages/capability-sdk/test/helpers/mcp-adapters';
 import { test, describe, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { McpClientPool, StaticMcpServerDirectory, MemoryActionLedger } from '@journeyax/capability-sdk';
+import { McpClientPool, MemoryActionLedger } from '@journeyax/capability-sdk';
 import { ModelGateway, type AgentExecutionRequest } from '../src/kernel/model.gateway';
 import { AgentTurnLoop } from '../src/agent/agent-loop';
 import { CapabilityGateway } from '../src/kernel/capability.gateway';

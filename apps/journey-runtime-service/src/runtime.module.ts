@@ -24,7 +24,6 @@ import { DeskIntakeWorkerService } from './desks/desk-intake-worker.service';
         undefined,
         undefined,
         undefined,
-        undefined,
         new CapabilityGateway({
           vectorSearcher: createProductSemanticSearcher(),
           knowledgePortResolver: createMongoOkfKnowledgePortResolver(),

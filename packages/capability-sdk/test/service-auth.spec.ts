@@ -1,9 +1,9 @@
 import '../../jax-iq/test/setup/no-world';
+import { StaticMcpServerDirectory } from './helpers/mcp-adapters';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCloudServiceHeaders } from '../src/mcp/service-auth';
 import { McpClientPool } from '../src/mcp/pool';
-import { StaticMcpServerDirectory } from '../src/mcp/directory';
 
 test('private hosted calls use the exact audience and keep application Authorization separate', async () => {
   const audiences: string[] = [];

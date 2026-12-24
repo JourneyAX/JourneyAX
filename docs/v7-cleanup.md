@@ -146,3 +146,24 @@ The audit traced 827 declarations across 78 source files with named declarations
 Removed the unused IQ execution stub, response cache, parallel audit and error formatting, signal evaluator, list merger, and uncalled mapping and comparison reports. Historical ontology schema fields remain readable. The in-memory identity repository and historical mapping input now live in test fixtures. Removed the duplicate connector launcher, unused adapter helpers and the diagnostic's obsolete write flag. The regression runner now exercises the existing shopper identity, source field projection, account contact, and Zendesk command, count and IQ contracts.
 
 The published PlaceMakers DEV release **1.3.74** verified by checksum. Signed IQ reads returned the expected result from commercetools product search, Salesforce campaign listing, Zendesk ticket counts and SAP material lookup. The IQ query engine also resolved the catalogue SKU to its SAP material and returned the unsolved Zendesk count for the customer-service desk, using the published ontology and verified source bindings. The DEV profile lacked configuration for Google Analytics and Power BI, so those adapters were covered by isolated contract tests. The live run performed reads only.
+
+## Capability SDK and Journey Core
+
+The audit traced 132 declarations in 18 TypeScript files, then checked package exports, the public projection data and indirect callers reached through configuration. The normal execution path is Go → Commerce → Journey Runtime. Journey Runtime uses the agent and tool policy from the verified release, then sends permitted work to native handlers or connector and IQ services.
+
+| Source files | Where V7 uses them |
+|---|---|
+| SDK `index.ts`, `types.ts` | Runtime handlers, checkout and profile workflows, and the connector runtime share the capability request, execution context and result types. Tool definitions and bindings come from Business Pack. |
+| SDK `dispatcher.ts`, `policy-gate.ts` | The runtime dispatches native tools and approved MCP calls. This code enforces permissions, approval and action identity, checks connection ownership and returns execution receipts. |
+| SDK `action-ledger.ts` | Scoped write identities and receipt contracts support the durable MongoDB implementation. The in-memory implementation also runs during isolated publication evaluations. |
+| SDK `tool-arguments.ts` | The runtime checks proposed tool inputs. The native connector server uses the same validator at the execution boundary. |
+| SDK `mcp/index.ts`, `mcp/types.ts`, `mcp/client.ts`, `mcp/transport.ts` | Journey Runtime and IQ Service use the shared client for tool discovery and execution. It manages the MCP handshake, paging, cache expiry, timeouts and scope headers over HTTP. |
+| SDK `mcp/directory.ts`, `mcp/pool.ts`, `mcp/secrets.ts`, `mcp/service-auth.ts` | The deployed client obtains the configured service address, scopes clients by tenant and connection, resolves secret references, and applies hosted service authentication. Commerce also uses the scoped secret resolver for payment configuration. |
+| SDK `mcp/result.ts` | The client redacts credential echoes and limits structured and text responses before returning them to the model or caller. |
+| Core `index.ts`, `types.ts` | Commerce, Journey Runtime, Database and Pack Eval share turn, workspace, pin, fact, result and card contracts. Duplicate turn errors are handled by the runtime API. |
+| Core `canary-routing.ts` | Commerce and Journey Runtime use the same stable release assignment for a workspace. |
+| Core `public-projection.ts`, `defaults/public-projection.json` | Commerce and Journey Runtime project SSE and buffered responses through the customer-facing field allow-list. Customer error wording comes from the same platform data. |
+
+Removed the unused stage-based capability selector, its fact evaluator, and the old journey resolver that was instantiated but never called during a turn. The duplicate Journey Core graph types went with that resolver. Business Pack remains the source for the published journey schema and compilation. The static server directory and in-process MCP transport moved to test fixtures. The live MCP client still pages and caches tool lists and honors caller cancellation for calls. Public projection has one allow-list policy and drops event names outside it. The existing action-ledger concurrency and replay tests now run with the regular Capability SDK suite.
+
+The fresh build passed **25/25 targets**, the full regression run passed **68/68 suites**, and six additional command and cart boundary tests passed. Against PlaceMakers DEV **1.3.74**, the built MCP client discovered tools and completed signed reads for commercetools, Salesforce, Zendesk and SAP. The IQ engine resolved the known catalogue SKU to its SAP material using the published ontology. Vendor verification was read-only.

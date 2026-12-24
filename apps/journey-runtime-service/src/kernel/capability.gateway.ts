@@ -2,7 +2,6 @@ import { OperationalReadHandler } from '../desks/operational-read-handler';
 import { CheckoutReceiptHandler } from '../capabilities/handlers/checkout-receipt.handler';
 import {
   CapabilityDispatcher,
-  CapabilityResolver,
   EnvMcpServerDirectory,
   McpClientPool,
   NativeCapabilityHandler,
@@ -12,7 +11,6 @@ import {
   type SecretResolver,
 } from '@journeyax/capability-sdk';
 import { BusinessPackRelease } from '@journeyax/business-pack';
-import { WorkspaceState } from '@journeyax/journey-core';
 import {
   CatalogSearchHandler,
   PricingValidateHandler,
@@ -56,7 +54,6 @@ export interface CapabilityGatewayOptions {
 
 export class CapabilityGateway {
   private dispatcher: CapabilityDispatcher;
-  private resolver: CapabilityResolver;
   private ownershipRepository: IConnectionOwnershipRepository;
   private connectorRuntime: ConnectorRuntime;
 
@@ -72,7 +69,6 @@ export class CapabilityGateway {
       validateConnectionOwnership: (tenantId, environmentId, connectionRef) =>
         this.ownershipRepository.validateOwnership(tenantId, environmentId, connectionRef),
     });
-    this.resolver = new CapabilityResolver();
     this.connectorRuntime = new ConnectorRuntime({ dispatcher: this.dispatcher, mcpClients, audit: options.connectorAudit });
 
     for (const name of ['list_desks', 'read_desk', 'jaxiq_find', 'jaxiq_get', 'jaxiq_related', 'jaxiq_explain']) this.dispatcher.registerNativeHandler(name, new OperationalReadHandler(name));
@@ -122,41 +118,6 @@ export class CapabilityGateway {
 
   getNativeHandler(toolId: string): NativeCapabilityHandler | undefined {
     return this.dispatcher.getNativeHandler(toolId);
-  }
-
-  /**
-   * Resolves permitted stage-scoped capabilities for the current turn.
-   */
-  resolveCapabilitiesForStage(
-    release: BusinessPackRelease,
-    workspace: WorkspaceState
-  ) {
-    if (!workspace || !workspace.journeyId) {
-      return [];
-    }
-    const journey = release.journeys.find((j) => j.journeyId === workspace.journeyId);
-    if (!journey) {
-      return [];
-    }
-    const stageId = workspace.currentStage || journey.initialStage;
-    if (!stageId) {
-      return [];
-    }
-
-    const toolDefs = release.capabilities?.toolDefinitions || [];
-    const toolBindings = release.capabilities?.toolBindings || [];
-    const stageBindings = release.capabilities?.stageBindings || [];
-
-    return this.resolver.resolveForStage(
-      journey.journeyId,
-      stageId,
-      toolDefs,
-      toolBindings,
-      stageBindings,
-      workspace.facts,
-      workspace.tenantId,
-      workspace.environmentId
-    );
   }
 
   /**

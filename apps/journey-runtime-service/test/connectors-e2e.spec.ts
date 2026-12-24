@@ -1,8 +1,9 @@
+import { StaticMcpServerDirectory } from '../../../packages/capability-sdk/test/helpers/mcp-adapters';
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { McpClientPool, StaticMcpServerDirectory } from '@journeyax/capability-sdk';
+import { McpClientPool } from '@journeyax/capability-sdk';
 import { ConnectorsSchema, validateBusinessPack } from '@journeyax/business-pack';
 import { ModelGateway, type AgentExecutionRequest } from '../src/kernel/model.gateway';
 import { AgentTurnLoop } from '../src/agent/agent-loop';

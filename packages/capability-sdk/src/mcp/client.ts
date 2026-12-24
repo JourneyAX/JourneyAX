@@ -22,11 +22,11 @@ export class McpClient {
   private initialising?: Promise<void>;
   private nextId = 1;
   private toolCache?: { at: number; tools: McpToolDescriptor[] };
-  readonly limits: McpClientLimits;
+  private readonly limits: McpClientLimits;
 
   constructor(
     private readonly transport: McpTransport,
-    readonly serverName: string,
+    private readonly serverName: string,
     limits: Partial<McpClientLimits> = {},
     private readonly redact: (text: string) => string = (text) => text,
   ) {
@@ -67,10 +67,10 @@ export class McpClient {
     return this.initialising;
   }
 
-  /** The server's tools, fetched the first time and then reused until the list is a few minutes old (or `refresh` is set). */
-  async listTools(meta: McpRequestMeta, options: { refresh?: boolean; signal?: AbortSignal } = {}): Promise<McpToolDescriptor[]> {
-    if (!options.refresh && this.toolCache && Date.now() - this.toolCache.at < this.limits.listTtlMs) return this.toolCache.tools;
-    const signal = options.signal ?? AbortSignal.timeout(this.limits.callTimeoutMs);
+  /** The server's tools, fetched the first time and then reused until the cache expires. */
+  async listTools(meta: McpRequestMeta): Promise<McpToolDescriptor[]> {
+    if (this.toolCache && Date.now() - this.toolCache.at < this.limits.listTtlMs) return this.toolCache.tools;
+    const signal = AbortSignal.timeout(this.limits.callTimeoutMs);
     await this.ensureInitialised(meta, signal);
     const tools: McpToolDescriptor[] = [];
     let cursor: string | undefined;
@@ -89,15 +89,15 @@ export class McpClient {
   }
 
   /** Calls one tool. A tool that reports its own error comes back with `isError`; a failure of the call itself throws. */
-  async callTool(name: string, args: Record<string, unknown>, meta: McpRequestMeta, options: { timeoutMs?: number; signal?: AbortSignal } = {}): Promise<McpToolOutput> {
-    const timeout = AbortSignal.timeout(options.timeoutMs ?? this.limits.callTimeoutMs);
+  async callTool(name: string, args: Record<string, unknown>, meta: McpRequestMeta, options: { signal?: AbortSignal } = {}): Promise<McpToolOutput> {
+    const timeout = AbortSignal.timeout(this.limits.callTimeoutMs);
     const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
     try {
       await this.ensureInitialised(meta, signal);
       const result = (await this.request('tools/call', { name, arguments: args }, meta, signal)) as McpCallResult;
       return normaliseToolResult(result ?? {}, this.limits.maxResultBytes, this.redact);
     } catch (err: any) {
-      if (timeout.aborted) throw new Error(`The MCP server '${this.serverName}' did not answer within ${options.timeoutMs ?? this.limits.callTimeoutMs} ms`);
+      if (timeout.aborted) throw new Error(`The MCP server '${this.serverName}' did not answer within ${this.limits.callTimeoutMs} ms`);
       throw err;
     }
   }

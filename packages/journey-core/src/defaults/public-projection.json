@@ -7,10 +7,8 @@
     "token": { "fields": ["token", "delta"] },
     "uiAction": { "fields": ["name", "arguments", "card"] },
     "done": { "fields": ["sessionId", "workspaceId", "response", "assistantMessage", "message", "uiActions", "conversation", "messageIds"] },
-    "error": { "fields": ["code"], "message": "from_code" }
+    "error": { "fields": ["code"] }
   },
-  "dropEvents": ["trace", "data"],
-  "unknownEvents": "drop",
   "errorMessages": {
     "default": "Something went wrong. Please try again.",
     "byCode": {

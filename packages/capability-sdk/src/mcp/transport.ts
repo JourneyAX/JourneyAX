@@ -92,14 +92,3 @@ export class HttpMcpTransport implements McpTransport {
     this.sessionId = undefined;
   }
 }
-
-/** Calls a function instead of the network: for tests and for a server that runs in the same process. */
-export class InProcessMcpTransport implements McpTransport {
-  sessionId?: string;
-  constructor(private readonly handle: (message: JsonRpcRequest | JsonRpcNotification, meta: McpRequestMeta) => Promise<JsonRpcResponse | undefined> | JsonRpcResponse | undefined) {}
-  resetSession(): void {}
-  async send(message: JsonRpcRequest | JsonRpcNotification, { meta }: McpSendOptions): Promise<JsonRpcResponse | undefined> {
-    return this.handle(message, meta);
-  }
-  async close(): Promise<void> {}
-}

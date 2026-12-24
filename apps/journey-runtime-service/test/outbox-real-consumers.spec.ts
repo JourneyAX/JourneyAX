@@ -484,15 +484,6 @@ async function runOutboxRealConsumersSuite() {
         return 'evt_tx_test';
       },
     };
-    const mockJourneyResolver: any = {
-      resolveJourneyResolution: () => ({
-        status: 'resolved',
-        journeyId: 'journey_test',
-        journey: { journeyId: 'journey_test', initialStage: 'stage_sync' },
-      }),
-      decide: () => ({ type: 'complete' }),
-    };
-
     // Mock Mongo client with session whose withTransaction throws UnknownTransactionCommitResult
     const mockTxClient: any = {
       topology: { description: { type: 'ReplicaSetWithPrimary', setName: 'rs0' } },
@@ -513,7 +504,6 @@ async function runOutboxRealConsumersSuite() {
       const turnService = new TurnApplicationService(
         mockPackRepo,
         mockWorkspaceRepo,
-        mockJourneyResolver,
         undefined,
         undefined,
         undefined,

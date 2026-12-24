@@ -45,8 +45,4 @@ export class SecretLedger {
     }
     return out;
   };
-
-  contains(text: string): boolean {
-    return [...this.values].some((value) => text.includes(value));
-  }
 }

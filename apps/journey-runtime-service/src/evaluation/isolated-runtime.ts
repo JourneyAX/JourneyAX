@@ -5,7 +5,6 @@ import type { IqClient } from '@journeyax/jax-iq';
 import { TurnApplicationService } from '../kernel/turn-application.service';
 import { WorkspaceRepository } from '../kernel/workspace.repository';
 import { WorkspaceStore } from '../workspace/workspace.store';
-import { JourneyResolver } from '../kernel/journey.resolver';
 import { AgentRouter } from '../kernel/agent.router';
 import { ModelGateway } from '../kernel/model.gateway';
 import { CapabilityGateway } from '../kernel/capability.gateway';
@@ -62,7 +61,7 @@ export function createIsolatedEvaluationRuntime(release: BusinessPackRelease, is
   for (const name of ['branch.stock_check', 'checkBranchStock']) capabilities.registerCustomAdapter(name, new UnavailableStock());
   const outbox = new OutboxRepository({ explicitMemory: true });
   const application = new TurnApplicationService(
-    new PackRepository(isolatedDb), new WorkspaceRepository(new WorkspaceStore({ explicitMemory: true })), new JourneyResolver(), new AgentRouter(), model, capabilities,
+    new PackRepository(isolatedDb), new WorkspaceRepository(new WorkspaceStore({ explicitMemory: true })), new AgentRouter(), model, capabilities,
     new ApprovalService(new ApprovalStore({ explicitMemory: true })), new ExecutionRepository({ explicitMemory: true }), outbox, new PresentationPort(model), knowledge,
     new TurnTranscriptStore({ explicitMemory: true }), new KnowledgeGapRepository(isolatedDb), new ProductGuideRepository(isolatedDb), new ContentPageRepository(isolatedDb), new FormSubmissionRepository(isolatedDb),
     new CompanyDirectory({ baseUrl: () => undefined, headers: async () => ({}) }), {

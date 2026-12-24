@@ -10,9 +10,7 @@ import projection from './defaults/public-projection.json';
 type Json = Record<string, any>;
 
 interface ProjectionSpec {
-  events: Record<string, { fields: string[]; message?: 'from_code' }>;
-  dropEvents: string[];
-  unknownEvents: 'drop' | 'pass';
+  events: Record<string, { fields: string[] }>;
   errorMessages: { default: string; byCode: Record<string, string> };
   turnResult: { fields: string[]; workspace: string[]; decision: string[]; uiInstruction: string[] };
 }
@@ -26,15 +24,15 @@ const pick = (source: Json, fields: string[]): Json => {
 };
 
 /** The message a customer may see for an error: chosen from the error's code, never taken from the error itself. */
-export function publicErrorMessage(code?: unknown, spec: ProjectionSpec = SPEC): string {
-  return (typeof code === 'string' && spec.errorMessages.byCode[code]) || spec.errorMessages.default;
+export function publicErrorMessage(code?: unknown): string {
+  const { byCode, default: fallback } = SPEC.errorMessages;
+  return typeof code === 'string' && Object.hasOwn(byCode, code) ? byCode[code] : fallback;
 }
 
 /** One stream event as the public sees it, or `null` when it must not be sent at all. */
-export function projectPublicEvent(event: string, data: unknown, spec: ProjectionSpec = SPEC): { event: string; data: unknown } | null {
-  if (spec.dropEvents.includes(event)) return null;
-  const rule = spec.events[event];
-  if (!rule) return spec.unknownEvents === 'pass' ? { event, data } : null;
+export function projectPublicEvent(event: string, data: unknown): { event: string; data: unknown } | null {
+  if (!Object.hasOwn(SPEC.events, event)) return null;
+  const rule = SPEC.events[event];
   const source: Json = data && typeof data === 'object' ? (data as Json) : { value: data };
   const out = pick(source, rule.fields);
   if (event === 'done') {
@@ -42,15 +40,15 @@ export function projectPublicEvent(event: string, data: unknown, spec: Projectio
     if (typeof out.message === 'object' && out.message) out.message = pick(out.message, ['role', 'content']);
   }
   if (event === 'error') {
-    out.message = publicErrorMessage(source.code, spec);
+    out.message = publicErrorMessage(source.code);
   }
   return { event, data: out };
 }
 
 /** A buffered turn result as the public sees it. */
-export function projectPublicTurnResult(result: unknown, spec: ProjectionSpec = SPEC): Json {
+export function projectPublicTurnResult(result: unknown): Json {
   const source = (result && typeof result === 'object' ? result : {}) as Json;
-  const rules = spec.turnResult;
+  const rules = SPEC.turnResult;
   const out = pick(source, rules.fields.filter((field) => !['workspace', 'decision', 'uiInstructions'].includes(field)));
   if (source.workspace) out.workspace = pick(source.workspace, rules.workspace);
   if (source.decision) out.decision = pick(source.decision, rules.decision);
@@ -59,9 +57,9 @@ export function projectPublicTurnResult(result: unknown, spec: ProjectionSpec = 
 }
 
 /** Wraps an emitter so everything written through it is projected. */
-export function publicEmitter(emit: (event: string, data: any) => void, spec: ProjectionSpec = SPEC): (event: string, data: any) => void {
+export function publicEmitter(emit: (event: string, data: any) => void): (event: string, data: any) => void {
   return (event, data) => {
-    const projected = projectPublicEvent(event, data, spec);
+    const projected = projectPublicEvent(event, data);
     if (projected) emit(projected.event, projected.data);
   };
 }

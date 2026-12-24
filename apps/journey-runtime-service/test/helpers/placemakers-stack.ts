@@ -7,7 +7,6 @@ import { TurnApplicationService } from '../../src/kernel/turn-application.servic
 import { PackRepository } from '../../src/kernel/pack.repository';
 import { WorkspaceRepository } from '../../src/kernel/workspace.repository';
 import { WorkspaceStore } from '../../src/workspace/workspace.store';
-import { JourneyResolver } from '../../src/kernel/journey.resolver';
 import { ModelGateway, type ModelExecutionRequest, type ModelExecutionResponse } from '../../src/kernel/model.gateway';
 import { CapabilityGateway } from '../../src/kernel/capability.gateway';
 import { CatalogSearchHandler } from '../../src/capabilities/handlers/catalog-search.handler';
@@ -274,7 +273,7 @@ export async function buildPlaceMakersStack(options: {
       ? ({ execute: async () => ({ items: [], total: 0, error: options.searchError }) } as any)
       : new CatalogSearchHandler(undefined, async () => db as any));
     return new TurnApplicationService(
-      options.servePacks ? new PackRepository(db) : new PackRepository(), new WorkspaceRepository(new WorkspaceStore({ forceInMemory: true })), new JourneyResolver(), undefined,
+      options.servePacks ? new PackRepository(db) : new PackRepository(), new WorkspaceRepository(new WorkspaceStore({ forceInMemory: true })), undefined,
       modelGateway, capabilityGateway, undefined, new ExecutionRepository(), new OutboxRepository({ forceInMemory: true }),
       new PresentationPort(modelGateway), new OkfKnowledgeControlPlane(async () => db as any), undefined, new KnowledgeGapRepository(db),
     );

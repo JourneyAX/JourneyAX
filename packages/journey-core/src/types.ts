@@ -1,8 +1,7 @@
 /**
  * @journeyax/journey-core — Domain-Neutral Journey Operating System Primitives
  *
- * Defines the executable state machine schemas, workspace state, transitions,
- * decisions, and UI instructions.
+ * Shared turn, workspace, decision and UI contracts.
  */
 
 export type FactSource = 'customer' | 'system' | 'inference' | 'tool' | 'external' | 'capability';
@@ -17,82 +16,6 @@ export interface FactEntry<T = any> {
 }
 
 export type FactsMap = Record<string, FactEntry>;
-
-export interface StageExitCondition {
-  /** All listed fact keys must be present with truthy values */
-  allFactsPresent?: string[];
-  /** At least one of the listed fact keys must be present */
-  anyFactsPresent?: string[];
-  /** Expression to evaluate, e.g. "budget.amountCents <= 25000" */
-  ruleExpression?: string | null;
-  /** Custom condition identifier defined in Business Pack rules */
-  conditionRuleRef?: string | null;
-  /** Target stage to transition into when condition matches */
-  nextStage: string;
-}
-
-export type NextDecisionPolicy = 'dependency-first' | 'rule-first' | 'agent-driven' | 'capability-first';
-
-export interface FactRequirement {
-  key: string;
-  priority?: number;
-  reason?: string;
-  question?: string;
-  options?: string[];
-  dependencies?: string[];
-  required?: boolean;
-  inputType?: 'single_select' | 'multi_select' | 'number' | 'measurement' | 'text';
-  unit?: string;
-  placeholder?: string;
-  multi?: boolean;
-}
-
-export interface CapabilityPlanItem {
-  toolId: string;
-  when?: string | {
-    factsPresent?: string[];
-    factsMissing?: string[];
-    ruleExpression?: string;
-  };
-  producesFacts?: string[];
-}
-
-export interface ConditionalFactRequirementGroup {
-  when: string;
-  facts: Array<string | FactRequirement>;
-}
-
-export interface JourneyStage {
-  stageId?: string;
-  displayName?: string | null;
-  description?: string | null;
-  requiredFacts: Array<string | FactRequirement>;
-  optionalFacts?: Array<string | FactRequirement>;
-  conditionalFacts?: ConditionalFactRequirementGroup[];
-  allowedCapabilities: string[];
-  blockedCapabilities?: string[];
-  capabilityPlan?: CapabilityPlanItem[];
-  nextDecisionPolicy?: NextDecisionPolicy;
-  exitConditions: StageExitCondition[];
-  handoffPolicy?: {
-    allowed: boolean;
-    targetRole?: string;
-    conditionRef?: string;
-  };
-}
-
-export interface JourneyDefinition {
-  journeyId: string;
-  version: string;
-  displayName?: string | null;
-  description?: string | null;
-  goals: string[];
-  initialStage: string;
-  isDefaultConsultant?: boolean;
-  triggerIntents?: string[];
-  stages: Record<string, JourneyStage>;
-  metadata?: Record<string, any>;
-}
 
 export type EnvironmentId = 'dev' | 'test' | 'staging' | 'production';
 
@@ -325,22 +248,12 @@ export interface TurnResult {
 }
 
 /**
- * Base Domain Error for JourneyAX core runtime primitives.
- */
-export class DomainError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = this.constructor.name;
-    Object.setPrototypeOf(this, new.target.prototype);
-  }
-}
-
-/**
  * Thrown when an identical turnId is replayed on a workspace whose lastProcessedTurnId matches.
  */
-export class DuplicateTurnError extends DomainError {
+export class DuplicateTurnError extends Error {
   public readonly code = 'DUPLICATE_TURN';
-  constructor(public readonly turnId: string, public readonly details?: string) {
-    super(details || `Duplicate turn rejected: turnId='${turnId}' has already been processed`);
+  constructor(public readonly turnId: string) {
+    super(`Duplicate turn rejected: turnId='${turnId}' has already been processed`);
+    this.name = 'DuplicateTurnError';
   }
 }

@@ -1,10 +1,11 @@
 import './setup/no-world';
+import { InProcessMcpTransport } from '../../capability-sdk/test/helpers/mcp-adapters';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { createSuite } from '@journeyax/test-support';
-import { InProcessMcpTransport, McpClient, type McpRequestMeta } from '@journeyax/capability-sdk';
+import { McpClient, type McpRequestMeta } from '@journeyax/capability-sdk';
 import { ConnectorsSchema, connectorToolState } from '@journeyax/business-pack';
 import * as jaxIq from '@journeyax/jax-iq';
 import { SampleConnectorServer } from '../../../tests/fixtures/connector-contracts/src/server';

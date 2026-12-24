@@ -42,6 +42,7 @@ async function main() {
     assert.equal(projectPublicEvent('trace', internalTrace), null);
     assert.equal(projectPublicEvent('data', { decision: done.decision, trace: internalTrace }), null);
     assert.equal(projectPublicEvent('something_new_and_internal', { secret: 1 }), null, 'an event nobody listed is private by default');
+    assert.equal(projectPublicEvent('constructor', { secret: 1 }), null);
   });
 
   await suite.test('what the storefront renders passes through: session, tokens and cards', () => {
@@ -67,6 +68,7 @@ async function main() {
     assert.ok(!text(projected).includes('mongodb'));
     assert.equal((projectPublicEvent('error', { code: 'DUPLICATE_TURN', message: 'turnId=abc already processed' })!.data as any).message, 'That message was already received.');
     assert.equal((projectPublicEvent('error', { message: 'no code at all' })!.data as any).message, publicErrorMessage());
+    assert.equal(publicErrorMessage('constructor'), publicErrorMessage());
   });
 
   await suite.test('a buffered turn result is projected the same way', () => {
