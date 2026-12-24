@@ -20,7 +20,7 @@ people, the live environment, or a real database can supply:
 | 2 | **Loaded, but only the owner has tested it.** The release, mapping and pack are in the owner's environment; one customer conversation was reviewed (wet-area question, fixed) and a screws conversation (reply guard, fixed). Routing quality across real customer wording is unmeasured beyond that. | Natural phrasing is the long tail: the gate depends on authored phrases, and a customer can word anything. | PlaceMakers staff: keep adding phrases from real conversations |
 | 3 | **The public URL and a real browser were never exercised.** The load ran against real MongoDB (draft, release, pack, activation all written and read back), but the canary ran on loopback with a stand-in model and nobody has run it against the deployed storefront. | The public-path claim is proved for the code and the data, not for the deployment. | Whoever holds a customer session |
 | 4 | **Publishing is still the go-live action for a live tenant** (see Finding below). | There is no separate approval between "publish" and "customers see it" when the environment's activation is already `migrated` or `canary`. A stopped line is no longer restarted by a publish. | Product decision |
-| 5 | **The real language model was never exercised.** All turns used a fixed stand-in; the claim validator and prompt rules are tested, the model's wording is not. | Model-composed replies are unmeasured. | Run `packages/pack-eval` / the live canary with the real model |
+| 5 | **The real language model was never exercised.** All turns used a fixed stand-in; the claim validator and prompt rules are tested, the model's wording is not. | Model-composed replies are unmeasured. | Run Studio's publication evaluation and the storefront canary with the configured model |
 
 ## What is demonstrated
 
@@ -112,7 +112,7 @@ Nothing below has been done. Each production write needs your explicit approval 
 2. Import the authored bundle (`bundle.zip` written by `scripts/okf/ingest-taxonomy.ts`) into the staging Studio draft; publication evaluation and the 46 acceptance scenarios must pass.
 3. Publish the immutable OKF release; stage it; publish the Business Pack to **staging**.
 4. Run the canary against the staging public URL with a customer session: `CANARY_COOKIE='…' npx tsx packages/canary/src/cli.ts --spec scripts/canary/placemakers.canary.json --url <staging chat stream url>`. Required: 0 errors. Keep the sanitised transcript.
-5. Run the real-model evaluation (`packages/pack-eval`) against staging and read the transcripts for wording.
+5. Review the recorded Pack Eval result from the staging Studio publish and the storefront canary transcript for wording.
 6. Run `npm run test:integration` in `apps/journey-runtime-service` against the guarded test database (needs a real MongoDB; transactions and indexes).
 7. Open the staging storefront in a browser at phone and desktop widths and review the cards in the tenant theme.
 

@@ -79,7 +79,7 @@ The sample connector, design system, standalone integration adapter and former p
 | `apps` | 11 active applications and services: Go, Studio, gateway, authentication, project, product, organization, analytics, journey runtime, commerce and JAX IQ service. |
 | `packages` | The 14 shared packages above. |
 | `scripts/dev` | Root `npm run dev` startup, service supervision and startup checks. |
-| `scripts/eval`, `scripts/canary` | Regression scoring and public-path acceptance. |
+| `scripts/canary` | Authored public-path acceptance scenarios used by the storefront tests and the operator canary. |
 | `scripts/integrations` | Offline candidate mapping of IQ identities and ticket references before authorised publication. |
 | `scripts/inventory`, `scripts/migration`, `scripts/okf`, `scripts/placemakers` | Explicit catalogue ingestion, knowledge authoring, inventory and tenant migration operators. |
 | `scripts` | Test runner, guard, index/reindex operators, deployment commands and the remaining evaluation helpers. |
@@ -101,3 +101,9 @@ The V7 checkout contains no root `artifacts`, `scratch`, `data`, `demo-data`, `p
 V7 removed the standalone plugin, deployment, executor, signed callbacks, subscription discovery, notification dispatch, analytics and Studio setup routes. Native and MCP connector execution use the existing authorization and action-receipt paths. Recording an approval makes the exact command eligible for one scoped use by the requesting principal. The release validator rejects the retired executor.
 
 The PlaceMakers DEV release **1.3.74** loaded with a verified checksum and its configured connection reference matched the DEV ownership record. Signed JAX IQ reads passed against the real commercetools catalogue, Salesforce Campaign API, Zendesk ticket count and SAP product master. Stripe authenticated in test mode. The configured commercetools catalogue returned 100 products and did not contain SKU 7853935. This SKU was verified separately in the JourneyAX catalogue and its mapped SAP material was verified again in this pass. The checks were read-only. Existing vendor and production release data were preserved.
+
+## Canary and Pack Eval
+
+Canary runs the storefront release smoke checks in `npm run demo:e2e` and the full regression suite. Operators can run the same scenarios against a deployed storefront using the [canary command](okf-platform-implementation.md#evaluation-public-path-and-customer-wording-phase-7). The checks cover SSE, customer card schemas, leaked internals, currency and purchase signals. The duplicate October transcript generator was retired and its evidence remains in `docs/canary`.
+
+Pack Eval runs inside Studio publication through `PublicationGateValidator`. Every blocking suite runs against the staged candidate with isolated storage and the configured evaluation runtime. Exact tenant, version and checksum matching, answer and SKU assertions, and the gate's rollback proof still apply. The unused standalone HTTP evaluator, ambient database loading and file-based suite override were removed.

@@ -50,7 +50,7 @@ test('a blocking answer suite really runs before publish; failed model output ca
   for (const answer of ['We can plan this project together.', 'forbidden_fixture_phrase']) {
     const db = new MemoryDb(); const model = new ModelGateway(); let calls = 0; let cleaned = false;
     model.mockAgentExecutor = async () => { calls++; return { content: answer, toolCalls: [] }; };
-    const gate = new PublicationGateValidator(async () => ({ db, client: db.client, cleanup: () => { cleaned = true; } }), undefined, (release, storage) => createIsolatedEvaluationRuntime(release, storage, { model }));
+    const gate = new PublicationGateValidator(async () => ({ db, client: db.client, cleanup: () => { cleaned = true; } }), (release, storage) => createIsolatedEvaluationRuntime(release, storage, { model }));
     const result = await gate.validateRelease('placemakers', candidate(), '1.0.0');
     assert.equal(result.passed, !answer.includes('forbidden_fixture_phrase'), result.error); assert.ok(calls > 0); assert.equal(cleaned, true);
     assert.equal(result.latestEvalSuiteResult?.suiteId, 'answer-quality');

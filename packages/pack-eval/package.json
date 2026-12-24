@@ -6,7 +6,6 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc",
-    "eval": "tsx src/cli.ts",
     "test": "tsx --test test/eval-boundary.spec.ts"
   },
   "dependencies": {

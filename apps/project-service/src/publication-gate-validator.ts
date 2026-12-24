@@ -34,7 +34,6 @@ export function retargetSecretRefs<T>(value: T, environmentId: string): T {
 export class PublicationGateValidator implements ReleaseValidationPort {
   constructor(
     private readonly storageFactory?: IsolatedStorageFactory,
-    private readonly gatewayUrl?: string,
     private readonly inProcessFactory?: RunEvaluationOptions['inProcessFactory']
   ) {}
 
@@ -171,24 +170,20 @@ export class PublicationGateValidator implements ReleaseValidationPort {
         };
       }
 
-      // 5. Execute candidate through API gateway HTTP/SSE path if configured or blocking evaluations
+      // 5. Execute every blocking suite against the isolated candidate.
       let latestEvalResult: any = null;
       if (businessPack.evaluations && businessPack.evaluations.length > 0) {
         const blockingSuites = businessPack.evaluations.filter(
           (suite: any) => suite.blockingOnPublish !== false
         );
         if (blockingSuites.length > 0) {
-          const evalMode = this.gatewayUrl ? 'http' : 'in_process';
-          const evalRunner = new EvaluationRunner(this.gatewayUrl);
+          const evalRunner = new EvaluationRunner();
 
           for (const suite of blockingSuites) {
             try {
               const evalResult = await evalRunner.runSuite({
                 tenantId: projectId,
-                environmentId: 'test',
-                mode: evalMode,
                 release: loadedActivePack,
-                suitePath: undefined,
                 suiteId: suite.suiteId,
                 isolatedDb,
                 inProcessFactory: this.inProcessFactory,

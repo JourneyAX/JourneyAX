@@ -1,19 +1,18 @@
-import { checkTurn, type Violation } from './invariants';
+import { checkTurn, type TurnObservation, type Violation } from './invariants';
 import { readSse } from './sse';
 import { makeAliaser, sanitizeText, sanitizeValue } from './sanitize';
 import { CanarySpecSchema, type CanarySpec } from './spec';
 
-export interface CanaryTarget {
+interface CanaryTarget {
   /** The public chat stream, e.g. https://shop.example/api/chat/stream?project=placemakers. */
   url: string;
   /** Credentials for the canary customer. Supplied by the caller at run time; never read from files, never printed. */
   headers?: Record<string, string>;
-  fetchImpl?: typeof fetch;
   /** Abandon a turn after this long. */
   timeoutMs?: number;
 }
 
-export interface TurnReport {
+interface TurnReport {
   message: string;
   status: number;
   elapsedMs: number;
@@ -26,8 +25,8 @@ export interface TurnReport {
   transcript: unknown[];
 }
 
-export interface ScenarioReport { id: string; description: string; passed: boolean; turns: TurnReport[] }
-export interface CanaryReport {
+interface ScenarioReport { id: string; description: string; passed: boolean; turns: TurnReport[] }
+interface CanaryReport {
   tenantId: string;
   specVersion: string;
   startedAt: string;
@@ -40,7 +39,6 @@ export interface CanaryReport {
 /** Runs each scenario as one conversation against the public chat stream and checks every turn. */
 export async function runCanary(target: CanaryTarget, specInput: unknown): Promise<CanaryReport> {
   const spec: CanarySpec = CanarySpecSchema.parse(specInput);
-  const doFetch = target.fetchImpl ?? fetch;
   const startedAt = Date.now();
   const scenarios: ScenarioReport[] = [];
   const aliasSession = makeAliaser('session');
@@ -51,11 +49,12 @@ export async function runCanary(target: CanaryTarget, specInput: unknown): Promi
     const turns: TurnReport[] = [];
     for (const [index, turn] of scenario.turns.entries()) {
       const sent = Date.now();
-      let observation;
+      let observation: TurnObservation;
+      let bodyText: string | undefined;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), target.timeoutMs ?? 60_000);
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), target.timeoutMs ?? 60_000);
-        const response = await doFetch(target.url, {
+        const response = await fetch(target.url, {
           method: 'POST', signal: controller.signal,
           headers: { 'Content-Type': 'application/json', ...(target.headers ?? {}) },
           body: JSON.stringify({ message: turn.message, sessionId, workspaceId: sessionId, turnId: `${sessionId}-t${index + 1}`, correlationId: `${sessionId}-c${index + 1}` }),
@@ -64,17 +63,19 @@ export async function runCanary(target: CanaryTarget, specInput: unknown): Promi
         response.headers.forEach((value, key) => { headers[key] = value; });
         const isStream = (headers['content-type'] ?? '').toLowerCase().startsWith('text/event-stream');
         const read = isStream ? await readSse(response, sent) : { frames: [], truncated: false };
-        const bodyText = isStream ? undefined : await response.text().catch(() => '');
-        clearTimeout(timer);
-        observation = { status: response.status, headers, frames: read.frames, truncated: read.truncated, elapsedMs: Date.now() - sent, bodyText };
+        if (!isStream) bodyText = await response.text().catch(() => '');
+        observation = { status: response.status, headers, frames: read.frames, truncated: read.truncated, elapsedMs: Date.now() - sent };
       } catch (error: any) {
-        observation = { status: 0, headers: {}, frames: [], truncated: true, elapsedMs: Date.now() - sent, bodyText: String(error?.message ?? error) };
+        bodyText = String(error?.message ?? error);
+        observation = { status: 0, headers: {}, frames: [], truncated: true, elapsedMs: Date.now() - sent };
+      } finally {
+        clearTimeout(timer);
       }
       const { violations, summary } = checkTurn(observation, spec, turn.expect);
-      if (observation.status === 0) violations.push({ id: 'unreachable', severity: 'error', message: `the chat stream could not be reached: ${sanitizeText(observation.bodyText ?? '')}` });
-      if (observation.status !== 200 && observation.bodyText) {
+      if (observation.status === 0) violations.push({ id: 'unreachable', severity: 'error', message: `the chat stream could not be reached: ${sanitizeText(bodyText ?? '')}` });
+      if (observation.status !== 200 && bodyText) {
         // A non-stream answer must still be free of internal content.
-        const leak = /MongoServerError|mongodb:\/\/|\n\s+at\s+\S+\s+\(|concept:\/\/|knowledgeGate|releaseId/.exec(observation.bodyText);
+        const leak = /MongoServerError|mongodb:\/\/|\n\s+at\s+\S+\s+\(|concept:\/\/|knowledgeGate|releaseId/.exec(bodyText);
         if (leak) violations.push({ id: 'leak:error_body', severity: 'error', message: `an error response exposed internals ("${leak[0].slice(0, 30)}")` });
       }
       for (const violation of violations) violation.message = sanitizeText(violation.message);
@@ -96,13 +97,11 @@ export async function runCanary(target: CanaryTarget, specInput: unknown): Promi
   };
 }
 
-/** `notes` are caveats the person running the canary wants printed with the result (for example, that the model is a stand-in). */
-export function renderCanaryMarkdown(report: CanaryReport, options: { notes?: string[] } = {}): string {
+export function renderCanaryMarkdown(report: CanaryReport): string {
   const lines = [
     `# ${report.tenantId} public-path canary`, '',
     `Spec ${report.specVersion}, ${report.startedAt}, ${report.durationMs} ms. **${report.passed ? 'PASS' : 'FAIL'}** — ${report.totals.scenarios} scenarios, ${report.totals.turns} turns, ${report.totals.violations} violation(s), ${report.totals.warnings} warning(s).`,
     '', 'The transcript is sanitised: contact details, tokens, cookies and long identifiers are replaced and session ids are aliased.', '',
-    ...(options.notes ?? []).flatMap((note) => [`> **Note:** ${note}`, '']),
     '| Scenario | Result | Turns | Cards shown |', '|---|---|---:|---|',
     ...report.scenarios.map((s) => `| ${s.id} | ${s.passed ? 'pass' : '**fail**'} | ${s.turns.length} | ${[...new Set(s.turns.flatMap((t) => t.cardTypes))].join(', ') || '—'} |`), '',
   ];

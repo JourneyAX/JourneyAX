@@ -1,44 +1,9 @@
-import * as fs from 'fs';
 import { isDeepStrictEqual } from 'node:util';
-import { BusinessPackRelease, BusinessPackLoader, computePackChecksum, getVerifiedBusinessPackMetadata } from '@journeyax/business-pack';
-import { TurnCommand, TurnResult } from '@journeyax/journey-core';
+import { computePackChecksum, getVerifiedBusinessPackMetadata, type BusinessPackRelease } from '@journeyax/business-pack';
+import type { TurnCommand, TurnResult } from '@journeyax/journey-core';
 import { isCatalogueAbsenceStatement } from '@journeyax/shared-types';
 
-export interface EvaluationScenarioAssertion {
-  type: string;
-  field?: string;
-  expected?: any;
-  description?: string;
-}
-
-export interface EvaluationScenario {
-  scenarioId: string;
-  name: string;
-  description?: string;
-  messages?: string[];
-  prompt?: string;
-  expectedTargetStage?: string;
-  expectedStage?: string;
-  expectedFacts?: string[];
-  requiredCapabilities?: string[];
-  expectedCapabilities?: string[];
-  forbiddenSubstrings?: string[];
-  assertions?: EvaluationScenarioAssertion[];
-  timeoutMs?: number;
-}
-
-export interface EvaluationSuite {
-  suiteId: string;
-  name: string;
-  tenantId: string;
-  version: string;
-  blockingOnPublish?: boolean;
-  deterministicOffline?: boolean;
-  executionMode?: string;
-  scenarios: EvaluationScenario[];
-}
-
-export interface ScenarioTurnLog {
+interface ScenarioTurnLog {
   turnIndex: number;
   customerMessage: string;
   assistantMessage?: string;
@@ -72,7 +37,7 @@ function renderedProductSkus(result: TurnResult): string[] {
   return [...skus].sort();
 }
 
-export interface ScenarioExecutionResult {
+interface ScenarioExecutionResult {
   scenarioId: string;
   name: string;
   passed: boolean;
@@ -99,81 +64,43 @@ export interface EvaluationSuiteResult {
   durationMs: number;
 }
 
-export type EvaluationExecutionMode = 'http' | 'in_process';
-
 export interface RunEvaluationOptions {
   tenantId: string;
-  environmentId?: 'dev' | 'test' | 'staging' | 'production';
-  mode?: EvaluationExecutionMode;
-  release?: BusinessPackRelease;
-  suitePath?: string;
-  suiteId?: string;
-  isolatedDb?: any;
+  release: BusinessPackRelease;
+  suiteId: string;
+  isolatedDb: any;
   /** Explicit composition of every isolated data/tool/model port. Never constructs ambient production dependencies. */
   inProcessFactory?: (release: BusinessPackRelease, isolatedDb: any) => { executeTurn(command: TurnCommand, release: BusinessPackRelease): Promise<TurnResult> };
 }
 
 export class EvaluationRunner {
-  private runtimeUrl: string;
-
-  constructor(runtimeUrl?: string) {
-    this.runtimeUrl =
-      runtimeUrl ||
-      process.env.JOURNEY_RUNTIME_SERVICE_URL ||
-      process.env.RUNTIME_SERVICE_URL ||
-      'http://localhost:3012';
-  }
-
   async runSuite(options: RunEvaluationOptions): Promise<EvaluationSuiteResult> {
-    // Invariant: Never mutate process.env.NODE_ENV or ALLOW_IN_MEMORY_* inside EvaluationRunner.
-    // In-process evaluation receives isolated storage and an explicit runtime factory.
     const startedAt = new Date().toISOString();
     const startTime = Date.now();
-    const tenantId = options.tenantId;
-    const environmentId = options.environmentId || 'production';
-    const mode: EvaluationExecutionMode =
-      options.mode ||
-      (process.env.EVAL_MODE as EvaluationExecutionMode) ||
-      'in_process';
-
-    // 1. Resolve Business Pack release (either explicitly provided or from active database pointer)
-    let release = options.release;
-    if (!release) {
-      const loader = new BusinessPackLoader({ db: options.isolatedDb });
-      release = (await loader.loadPublished(tenantId, environmentId).catch(() => null)) || undefined;
-      if (!release) {
-        throw new Error(
-          `[EvaluationRunner] Failed to load Business Pack release for tenant '${tenantId}' (active database release or explicit options.release required)`
-        );
-      }
+    const { tenantId, release, suiteId, isolatedDb, inProcessFactory } = options;
+    const environmentId = 'test' as const;
+    if (release?.manifest?.tenantId !== tenantId || release.manifest.environmentId !== environmentId) {
+      throw new Error('[EvaluationRunner] An explicit candidate release for the requested tenant in the test environment is required.');
+    }
+    if (!isolatedDb || !inProcessFactory) {
+      throw new Error('[EvaluationRunner] In-process validation requires explicit isolated storage and a runtime factory. Ambient runtime/database/tool defaults are forbidden.');
     }
 
-    // 2. Locate suite definition from explicit suitePath or compiled release.evaluations
-    let suite: EvaluationSuite | undefined;
-    if (options.suitePath && fs.existsSync(options.suitePath)) {
-      suite = JSON.parse(fs.readFileSync(options.suitePath, 'utf8'));
-    } else if (release?.evaluations && release.evaluations.length > 0) {
-      suite = (options.suiteId ? release.evaluations.find(entry => entry.suiteId === options.suiteId) : release.evaluations[0]) as EvaluationSuite | undefined;
-    }
-
+    const suite = release.evaluations?.find(entry => entry.suiteId === suiteId);
     if (!suite) {
-      throw new Error(
-        `[EvaluationRunner] No evaluation suite found for tenant '${tenantId}'. Provide an explicit options.suitePath or compile evaluations into the Business Pack release.`
-      );
+      throw new Error(`[EvaluationRunner] No evaluation suite '${suiteId}' found in the candidate release for tenant '${tenantId}'.`);
     }
     if (suite.tenantId !== tenantId) throw new Error('[EvaluationRunner] Evaluation suite belongs to another tenant.');
     if (!Array.isArray(suite.scenarios) || suite.scenarios.length === 0) throw new Error('[EvaluationRunner] An evaluation suite must contain at least one scenario.');
     const expectedChecksum = getVerifiedBusinessPackMetadata(release)?.checksum ?? computePackChecksum(release);
 
     const isBlocking = suite.blockingOnPublish !== false;
-    const isDeterministicOffline = Boolean(
-      (suite as any).deterministicOffline ||
-      (suite as any).executionMode === 'deterministic_offline'
-    );
+    const isDeterministicOffline = suite.deterministicOffline || suite.executionMode === 'deterministic_offline';
 
-    // Explicit per-tenant/per-release in-process service instance (NEVER cached across runs)
-    const inProcessService = mode === 'in_process' ? this.createInProcessService(release, options) : null;
-    const hasApprovedIsolatedAdapter = mode === 'in_process' && Boolean(inProcessService);
+    const inProcessService = inProcessFactory(release, isolatedDb);
+    if (!inProcessService || typeof inProcessService.executeTurn !== 'function') {
+      throw new Error('[EvaluationRunner] Invalid isolated runtime factory.');
+    }
 
     const isModelCredentialOrResidencyError = (errOrMsg: any): boolean => {
       if (!errOrMsg) return false;
@@ -220,24 +147,16 @@ export class EvaluationRunner {
           message: msg,
         };
 
-        // ENFORCE EVAL-001: inputFacts are strictly forbidden in evaluation runner!
-        if ((turnCmd as any).inputFacts) {
-          throw new Error('[EvaluationRunner] Injection of inputFacts is forbidden by evaluation policy');
-        }
-        if ((turnCmd as any).journeyId) {
-          throw new Error('[EvaluationRunner] Injection of journeyId is forbidden by evaluation policy');
-        }
-
         let res: TurnResult;
         let turnError: Error | null = null;
         try {
-          res = await this.executeTurn(turnCmd, release, mode, inProcessService);
+          res = await inProcessService.executeTurn(turnCmd, release);
         } catch (err: any) {
           turnError = err;
         }
 
         if (turnError) {
-          if (isBlocking && isModelCredentialOrResidencyError(turnError) && !(isDeterministicOffline && hasApprovedIsolatedAdapter)) {
+          if (isBlocking && isModelCredentialOrResidencyError(turnError) && !isDeterministicOffline) {
             failures.push(`Blocking evaluation failed on model credential/residency error: ${turnError.message}`);
           } else {
             failures.push(`Turn ${tIdx + 1} execution threw: ${turnError.message}`);
@@ -256,7 +175,7 @@ export class EvaluationRunner {
         const traceErrors = (res.trace as any)?.errors || [];
         for (const trErr of traceErrors) {
           if (isModelCredentialOrResidencyError(trErr)) {
-            if (isBlocking && !(isDeterministicOffline && hasApprovedIsolatedAdapter)) {
+            if (isBlocking && !isDeterministicOffline) {
               failures.push(
                 `Blocking evaluation failed on model credential/residency error: ${typeof trErr === 'string' ? trErr : (trErr.message || JSON.stringify(trErr))}`
               );
@@ -302,7 +221,7 @@ export class EvaluationRunner {
 
       // Check Scenario Level Assertions
       const finalStage = lastTurnResult?.workspace?.currentStage || 'unknown';
-      const expectedStage = scenario.expectedTargetStage || scenario.expectedStage;
+      const expectedStage = scenario.expectedTargetStage;
       if (expectedStage && finalStage !== expectedStage) {
         failures.push(
           `Expected final stage '${expectedStage}' but reached '${finalStage}'`
@@ -319,7 +238,7 @@ export class EvaluationRunner {
         }
       }
 
-      for (const reqCap of scenario.requiredCapabilities || scenario.expectedCapabilities || []) {
+      for (const reqCap of scenario.requiredCapabilities || []) {
         if (!executedCapabilitiesAcrossTurns.has(reqCap)) {
           failures.push(`Required capability '${reqCap}' was not executed across turns`);
         }
@@ -398,71 +317,5 @@ export class EvaluationRunner {
       completedAt,
       durationMs,
     };
-  }
-
-  /**
-   * Executes a turn via explicit mode ('http' or 'in_process').
-   * Never silently falls back between modes.
-   */
-  private async executeTurn(
-    command: TurnCommand,
-    release: BusinessPackRelease,
-    mode: EvaluationExecutionMode,
-    inProcessService?: any
-  ): Promise<TurnResult> {
-    if (mode === 'http') {
-      const url = `${this.runtimeUrl}/api/v1/${command.tenantId}/${command.environmentId || 'production'}/runtime/turn`;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
-
-      try {
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Tenant-ID': command.tenantId,
-            'X-Environment-ID': command.environmentId || 'production',
-            // An evaluation is a platform workload: it reads the full turn (decision, facts, capabilities), which the runtime
-            // withholds from any caller that is not authenticated as one.
-            ...(process.env.INTERNAL_API_KEY ? { 'X-Internal-Key': process.env.INTERNAL_API_KEY } : {}),
-          },
-          body: JSON.stringify(command),
-          signal: controller.signal,
-        });
-        clearTimeout(timeoutId);
-
-        if (!response.ok) {
-          const body = await response.text().catch(() => '');
-          throw new Error(`HTTP turn returned status ${response.status}: ${body.slice(0, 200)}`);
-        }
-        return (await response.json()) as TurnResult;
-      } catch (err: any) {
-        clearTimeout(timeoutId);
-        throw new Error(`[EvaluationRunner:HTTP] Turn execution failed over HTTP: ${err.message}`);
-      }
-    }
-
-    if (!inProcessService) {
-      throw new Error('[EvaluationRunner:InProcess] In-process service not initialized for this run');
-    }
-    return await inProcessService.executeTurn(command, release);
-  }
-
-  /**
-   * Creates an isolated, uncached in-process TurnApplicationService instance
-   * bound strictly to the current tenant and release candidate.
-   *
-   * Invariant: Never caches or reuses service across different tenants or releases.
-   */
-  private createInProcessService(
-    release: BusinessPackRelease,
-    options?: RunEvaluationOptions
-  ): any {
-    if (!options?.isolatedDb || !options.inProcessFactory) {
-      throw new Error('[EvaluationRunner] In-process validation requires explicit isolated storage and a runtime factory. Ambient runtime/database/tool defaults are forbidden.');
-    }
-    const service = options.inProcessFactory(release, options.isolatedDb);
-    if (!service || typeof service.executeTurn !== 'function') throw new Error('[EvaluationRunner] Invalid isolated runtime factory.');
-    return service;
   }
 }

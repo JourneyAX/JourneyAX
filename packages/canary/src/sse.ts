@@ -11,7 +11,7 @@ export interface SseFrame {
   atMs: number;
 }
 
-export function parseFrame(frame: string, atMs: number): SseFrame | null {
+function parseFrame(frame: string, atMs: number): SseFrame | null {
   let event = 'message';
   const data: string[] = [];
   for (const line of frame.split(/\r?\n/)) {

@@ -3,7 +3,7 @@ import defaults from './defaults/canary-invariants.json';
 import type { SseFrame } from './sse';
 import type { CanarySpec, TurnExpectation } from './spec';
 
-export type Severity = 'error' | 'warning';
+type Severity = 'error' | 'warning';
 export interface Violation { id: string; severity: Severity; message: string }
 
 export interface TurnObservation {
@@ -12,11 +12,9 @@ export interface TurnObservation {
   frames: SseFrame[];
   truncated: boolean;
   elapsedMs: number;
-  /** The HTTP body when the response was not a stream (an error page, a JSON error). */
-  bodyText?: string;
 }
 
-export interface TurnSummary {
+interface TurnSummary {
   reply: string;
   cardTypes: string[];
   capabilities: string[];
@@ -25,7 +23,7 @@ export interface TurnSummary {
 }
 
 /** What the customer would see and which steps ran, read from the frames. */
-export function summarizeTurn(frames: SseFrame[]): TurnSummary {
+function summarizeTurn(frames: SseFrame[]): TurnSummary {
   const events = frames.map((frame) => frame.event);
   const cards = frames.filter((frame) => frame.event === 'uiAction' && frame.json?.name === 'presentCard' && frame.json?.arguments?.card)
     .map((frame) => ({ cardType: String(frame.json.arguments.card.cardType), state: frame.json.arguments.card.state }));

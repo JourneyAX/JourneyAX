@@ -10,7 +10,7 @@ function fixture() {
   release.manifest.environmentId = 'test';
   release.evaluations = ['first', 'second'].map(id => ({ suiteId: id, name: id, tenantId: release.manifest.tenantId, version: '1', blockingOnPublish: true, scenarios: [{ scenarioId: id, name: id, messages: [id], forbiddenSubstrings: ['unsafe'] }] }));
   const factory = () => ({ executeTurn: async (command: any) => ({ assistantMessage: command.message === 'second' ? 'unsafe outcome' : 'A grounded answer.', decision: { type: 'respond' }, workspace: { tenantId: command.tenantId, environmentId: command.environmentId, packVersionId: release.manifest.version, pins: { packChecksum: computePackChecksum(release) }, facts: {}, currentStage: 'agent' }, executedCapabilities: [] }) as any });
-  return { release, factory, options: { tenantId: release.manifest.tenantId, environmentId: 'test' as const, mode: 'in_process' as const, release, isolatedDb: {}, inProcessFactory: factory } };
+  return { options: { tenantId: release.manifest.tenantId, release, isolatedDb: {}, inProcessFactory: factory } };
 }
 test('every selected blocking suite executes; a passing first suite cannot mask a failing second suite', async () => {
   const { options } = fixture(); const runner = new EvaluationRunner();
@@ -21,13 +21,18 @@ test('every selected blocking suite executes; a passing first suite cannot mask 
 });
 test('an in-process gate never constructs ambient production stores or tool clients', async () => {
   const { options } = fixture();
-  await assert.rejects(() => new EvaluationRunner().runSuite({ ...options, inProcessFactory: undefined }), /Ambient.*forbidden/);
+  const runner = new EvaluationRunner();
+  await assert.rejects(() => runner.runSuite({ ...options, suiteId: 'first', inProcessFactory: undefined }), /Ambient.*forbidden/);
+  const mustNotRun = () => assert.fail('An unscoped candidate must not reach the runtime factory');
+  await assert.rejects(() => runner.runSuite({ ...options, suiteId: 'first', tenantId: 'other-tenant', inProcessFactory: mustNotRun }), /requested tenant/);
+  const release = { ...options.release, manifest: { ...options.release.manifest, environmentId: 'production' } };
+  await assert.rejects(() => runner.runSuite({ ...options, suiteId: 'first', release, inProcessFactory: mustNotRun }), /test environment/);
 });
 test('wrong release and empty answers cannot be recorded as successful validation', async () => {
   const { options } = fixture();
   for (const change of [{ checksum: 'wrong' }, { text: '' }]) {
     const inProcessFactory = () => ({ executeTurn: async () => ({ assistantMessage: change.text ?? 'An answer', decision: { type: 'respond' }, workspace: { tenantId: options.tenantId, environmentId: 'test', packVersionId: options.release.manifest.version, pins: { packChecksum: change.checksum ?? computePackChecksum(options.release) }, facts: {}, currentStage: 'agent' } }) as any });
-    assert.equal((await new EvaluationRunner().runSuite({ ...options, inProcessFactory })).passed, false);
+    assert.equal((await new EvaluationRunner().runSuite({ ...options, suiteId: 'first', inProcessFactory })).passed, false);
   }
 });
 

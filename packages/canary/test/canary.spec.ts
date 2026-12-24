@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createSuite } from '@journeyax/test-support';
-import { CanarySpecSchema, parseSse, readSse, renderCanaryMarkdown, runCanary, sanitizeText } from '../src';
+import { CanarySpecSchema, parseSse, renderCanaryMarkdown, runCanary } from '../src';
+import { readSse } from '../src/sse';
+import { sanitizeText } from '../src/sanitize';
 
 const suite = createSuite('canary: public-path invariants');
 

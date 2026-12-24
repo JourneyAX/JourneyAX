@@ -13,7 +13,6 @@
     "lint": "turbo run lint",
     "inventory:connectors": "tsx scripts/inventory-tenant-connectors.ts",
     "demo:e2e": "node scripts/run-all-tests.mjs --only public-path",
-    "eval": "tsx scripts/eval.ts",
     "test": "node scripts/run-all-tests.mjs --group core+typecheck+guard",
     "test:core": "node scripts/run-all-tests.mjs --group core",
     "test:typecheck": "node scripts/run-all-tests.mjs --group typecheck",

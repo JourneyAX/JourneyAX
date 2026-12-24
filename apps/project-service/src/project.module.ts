@@ -15,7 +15,7 @@ import { createIsolatedEvaluationRuntime } from '../../journey-runtime-service/s
     ProjectService,
     CapabilityRegistryService,
     JourneyConfigurationService,
-    { provide: PublicationGateValidator, useFactory: () => new PublicationGateValidator(undefined, undefined, createIsolatedEvaluationRuntime) },
+    { provide: PublicationGateValidator, useFactory: () => new PublicationGateValidator(undefined, createIsolatedEvaluationRuntime) },
     {
       provide: OkfAuthoringService,
       useFactory: (projectService: ProjectService) => new OkfAuthoringService(
